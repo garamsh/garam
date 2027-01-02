@@ -1,5 +1,7 @@
 import { MissingEngine } from "../auth/EngineInstall";
 import type { Engine } from "../core/place";
+import { engineCard } from "../engines/card";
+import { type FetchPort, GetEngine } from "../engines/GetEngine";
 import { useT } from "../i18n";
 
 // Whether the catalog was read and holds no engine this PC can run.
@@ -16,7 +18,9 @@ export function NewBotEngine({
   apart,
   openLink,
   onCheck,
+  port,
 }: {
+  port: FetchPort;
   catalog: Engine[];
   engine: Engine | undefined;
   // The bot works apart from this PC, whose programs it does not run.
@@ -26,10 +30,20 @@ export function NewBotEngine({
 }) {
   const t = useT();
   const none = noEngine(catalog);
+  // Where garam fetches the engines, opencode has no row here.
+  const toGet = apart
+    ? []
+    : catalog.filter(
+        (each) =>
+          each.fetched &&
+          !each.installed &&
+          (each.id === "claude-code" || (none && each.id === "codex")),
+      );
   const lacked = apart
     ? []
     : catalog.filter(
         (each) =>
+          !each.fetched &&
           !each.installed &&
           (each.id === "claude-code" ||
             (none && (each.id === "codex" || each.id === "opencode")) ||
@@ -40,6 +54,18 @@ export function NewBotEngine({
       {engine && (
         <p className="text-sm">{t("newBot.runsOn", { engine: engine.name })}</p>
       )}
+      {none && toGet.length > 0 && (
+        <p className="text-sm">{t("getEngine.one")}</p>
+      )}
+      {toGet.map((each) => (
+        <GetEngine
+          key={each.id}
+          port={port}
+          engine={each}
+          onInstalled={() => void onCheck()}
+          frame={engineCard}
+        />
+      ))}
       {lacked.map((each) => (
         <MissingEngine
           key={each.id}

@@ -256,6 +256,7 @@ export function FirstBot({
           </form>
           <div className="flex w-full max-w-md flex-col items-center gap-3 text-left">
             <NewBotEngine
+              port={core}
               catalog={catalog}
               engine={offered(catalog)}
               apart={apart}

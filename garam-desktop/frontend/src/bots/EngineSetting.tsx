@@ -16,6 +16,8 @@ import {
 } from "../core/place";
 import { SIGNS_IN, unready } from "../auth/accounts";
 import { unusableKey } from "../auth/EngineInstall";
+import { engineCard } from "../engines/card";
+import { GetEngine } from "../engines/GetEngine";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -24,6 +26,7 @@ const OWN = "cluster";
 function lack(engine: Engine, signedIn: boolean): Word | "" {
   if (unready(engine)) return "engine.preparing";
   if (!engine.installed) {
+    if (engine.fetched) return "getEngine.needed";
     return engine.elsewhere ? "engine.unusable" : "engine.notInstalled";
   }
   if (engine.signIn.kind === SignInKind.SignInPlace && !signedIn) {
@@ -56,6 +59,8 @@ export function EngineSetting({
   // The engine chosen and not yet confirmed or saved.
   const [picked, setPicked] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // The engine chosen that was fetched here and not yet changed to.
+  const [got, setGot] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const id = useId();
   const hint = useId();
@@ -145,6 +150,7 @@ export function EngineSetting({
             missing: [],
             elsewhere: false,
             advice: Advice.AdviceNone,
+            fetched: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
@@ -163,6 +169,18 @@ export function EngineSetting({
     ? catalog.find((engine) => engine.id === current && !engine.installed)
     : undefined;
   const choosable = writable && engines.length > 1;
+  const reread = () =>
+    void core
+      .engines()
+      .then(setCatalog, (error: unknown) => console.error(error));
+  // The engine garam is to fetch before the bot can run on it: the one
+  // chosen, and otherwise the bot's own.
+  const toGet =
+    target?.fetched && (!target.installed || got === target.id)
+      ? target
+      : !picked && lacked?.fetched
+        ? lacked
+        : undefined;
   return (
     <>
       {current && (
@@ -195,7 +213,8 @@ export function EngineSetting({
                       key={engine.id}
                       value={engine.id}
                       disabled={
-                        (!engine.installed || unready(engine)) &&
+                        ((!engine.installed && !engine.fetched) ||
+                          unready(engine)) &&
                         engine.id !== current
                       }
                     >
@@ -225,12 +244,33 @@ export function EngineSetting({
           })}
         </p>
       )}
+      {toGet && (
+        <GetEngine
+          key={toGet.id}
+          port={core}
+          engine={toGet}
+          onInstalled={() => {
+            if (toGet.id !== current) setGot(toGet.id);
+            reread();
+          }}
+          after={
+            toGet.id === current
+              ? undefined
+              : {
+                  word: "getEngine.doneSwitch",
+                  label: t("engine.change"),
+                  press: () => setGot(undefined),
+                }
+          }
+          frame={engineCard}
+        />
+      )}
       {unread && (
         <p role="alert" className="text-xs text-danger">
           {t("engine.unreadable", { reason: unread })}
         </p>
       )}
-      {picked && (
+      {picked && !toGet && (
         <AskDialog
           bot={bot}
           now={now}

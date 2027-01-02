@@ -324,3 +324,40 @@ test.each([
     expect(screen.getByRole("status").textContent).toBe(note);
   },
 );
+
+test("fetches an engine of a Mac before the bot is changed to it", async () => {
+  let installed = false;
+  const fetching = fake(botSettings(), {
+    engines: async () =>
+      catalog.slice(0, 2).map((each) => ({
+        ...each,
+        fetched: true,
+        installed: each.id === "claude-code" || installed,
+      })),
+    engineFetches: async () => [
+      {
+        harness: "codex",
+        installed,
+        size: 120_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+      },
+    ],
+    fetchEngine: async () => {
+      installed = true;
+    },
+  });
+  await open(fetching.core, idle);
+  expect(options()).toEqual(["Claude Code", "Codex (needs download)"]);
+
+  await pick("codex");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await press("Download");
+  await screen.findByText("Downloaded. You can now switch this bot to it.");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(fetching.setEngine).not.toHaveBeenCalled();
+
+  await press("Change engine");
+  expect(dialog()).toBeDefined();
+});

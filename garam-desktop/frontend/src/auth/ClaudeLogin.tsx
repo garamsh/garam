@@ -12,6 +12,8 @@ import {
 
 import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { EngineInstall } from "./EngineInstall";
+import { engineCard } from "../engines/card";
+import { InstallOrGet } from "../engines/InstallOrGet";
 import { CloudComing } from "./CloudComing";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
@@ -259,10 +261,18 @@ export function ClaudeLogin({
   if (login?.state === "notInstalled") {
     return (
       <Frame>
-        <EngineInstall
-          openLink={core.openLink}
-          about={t("claude.notInstalled")}
-          onCheck={() => read().then(checked)}
+        <InstallOrGet
+          port={core}
+          harness="claude-code"
+          onInstalled={() => void read().then(checked)}
+          frame={engineCard}
+          install={
+            <EngineInstall
+              openLink={core.openLink}
+              about={t("claude.notInstalled")}
+              onCheck={() => read().then(checked)}
+            />
+          }
         />
       </Frame>
     );

@@ -59,8 +59,9 @@ func (r *releases) publish(version string, key *openpgp.Entity) {
 	})
 	require.NoError(r.t, err)
 	r.files["/"+version+"/"+name] = content
-	r.files["/"+version+"/"+versions.ProgramsName] = list
-	r.files["/"+version+"/"+versions.ProgramsSignatureName] = versionstest.Sign(r.t, key, list, now)
+	listName, signed := versions.ProgramsList(runtime.GOARCH)
+	r.files["/"+version+"/"+listName] = list
+	r.files["/"+version+"/"+signed] = versionstest.Sign(r.t, key, list, now)
 }
 
 // has publishes and brings the image of version.
@@ -107,6 +108,8 @@ func TestLinuxPrograms_BringsTheImageOfTheAppsReleaseAndOpensItByItsRootHash(t *
 	require.NoError(t, err)
 	assert.Equal(t, "0.1.6", img.Version)
 	assert.Equal(t, "garam.programs="+rootHash+" garam.programsoffset=4096", img.Words)
+	whole := sha256.Sum256(image("0.1.6"))
+	assert.Equal(t, hex.EncodeToString(whole[:]), img.Sum)
 	content, err := os.ReadFile(img.Path)
 	require.NoError(t, err)
 	assert.Equal(t, image("0.1.6"), content)
@@ -122,7 +125,8 @@ func TestLinuxPrograms_KeepsNothingThatGaramDidNotRelease(t *testing.T) {
 		"of another key": func(r *releases) { r.publish("0.1.6", versionstest.Key(r.t, now.Add(-240*3600e9), 0)) },
 		"a list of another release": func(r *releases) {
 			r.publish("0.1.5", r.key)
-			for _, name := range []string{versions.ProgramsName, versions.ProgramsSignatureName} {
+			list, signed := versions.ProgramsList(runtime.GOARCH)
+			for _, name := range []string{list, signed} {
 				r.files["/0.1.6/"+name] = r.files["/0.1.5/"+name]
 			}
 		},

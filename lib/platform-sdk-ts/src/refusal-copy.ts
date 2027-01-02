@@ -315,6 +315,8 @@ const BY_REASON: Record<string, () => string> = {
   "skill.too_many": () => "50 skills are on. Switch one off first.",
   slack_account_taken: () =>
     "Another member has already linked this Slack account.",
+  slack_bot_on_computer: () =>
+    "This bot runs on its owner's computer, so it can't be called from Slack yet.",
   slack_channel_not_found: () =>
     "garam can't find this channel for you. If it is private, link the Slack account that is in it and invite @garam there.",
   slack_channel_shared: () =>

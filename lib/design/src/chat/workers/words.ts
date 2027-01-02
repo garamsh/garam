@@ -32,9 +32,10 @@ export type WorkerWord =
   | "worker.delete"
   | "worker.delete.title"
   | "worker.delete.line"
+  | "worker.delete.unknown"
   | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
   | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "sign_in_to" | "stop_switch" | "lead_stopped"}`
-  | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`
+  | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "refused" | "unknown" | "said"}`
   | `worker.stopped.${"person" | "lead"}`
   | `worker.dismissed.${"lead" | "idle"}`;
 
@@ -58,6 +59,7 @@ const FAILED: Partial<Record<WorkerWhy, WorkerWord>> = {
   too_long: "worker.failed.too_long",
   engine: "worker.failed.engine",
   key_limit: "worker.failed.key_limit",
+  refused: "worker.failed.refused",
 };
 
 /**

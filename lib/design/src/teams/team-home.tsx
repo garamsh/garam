@@ -1,4 +1,4 @@
-import { UsersIcon } from "lucide-react";
+import { MessageCircleIcon, UsersIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -36,7 +36,7 @@ function Heading({
 }) {
   return (
     <div className="flex min-h-8 flex-wrap items-center gap-2">
-      <h2 className="flex flex-1 items-baseline gap-2 text-lg font-bold">
+      <h2 className="flex flex-1 items-baseline gap-2 text-name font-bold">
         {title}
         {count !== undefined && (
           <span className="text-sm font-normal text-muted-foreground tabular-nums">
@@ -106,6 +106,7 @@ export function TeamHome({
           </BreadcrumbList>
         </Breadcrumb>
         <Button variant="secondary" onClick={() => ask({ kind: "mail", team })}>
+          <MessageCircleIcon aria-hidden />
           {home.t("home.message")}
         </Button>
         {GiveTask && (
@@ -130,7 +131,7 @@ export function TeamHome({
           given={() => setGiven(true)}
         />
       )}
-      <div className="mx-auto flex w-full max-w-190 flex-col gap-6 px-10 pt-7 pb-10 max-sm:px-4">
+      <div className="mx-auto flex w-full max-w-220 flex-col gap-6 px-10 pt-7 pb-10 max-sm:px-4">
         <header
           onContextMenu={(event) =>
             openMore(event, event.currentTarget.closest("[data-team-page]"))
@@ -140,7 +141,7 @@ export function TeamHome({
           <h1
             ref={title}
             tabIndex={-1}
-            className="text-xl font-bold break-words outline-none focus-visible:ring-0"
+            className="screen-title break-words outline-none focus-visible:ring-0"
           >
             {team.name}
           </h1>

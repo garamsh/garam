@@ -307,6 +307,8 @@ const BY_REASON: Record<string, () => string> = {
     "This cannot be removed now. Sign in another way first to remove it.",
   "skill.changed": () =>
     "The skill or its page changed meanwhile. Read what's there now.",
+  "skill.engine_takes_none": () =>
+    "This bot's engine doesn't take skills.",
   "skill.exists": () => "This organization has that skill already.",
   "skill.page_exists": () =>
     "The skill's page is still there, or in the trash. Delete the page for good first.",

@@ -3592,6 +3592,13 @@ paths:
         `skill.exists`. Past 50 skills switched on it is 409
         `skill.too_many`. A list read more than 24 hours ago is applied
         from no longer: the answer is then 503.
+
+
+        A `target` that names in `bots` a bot the skill did not name
+        before, whose `Declaration.skillSupport` is `unavailable`, is 409
+        `skill.engine_takes_none` and nothing is written (ADR-0526).
+        Naming teams or every bot is not refused, and neither is leaving
+        a bot out.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -3755,6 +3762,13 @@ paths:
 
         A skill never applied is 404 here, `on: false` too: there is
         nothing to change until it is applied.
+
+
+        A `target` that names in `bots` a bot the skill did not name
+        before, whose `Declaration.skillSupport` is `unavailable`, is 409
+        `skill.engine_takes_none` and nothing is written (ADR-0526).
+        Naming teams or every bot is not refused, and neither is leaving
+        a bot out.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/skill'
@@ -3879,6 +3893,13 @@ paths:
         the text; `line` names the line of the last. An empty title is
         refused the same way. A first application past 50 skills switched
         on is 409 `skill.too_many`.
+
+
+        A `target` that names in `bots` a bot the skill did not name
+        before, whose `Declaration.skillSupport` is `unavailable`, is 409
+        `skill.engine_takes_none` and nothing is written (ADR-0526).
+        Naming teams or every bot is not refused, and neither is leaving
+        a bot out.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/skill'
@@ -30274,12 +30295,38 @@ components:
           description: 1 when placed, and one more at every write.
         object:
           $ref: '#/components/schemas/DeclaredObject'
+        skillSupport:
+          $ref: '#/components/schemas/SkillSupport'
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+    SkillSupport:
+      type: object
+      description: >-
+        Whether a declared Bot takes the organization's skills, as the
+        server reads it from the `engines` of its instance's latest
+        report and the engine its declaration names, `claude-code` where
+        it names none (ADR-0526). Present on a declaration of a Bot;
+        absent from a server older than this.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [available, unavailable, unknown]
+          x-enum-varnames: [SkillSupportAvailable, SkillSupportUnavailable, SkillSupportUnknown]
+          description: >-
+            `unknown` where there is no report, or one that does not say
+            which engines the cluster runs. A skill may be given to the
+            bot then.
+        reason:
+          type: string
+          description: >-
+            Present with `unavailable`: `engineTakesNone` where the
+            engine takes no skills, `engineNotOnCluster` where the
+            report does not list the engine.
     DeclarationList:
       type: object
       required: [declarations]
@@ -32348,6 +32395,42 @@ components:
             type: string
         ready:
           $ref: '#/components/schemas/RouteReady'
+        engines:
+          type: array
+          description: >-
+            What runs on the route, as the server reads it from the same
+            report: one entry for each engine the report lists, and one
+            for `ModelRouteList.defaultEngine` where the report does not
+            list that engine (ADR-0526). Absent from a server older than
+            this.
+          items:
+            $ref: '#/components/schemas/ModelRouteEngine'
+    ModelRouteEngine:
+      type: object
+      description: One engine, and what of the route it runs.
+      required: [name, models]
+      properties:
+        name:
+          type: string
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          description: The engine, as a declaration's `spec.agent.harness` names it.
+        models:
+          type: array
+          description: >-
+            The models of the route the engine runs; empty where it runs
+            none.
+          items:
+            type: string
+        reason:
+          type: string
+          description: >-
+            Why `models` is empty, present only where it is:
+            `engineNotOnCluster` where the report does not list the
+            engine, `routeNotServed` where the engine runs nothing of
+            this route, `notKnown` where the report does not say which
+            engines the cluster runs. A client that does not know the
+            word says that the engine runs none of the route's models.
     ModelRouteList:
       type: object
       required: [routes]
@@ -33691,7 +33774,9 @@ components:
             refuses switching on a 51st skill; `skill.page_exists`, on
             the 409 that refuses deleting a skill whose page is not
             deleted for good; `skill.exists`, on the 409 that refuses
-            adding a public skill the organization has already.
+            adding a public skill the organization has already;
+            `skill.engine_takes_none` (ADR-0526), on the 409 that refuses
+            naming for a skill a bot whose engine takes none.
             Company data and staff (ADR-0484): `org_export_unconfigured`,
             on the 409 that says this garam keeps no files to make one
             of; `org_export_preparing`, on the 409 that says one is being

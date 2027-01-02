@@ -461,6 +461,16 @@ export const hubCore = {
   workersOn: async () => await WorkerService.WorkersOn(),
   workers: async (bot: string, chat: string) =>
     (await WorkerService.Workers(bot, chat)) ?? [],
+  // The bot's workers whose files are still kept, of every chat.
+  keptWorkers: async (bot: string) =>
+    (await WorkerService.KeptWorkers(bot)) ?? [],
+  // What a dismissed worker's folder holds that is nowhere else.
+  workerLeft: async (id: string) => await WorkerService.WorkerLeft(id),
+  // checked is that of what the person saw; anything changed since is
+  // not deleted.
+  deleteWorkerFiles: async (id: string, checked: string) => {
+    await WorkerService.DeleteWorkerFiles(id, checked);
+  },
   worker: async (id: string) => await WorkerService.Worker(id),
   onWorkersChanged: (changed: () => void) =>
     Events.On(WORKERS_CHANGED, () => changed()),

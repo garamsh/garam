@@ -132,6 +132,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.signIn": "로그인",
   "signIn.notNow": "나중에",
 
+  "error.worker.files_changed":
+    "그사이 남은 작업이 바뀌었습니다. 다시 확인해 주세요.",
   "error.sign_in.not_started": "시작된 로그인이 없습니다. 다시 시작해 주세요.",
   "error.organization.signed_out": "조직을 읽으려면 로그인해 주세요.",
   "error.secret.name_required": "비밀 값에는 200자 이하의 이름이 필요합니다.",

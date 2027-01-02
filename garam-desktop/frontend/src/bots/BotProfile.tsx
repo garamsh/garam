@@ -19,6 +19,7 @@ import { PartsNotice } from "./PartsNotice";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
+import { useLeftWork } from "./useLeftWork";
 import { useWorkersOn } from "./useWorkersOn";
 import { Automations } from "./Automations";
 import { BotMenu } from "./BotTable";
@@ -228,6 +229,7 @@ export function BotProfile({
   >();
   const [failure, setFailure] = useState<string>();
   const workersOn = useWorkersOn(core);
+  const leftWork = useLeftWork(core, name, workersOn);
   const tellKept = useTellKept();
   // What stayed of the chat deleted with the bot, said once the delete
   // dialog is gone, whether it closed or the bot took the profile away.
@@ -412,6 +414,7 @@ export function BotProfile({
       pause={page && pauseButton}
       showConnectors={showConnectors}
       workersOn={workersOn}
+      leftWork={leftWork}
     />
   );
   const dialogs = (

@@ -31,6 +31,7 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/holder/**
       - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
@@ -49,6 +50,7 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/holder/**
       - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum

@@ -1,0 +1,160 @@
+package wsl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
+)
+
+// Host is a PC's wsl.exe, as a running Linux needs it.
+type Host interface {
+	Runner
+	// Stream is the standard input and output of a run of wsl.exe with
+	// args, which Close ends.
+	Stream(args ...string) (net.Conn, error)
+}
+
+const (
+	// askToEnd bounds one asking of the distribution to turn off, and
+	// terminate one ending of it.
+	askToEnd  = 10 * time.Second
+	terminate = time.Minute
+	// unitsLimit is how long the units of garam's programs have to be
+	// asked to start.
+	unitsLimit = time.Minute
+	// units starts what is in the image of garam's programs, which the
+	// start of the distribution skipped for want of it (ADR-0507). What
+	// runs already stays.
+	units = "set -e; systemctl start user@1000.service; " +
+		"systemctl --user -M garam@ --no-block start garam-egress.service garam-bot-daemon.service"
+	// bridgeProgram is the bridge in that image, and the rest of its
+	// arguments what the unit of garam's Linux on a Mac gives it.
+	bridgeProgram = programsMount + "/garam-linux-bridge"
+)
+
+var bridgeArguments = []string{
+	"--daemon=/run/user/1000/garam-bot/api.sock",
+	"--egress=/run/garam-egress/sock/control",
+	"--token-broker=/run/garam-egress/sock/token-broker",
+	"--lists=/run/garam-egress/sock",
+	"--told=/run/garam-pc",
+}
+
+// Machine is garam's distribution for one start of it, which a holder runs.
+type Machine struct {
+	// Distributions are those of this PC, Name the one that runs and Sum
+	// the image of garam's programs that it keeps.
+	Distributions Distributions
+	Name, Sum     string
+	Host          Host
+
+	done  chan struct{}
+	ended sync.Once
+	// held is the run that keeps the distribution going: Windows ends one
+	// that no program of its own holds.
+	let     context.CancelFunc
+	held    chan struct{}
+	turning sync.Mutex
+}
+
+// NewMachine is the machine of name, which nothing has started.
+func NewMachine(d Distributions, host Host, name, sum string) *Machine {
+	return &Machine{Distributions: d, Host: host, Name: name, Sum: sum, done: make(chan struct{})}
+}
+
+// Done is closed once the distribution runs no more.
+func (m *Machine) Done() <-chan struct{} { return m.done }
+
+// Start starts the distribution, and garam's programs in it once the walls
+// are read as closed (ADR-0477 decision 13).
+func (m *Machine) Start(ctx context.Context) error {
+	if err := m.Distributions.mine(ctx, m.Name); err != nil {
+		return err
+	}
+	holding, let := context.WithCancel(context.WithoutCancel(ctx))
+	m.let, m.held = let, make(chan struct{})
+	go m.hold(holding)
+	if err := m.Distributions.AttachPrograms(ctx, m.Name, m.Sum); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, unitsLimit)
+	defer cancel()
+	if err := m.Distributions.asRoot(ctx, m.Name, units, nil); err != nil {
+		return fmt.Errorf("start garam's programs in %s: %w", m.Name, err)
+	}
+	return nil
+}
+
+// hold keeps the distribution running until ctx or it ends. One that is no
+// longer held is ended, so that Done says the truth.
+func (m *Machine) hold(ctx context.Context) {
+	defer close(m.held)
+	_, _ = m.Host.Run(ctx, nil, "--distribution", m.Name, "--user", "root", "--exec", "/bin/sleep", "infinity")
+	if ctx.Err() == nil {
+		// Where this fails, it ends by itself a little later.
+		_ = m.end(context.WithoutCancel(ctx))
+		m.gone()
+	}
+}
+
+func (m *Machine) gone() { m.ended.Do(func() { close(m.done) }) }
+
+func (m *Machine) end(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, terminate)
+	defer cancel()
+	if _, err := m.Host.Run(ctx, nil, "--terminate", m.Name); err != nil {
+		return fmt.Errorf("end %s: %w", m.Name, err)
+	}
+	return nil
+}
+
+// Connect reaches the bridge, which is all that listens for the PC: a
+// program of the distribution's, and its standard input and output.
+func (m *Machine) Connect(_ context.Context, port uint32) (net.Conn, error) {
+	if port != bridge.Port {
+		return nil, fmt.Errorf("garam's Linux on Windows has nothing at port %d", port)
+	}
+	select {
+	case <-m.done:
+		// A run would start the distribution again.
+		return nil, errors.New("garam's Linux runs no more")
+	default:
+	}
+	args := append([]string{"--distribution", m.Name, "--user", "garam", "--exec", bridgeProgram}, bridgeArguments...)
+	return m.Host.Stream(args...)
+}
+
+// TurnOff asks the distribution to end in order, and does not wait for it.
+func (m *Machine) TurnOff() error {
+	if !m.turning.TryLock() {
+		return nil
+	}
+	go func() {
+		defer m.turning.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), askToEnd)
+		defer cancel()
+		// One that does not hear it is stopped by the holder in time.
+		_ = m.Distributions.asRoot(ctx, m.Name, "systemctl --no-block poweroff", nil)
+	}()
+	return nil
+}
+
+// Stop ends the distribution at once, and returns once it runs no more.
+func (m *Machine) Stop() error {
+	// A Start that held nothing started nothing, and the name may be one
+	// that garam did not make.
+	if m.let != nil {
+		if err := m.end(context.Background()); err != nil {
+			return err
+		}
+		m.let()
+		<-m.held
+	}
+	m.gone()
+	return nil
+}

@@ -6,9 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +20,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
+	"github.com/garamsh/garam/garam-desktop/internal/holder"
 	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
@@ -73,6 +78,7 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.Error(t, err)
 
 	sum := programsAreRunFromTheImage(ctx, t, exe, d, name)
+	aHolderRunsAndEndsIt(ctx, t, exe, d, name, sum)
 	wallsAreSeenToBeOpen(ctx, t, exe, d, name, sum)
 
 	// One of the same system that garam did not make, under a name garam gives.
@@ -274,4 +280,72 @@ func wallsAreSeenToBeOpen(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 	root(section + `false/' /etc/wsl.conf`)
 	stop()
 	require.NoError(t, d.AttachPrograms(ctx, name, sum))
+}
+
+// aHolderRunsAndEndsIt has a holder start name, reach its daemon over the
+// bridge and end it in order.
+func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.Distributions, name, sum string) {
+	t.Helper()
+	_, err := exe.Run(ctx, nil, "--terminate", name)
+	require.NoError(t, err)
+	disks, err := filepath.Glob(filepath.Join(d.Folder, name+"-*", "ext4.vhdx"))
+	require.NoError(t, err)
+	require.Len(t, disks, 1)
+	dir, err := os.MkdirTemp("", "garam-bridge-*")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+	var said locked
+	h := &holder.Holder{
+		Folder: bridge.Folder(dir), Work: disks[0], Log: slog.New(slog.NewTextHandler(&said, nil)),
+		Told: bridge.Told{
+			Addresses: func(context.Context) ([]netip.Prefix, error) {
+				return []netip.Prefix{netip.MustParsePrefix("192.168.0.4/24")}, nil
+			},
+			Memory: func(context.Context) (bridge.Memory, error) {
+				return bridge.Memory{Total: 16 << 30, Available: 8 << 30}, nil
+			},
+			Disk: func(context.Context) (bridge.Disk, error) { return bridge.Disk{Free: 64 << 30}, nil },
+		},
+	}
+	h.WithoutLoginsDisk()
+	running, quit := context.WithCancel(ctx)
+	defer quit()
+	ran := make(chan error, 1)
+	go func() { ran <- h.Run(running, wsl.NewMachine(d, exe, name, sum)) }()
+
+	answered := func() bool { return holder.Answers(ctx, h.Folder) }
+	if !assert.Eventually(t, answered, 3*time.Minute, time.Second, "the daemon does not answer over the bridge") {
+		t.Log(said.String())
+		quit()
+		t.Log(<-ran)
+		t.FailNow()
+	}
+	asked := time.Now()
+	quit()
+	require.NoError(t, <-ran)
+	t.Log(said.String())
+	t.Log("ended in", time.Since(asked))
+	assert.NotContains(t, said.String(), "did not turn off", "the distribution did not end in order")
+	out, err := exe.Run(ctx, nil, "--list", "--quiet", "--running")
+	if err == nil {
+		assert.NotContains(t, string(out), name)
+	}
+}
+
+// locked is a log that is written while it is read.
+type locked struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *locked) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *locked) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }

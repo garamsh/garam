@@ -1807,8 +1807,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   administrators stand where root does. A connection is taken from a
   process of this account alone. A Windows PC's Linux is one disk, so its
   holder is made without a disk of the logins, and no other system's
-  build can make one so. Not built: the Windows machine that the holder
-  runs.
+  build can make one so.
+- **A Windows PC's machine is the distribution and the runs of
+  `wsl.exe` on it** (`internal/wsl`). A run of no end holds it, for
+  Windows ends a distribution that no program of its own holds; where
+  that run ends, the distribution is ended. A start mounts the programs
+  past the walls and then starts their units. The bridge is a program of
+  the distribution's, run as the daemon's account, and its standard
+  input and output are the stream: nothing listens for the PC. It is
+  turned off by `systemctl poweroff` and stopped by `wsl --terminate`.
+  A distribution that garam did not make is neither started nor ended.
+  Not built: the program that is its holder.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1907,7 +1916,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   program writes it from its check to the end of its import. The image
   of garam's programs (ADR-0507) is kept by root in the distribution
   and mounted at each start where root finds it whole. **Not built:**
-  its holder, and the app's use of any of it.
+  the program that holds it, and the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

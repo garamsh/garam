@@ -245,6 +245,8 @@ type Service interface {
 	// BotUID is the identity the Bot name holds, assigned now or not, and false for one that holds none.
 	BotUID(name string) (string, bool)
 	StoppedBot(name string) (AccessBot, bool)
+	// OnStop has halt run at each stop of a Bot, before the stop is answered.
+	OnStop(halt func())
 	// Identities is the identity of each Bot the place holds one for, by name.
 	Identities() map[string]string
 	// EgressRules resolves the egress hosts the Bot name declares to interface 3 rules, keeping only
@@ -325,6 +327,8 @@ type service struct {
 	host    v1alpha1.Host
 	objects map[string]*object
 	stops   map[string]stop
+	// halt is what OnStop was given, nil where nothing holds the Bots' workspaces.
+	halt func()
 	// awaited is the message of the task in hand each pending stop waits for, which a restart goes on with
 	// (STOP-10), and startedAt when this start of the daemon began.
 	awaited   map[string]string

@@ -293,6 +293,35 @@ func TestRemoteHub_WritesIntoTheChatNamedAlone(t *testing.T) {
 	assert.Equal(t, []string{"second", "mira"}, []string{chats[0].Chat, chats[0].Bot})
 }
 
+// Each chat of a bot has its own unread, and reading one leaves the other's.
+func TestRemoteHub_CountsWhatIsUnreadByChat(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)")
+	require.NoError(t, err)
+	for i, one := range []struct{ id, chat string }{{"M1", "mira"}, {"S1", "second"}} {
+		_, err := h.db.ExecContext(t.Context(),
+			"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES (?, 'chat', 'mira', 'owner', ?, ?, 'sent', ?)",
+			one.id, "said "+one.id, i+1, one.chat)
+		require.NoError(t, err)
+	}
+	unread := func() map[string][]string {
+		chats, err := h.Conversations(t.Context())
+		require.NoError(t, err)
+		by := map[string][]string{}
+		for _, one := range chats {
+			by[one.Chat] = one.Unread
+		}
+		return by
+	}
+	assert.Equal(t, map[string][]string{"mira": {"M1"}, "second": {"S1"}}, unread())
+
+	said, err := h.Messages(t.Context(), "second", []string{"S1"})
+	require.NoError(t, err)
+	require.Len(t, said, 1)
+	require.NoError(t, h.MarkRead(t.Context(), "second", said[0].Place))
+	assert.Equal(t, map[string][]string{"mira": {"M1"}, "second": nil}, unread())
+}
+
 // Words from another device are marked, and a bot the devices are not shown
 // is one that nothing marked so reaches.
 func TestKeptHere_IsOfTheBotsNotShown(t *testing.T) {

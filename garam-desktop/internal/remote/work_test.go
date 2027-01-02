@@ -72,14 +72,17 @@ func (h *hub) LastChange(context.Context) (int64, error) {
 func (h *hub) work(w remote.Work) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if w.Chat == "" {
+		w.Chat = w.Bot
+	}
 	h.works = append(slices.DeleteFunc(h.works, func(o remote.Work) bool { return o.Message == w.Message }), w)
 	h.turns++
 	if w.InHand() {
 		return
 	}
-	for _, m := range h.said[w.Bot] {
+	for _, m := range h.said[w.Chat] {
 		if m.ID == w.Message {
-			h.note(w.Bot, m.ID, m.Place, m.At, false)
+			h.note(w.Chat, m.ID, m.Place, m.At, false)
 		}
 	}
 }

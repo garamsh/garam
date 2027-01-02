@@ -306,7 +306,7 @@ func (h *hub) end(t *testing.T, turn message.Message) {
 // it gave none.
 func (h *hub) next(t *testing.T) (message.Message, bool) {
 	t.Helper()
-	all, err := h.messages.InHandMessages(t.Context(), "mira")
+	all, err := h.messages.AllInHandOf(t.Context(), "mira")
 	require.NoError(t, err)
 	if len(all) == 0 {
 		return message.Message{}, false

@@ -53,7 +53,7 @@ func (h *hub) ended(t *testing.T, w message.EndedWorker) message.WorkerEvent {
 // turnIn is bot's turn in hand, of its one lane.
 func (h *hub) turnIn(t *testing.T, bot string) (message.Message, bool, error) {
 	t.Helper()
-	all, err := h.InHandMessages(t.Context(), bot)
+	all, err := h.AllInHandOf(t.Context(), bot)
 	if err != nil || len(all) == 0 {
 		return message.Message{}, false, err
 	}

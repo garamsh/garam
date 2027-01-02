@@ -63,7 +63,7 @@ func TestRemoteHub_TellsTheChoicesOfAChatAlsoOnceAnswered(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, all, 2, "whom a decided send was to is not known, and a task's question is the task's")
 	assert.Equal(t, remote.Waiting{
-		Key: "card:choice", Kind: "choose", Bot: "mira", InChat: true, Turn: "TURN", Text: "Which?", Digest: "R1", State: "open",
+		Key: "card:choice", Kind: "choose", Bot: "mira", Chat: "mira", Turn: "TURN", Text: "Which?", Digest: "R1", State: "open",
 		Buttons: []format.Button{{Const: "0", Title: "Red"}, {Const: "1", Title: "Blue"}},
 		Made:    []remote.Made{{Bot: "mira"}},
 	}, all[0])

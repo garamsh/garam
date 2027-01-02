@@ -35,6 +35,7 @@ export const workersEn: Record<WorkerWord, string> = {
   "worker.state.stopped": "Stopped",
   "worker.state.dismissed": "Dismissed",
   "worker.waits.room": "Waiting for free memory",
+  "worker.waits.copying": "Copying its folders",
   "worker.waits.usage_limit": "Usage limit reached",
   "worker.waits.usage_limit_until": "Usage limit reached, resumes at {time}",
   "worker.waits.sign_in": "Sign-in needed",

@@ -189,3 +189,29 @@ func TestSetSoul_WaitsForTheTurnsOfTheBotsChats(t *testing.T) {
 		require.Fail(t, "not changed once the chat's turn ended")
 	}
 }
+
+func TestNarrowSide_StopsAWorkerThatDeclaresADeniedHostAndTakesIt(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	lead := settings("Reviewer")
+	lead.Environment.Internet = []string{"github.com", "paste.example"}
+	_, err := client.CreateBot(t.Context(), "mira", lead)
+	require.NoError(t, err)
+	require.NoError(t, client.DeclareWorker(t.Context(), "worker-1", "mira", "You do one piece of work.", ""))
+	_, err = client.Start(t.Context(), "worker-1")
+	require.NoError(t, err)
+
+	require.NoError(t, client.NarrowSide(t.Context(), "worker-1", []string{"other.example"}))
+	described, err := client.Describe(t.Context(), "worker-1")
+	require.NoError(t, err)
+	assert.False(t, described.Stopped, "one that declares none of them is left running")
+
+	require.NoError(t, client.NarrowSide(t.Context(), "worker-1", []string{"paste.example"}))
+	described, err = client.Describe(t.Context(), "worker-1")
+	require.NoError(t, err)
+	assert.True(t, described.Stopped)
+	assert.Equal(t, []string{"github.com"}, described.Settings.Environment.Internet)
+
+	require.ErrorIs(t, client.NarrowSide(t.Context(), "mira", []string{"github.com"}), place.ErrOwnerConflict)
+	require.NoError(t, client.NarrowSide(t.Context(), "nobody", nil))
+}

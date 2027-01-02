@@ -21,6 +21,10 @@ type EgressPlace interface {
 	Describe(ctx context.Context, name string) (place.Described, error)
 	NarrowEgress(ctx context.Context, name string, denied []string) error
 	ForbidToolCalls(ctx context.Context, name string, connectors []string) error
+	// SidesOf answers the side Bots of the Bot bot, and NarrowSide takes
+	// the hosts denied from one of them at once.
+	SidesOf(ctx context.Context, bot string) ([]place.Side, error)
+	NarrowSide(ctx context.Context, name string, denied []string) error
 	// Halt stops the Bot at once, leaving a stopped one as it is.
 	Halt(ctx context.Context, name string) error
 	// Unnarrow has the Bot declare the hosts its owner declared, and
@@ -97,15 +101,58 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 	if err := n.place.ForbidToolCalls(ctx, bot, forbidden); err != nil {
 		return err
 	}
+	refused := n.refused(ctx, bot, described)
+	// The workers first: the bot's own narrowing waits for its task, and
+	// a decision narrows theirs at once (ADR-0505 decision 21).
+	return errors.Join(n.narrowWorkers(ctx, bot, refused), n.place.NarrowEgress(ctx, bot, refused))
+}
+
+// refused answers the hosts of described that bot is not to reach.
+// Whatever keeps the decision from being read refuses every one, rather
+// than leave the bot the ones it had.
+func (n *EgressNarrower) refused(ctx context.Context, bot string, described place.Described) []string {
 	hosts := checked(described)
-	// Whatever keeps the decision from being read leaves the bot with no
-	// declared host rather than with the ones it had.
 	denied, err := n.denied(ctx, bot, hosts)
 	if err != nil {
 		slog.Warn("an organization's decision on a registered bot's hosts could not be read; none is declared", "error", err)
-		return n.place.NarrowEgress(ctx, bot, hosts)
+		return hosts
 	}
-	return n.place.NarrowEgress(ctx, bot, denied)
+	return denied
+}
+
+func (n *EgressNarrower) narrowWorkers(ctx context.Context, bot string, denied []string) error {
+	sides, err := n.place.SidesOf(ctx, bot)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, s := range sides {
+		if s.Kind == place.SideWorker {
+			failed = errors.Join(failed, n.place.NarrowSide(ctx, s.Name, denied))
+		}
+	}
+	return failed
+}
+
+// NarrowWorker narrows the side Bot side, just declared as a worker of
+// bot, which may not have been narrowed yet: its own narrowing waits for
+// the task it may be delegating in. A bot that is not registered is not
+// asked about.
+func (n *EgressNarrower) NarrowWorker(ctx context.Context, bot, side string) error {
+	all, err := n.registered.List(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(all, func(r registeredbot.Registration) bool {
+		return r.Bot == bot && r.State == registeredbot.StateActive
+	}) {
+		return nil
+	}
+	described, err := n.place.Describe(ctx, bot)
+	if err != nil {
+		return err
+	}
+	return n.place.NarrowSide(ctx, side, n.refused(ctx, bot, described))
 }
 
 // forbidden answers the connectors of the screen the organization forbids the bot. Whatever keeps the

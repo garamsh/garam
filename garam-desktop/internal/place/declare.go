@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -958,6 +959,11 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
 			return "", &StepError{Step: StepFolders, Err: err}
 		}
+		if bot.sideKind() == "" {
+			if err := c.removeWorkerFolders(ctx, bot.Name, *removal); err != nil {
+				return "", &StepError{Step: StepFolders, Err: err}
+			}
+		}
 	}
 	if chat != nil {
 		if err := chat(ctx); err != nil {
@@ -970,8 +976,25 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 			return "", &StepError{Step: StepChat, Err: err}
 		}
 	}
+	told := bot.sideKind() == "" && c.leaving != nil
+	if told {
+		if err := c.leaving(ctx, bot.Name); err != nil {
+			return "", &StepError{Step: StepBot, Err: err}
+		}
+	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
+		var refused *refusal
+		if told && errors.As(err, &refused) {
+			if err := c.stayed(context.WithoutCancel(ctx), bot.Name); err != nil {
+				slog.WarnContext(ctx, "a deletion the daemon refused is still kept as asked for", "bot", bot.Name, "error", err)
+			}
+		}
 		return "", &StepError{Step: StepBot, Err: err}
+	}
+	if told {
+		if err := c.gone(context.WithoutCancel(ctx), bot.Name); err != nil {
+			slog.WarnContext(ctx, "what was kept of a deleted bot is not removed yet", "bot", bot.Name, "error", err)
+		}
 	}
 	return Deleted, nil
 }

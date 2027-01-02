@@ -25,7 +25,7 @@ type inHand struct {
 	requests []message.Request
 }
 
-func (h inHand) InHandMessages(context.Context, string) ([]message.Message, error) {
+func (h inHand) AllInHandOf(context.Context, string) ([]message.Message, error) {
 	if h.none {
 		return nil, nil
 	}

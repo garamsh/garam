@@ -20,8 +20,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
-// declaring is a place that holds the chats declared at it.
-type declaring struct {
+// chatPlaces is a place that holds the chats declared at it.
+type chatPlaces struct {
 	sandboxed bool
 	err       error
 	declared  []string
@@ -30,21 +30,21 @@ type declaring struct {
 	deleted   []string
 }
 
-func (d *declaring) ThroughGateway(context.Context, string) (bool, error) { return d.sandboxed, nil }
+func (d *chatPlaces) ThroughGateway(context.Context, string) (bool, error) { return d.sandboxed, nil }
 
-func (d *declaring) DeclareChat(_ context.Context, name, of string) error {
+func (d *chatPlaces) DeclareChat(_ context.Context, name, of string) error {
 	if d.err == nil {
 		d.declared = append(d.declared, name+" of "+of)
 	}
 	return d.err
 }
 
-func (d *declaring) Start(_ context.Context, name string) (place.Bot, error) {
+func (d *chatPlaces) Start(_ context.Context, name string) (place.Bot, error) {
 	d.started = append(d.started, name)
 	return place.Bot{}, nil
 }
 
-func (d *declaring) SidesOf(_ context.Context, bot string) ([]place.Side, error) {
+func (d *chatPlaces) SidesOf(_ context.Context, bot string) ([]place.Side, error) {
 	of := []place.Side{}
 	for _, side := range d.sides {
 		if side.Of == bot {
@@ -54,14 +54,14 @@ func (d *declaring) SidesOf(_ context.Context, bot string) ([]place.Side, error)
 	return of, nil
 }
 
-func (d *declaring) DeleteSide(_ context.Context, name string) error {
+func (d *chatPlaces) DeleteSide(_ context.Context, name string) error {
 	d.deleted = append(d.deleted, name)
 	return nil
 }
 
 // chatsOf is chatBots over d for a bot that stands as standing, and what
 // it has been followed and made ready by.
-func chatsOf(d *declaring, standing permission.Standing) (*chatBots, *[]string) {
+func chatsOf(d *chatPlaces, standing permission.Standing) (*chatBots, *[]string) {
 	var done []string
 	return &chatBots{
 		standing: func(context.Context, string) (permission.Standing, error) { return standing, nil },
@@ -78,7 +78,7 @@ func chatsOf(d *declaring, standing permission.Standing) (*chatBots, *[]string) 
 }
 
 func TestChatBots_DeclaresAChatAndGivesItWhatItsBotHas(t *testing.T) {
-	d := &declaring{sandboxed: true}
+	d := &chatPlaces{sandboxed: true}
 	chats, done := chatsOf(d, permission.StandingNone)
 
 	apart, err := chats.apart(t.Context(), "chat-1", "ada")
@@ -94,14 +94,14 @@ func TestChatBots_DeclaresAChatAndGivesItWhatItsBotHas(t *testing.T) {
 // runs in the host sandbox has a chat run apart.
 func TestChatBots_DeclaresNoChatForAnyOtherBot(t *testing.T) {
 	for name, c := range map[string]struct {
-		place    *declaring
+		place    *chatPlaces
 		standing permission.Standing
 	}{
-		"registered":    {&declaring{sandboxed: true}, permission.StandingActive},
-		"left":          {&declaring{sandboxed: true}, permission.StandingLeft},
-		"no sandbox":    {&declaring{}, permission.StandingNone},
-		"an old daemon": {&declaring{sandboxed: true, err: place.ErrUnsupported}, permission.StandingNone},
-		"no such bot":   {&declaring{sandboxed: true, err: place.ErrNotFound}, permission.StandingNone},
+		"registered":    {&chatPlaces{sandboxed: true}, permission.StandingActive},
+		"left":          {&chatPlaces{sandboxed: true}, permission.StandingLeft},
+		"no sandbox":    {&chatPlaces{}, permission.StandingNone},
+		"an old daemon": {&chatPlaces{sandboxed: true, err: place.ErrUnsupported}, permission.StandingNone},
+		"no such bot":   {&chatPlaces{sandboxed: true, err: place.ErrNotFound}, permission.StandingNone},
 	} {
 		chats, done := chatsOf(c.place, c.standing)
 
@@ -115,7 +115,7 @@ func TestChatBots_DeclaresNoChatForAnyOtherBot(t *testing.T) {
 }
 
 func TestChatBots_WaitsForADaemonItCannotReach(t *testing.T) {
-	chats, _ := chatsOf(&declaring{sandboxed: true, err: place.ErrUnreachable}, permission.StandingNone)
+	chats, _ := chatsOf(&chatPlaces{sandboxed: true, err: place.ErrUnreachable}, permission.StandingNone)
 
 	_, err := chats.apart(t.Context(), "chat-1", "ada")
 
@@ -124,7 +124,7 @@ func TestChatBots_WaitsForADaemonItCannotReach(t *testing.T) {
 
 // [safety] A chat that could not be given its bot's secrets takes no turn.
 func TestChatBots_GivesNoTurnWhereTheSecretsDoNotFollow(t *testing.T) {
-	chats, _ := chatsOf(&declaring{sandboxed: true}, permission.StandingNone)
+	chats, _ := chatsOf(&chatPlaces{sandboxed: true}, permission.StandingNone)
 	chats.follow = func(context.Context) error { return errors.New("the gateway is gone") }
 
 	apart, err := chats.apart(t.Context(), "chat-1", "ada")
@@ -136,7 +136,7 @@ func TestChatBots_GivesNoTurnWhereTheSecretsDoNotFollow(t *testing.T) {
 // [safety] A chat that could not be given its tools takes no turn, and one
 // whose keys cannot be read now says so.
 func TestChatBots_GivesNoTurnWithoutItsToolsOrItsKeys(t *testing.T) {
-	d := &declaring{sandboxed: true}
+	d := &chatPlaces{sandboxed: true}
 	chats, _ := chatsOf(d, permission.StandingNone)
 	chats.ready = func(context.Context, string, string) error { return errors.New("no list was put") }
 
@@ -166,7 +166,7 @@ func TestChatBots_GivesOnlyTheChatsThatRunApartWhatTheirBotHolds(t *testing.T) {
 		"no sandbox": {false, permission.StandingNone, map[string][]string{}},
 		"registered": {true, permission.StandingActive, map[string][]string{}},
 	} {
-		chats, _ := chatsOf(&declaring{sandboxed: c.sandboxed}, c.standing)
+		chats, _ := chatsOf(&chatPlaces{sandboxed: c.sandboxed}, c.standing)
 		chats.rows = func(context.Context) (map[string][]string, error) {
 			return map[string][]string{"ada": {"chat-1"}}, nil
 		}
@@ -179,7 +179,7 @@ func TestChatBots_GivesOnlyTheChatsThatRunApartWhatTheirBotHolds(t *testing.T) {
 }
 
 func TestChatBots_SweepsTheSideBotsOfChatsThatAreGone(t *testing.T) {
-	d := &declaring{sides: []place.Side{
+	d := &chatPlaces{sides: []place.Side{
 		{Name: "chat-1", Of: "ada", Kind: place.SideChat},
 		{Name: "chat-2", Of: "ada", Kind: place.SideChat},
 		{Name: "w1", Of: "ada", Kind: place.SideWorker},
@@ -223,7 +223,7 @@ func TestChatBots_AChatGoesOnAfterItsBotChanged(t *testing.T) {
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
 	})
 	require.NoError(t, err)
-	chats, _ := chatsOf(&declaring{}, permission.StandingNone)
+	chats, _ := chatsOf(&chatPlaces{}, permission.StandingNone)
 	chats.place = client
 	turn := func(id string) {
 		t.Helper()

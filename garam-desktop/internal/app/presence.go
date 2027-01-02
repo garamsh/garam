@@ -137,7 +137,7 @@ func NewPresenceWork(messages message.Service, held *bottool.HeldTasks) presence
 // where the hub holds something of the bot's, asked since the task was
 // sent, for the owner to decide.
 func (w presenceWork) InHand(ctx context.Context, bot string) (presence.Task, error) {
-	all, err := w.messages.InHandMessages(ctx, bot)
+	all, err := w.messages.AllInHandOf(ctx, bot)
 	if err != nil || len(all) == 0 {
 		return presence.Task{Owners: true}, err
 	}

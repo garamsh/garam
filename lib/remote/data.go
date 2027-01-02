@@ -114,9 +114,11 @@ type Preview struct {
 
 // Chat is one chat of the list.
 type Chat struct {
-	ID       string   `json:"id"`
-	Title    string   `json:"title"`
-	Bots     []string `json:"bots,omitempty"`
+	ID    string   `json:"id"`
+	Title string   `json:"title"`
+	Bots  []string `json:"bots,omitempty"`
+	// Further says it is not the first chat of its bot.
+	Further  bool     `json:"further,omitempty"`
 	Change   int64    `json:"change"`
 	Unread   int64    `json:"unread"`
 	Archived bool     `json:"archived,omitempty"`

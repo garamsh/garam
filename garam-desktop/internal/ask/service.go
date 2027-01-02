@@ -658,11 +658,11 @@ func (s *Service) Forget(ctx context.Context, bot string) error {
 		func() error { return s.repository.Delete(ctx, bot) })
 }
 
-// ForgetChat is Forget of the cards of one chat of bot's, which is
-// deleted.
-func (s *Service) ForgetChat(ctx context.Context, bot, chat string) error {
-	return s.forget(ctx, bot, func(r Row) bool { return r.Chat == chat },
-		func() error { return s.repository.DeleteChat(ctx, chat) })
+// ForgetChat is Forget of the cards one chat of bot's held by until,
+// which are deleted with what the chat held then.
+func (s *Service) ForgetChat(ctx context.Context, bot, chat string, until time.Time) error {
+	return s.forget(ctx, bot, func(r Row) bool { return r.Chat == chat && !r.AskedAt.After(until) },
+		func() error { return s.repository.DeleteChat(ctx, chat, until) })
 }
 
 // forget refuses what the open cards of bot's that of holds for point

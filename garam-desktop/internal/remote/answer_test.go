@@ -21,7 +21,7 @@ func (h *hub) asks(bot, key string) {
 	h.say(bot, "turn of "+key, "do it", true)
 	h.set(func() {
 		h.cards = append(h.cards, remote.Waiting{
-			Key: key, Kind: "choose", Bot: bot, InChat: true, Turn: "turn of " + key, Under: "turn of " + key, Text: "Which " + key + "?",
+			Key: key, Kind: "choose", Bot: bot, Chat: bot, Turn: "turn of " + key, Under: "turn of " + key, Text: "Which " + key + "?",
 			Buttons: []format.Button{{Const: "0", Title: "Yes"}, {Const: "1", Title: "No"}},
 			At:      time.Now(), Digest: "digest of " + key,
 		})

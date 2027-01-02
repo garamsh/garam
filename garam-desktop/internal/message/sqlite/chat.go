@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // pairOf holds for a message m between ?1 and ?2 that is in no chat, or
@@ -22,7 +24,7 @@ const pairOf = "(m.chat = CASE WHEN ?1 = 'owner' THEN ?2 WHEN ?2 = 'owner' THEN 
 // and what was held or refused of it.
 const inChat = "(m.kind = 'chat' OR m.result = 1) AND " + pairOf
 
-const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at"
+const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at, named_at"
 
 // Chats implements message.Repository.
 func (r *Repository) Chats(ctx context.Context, bot string) ([]message.Chat, error) {
@@ -49,13 +51,16 @@ func (r *Repository) chats(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Chat
-		var created, turned int64
-		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned); err != nil {
+		var created, turned, named int64
+		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned, &named); err != nil {
 			return nil, fmt.Errorf("read the chats: %w", err)
 		}
 		c.CreatedAt = time.UnixMilli(created).UTC()
 		if turned != 0 {
 			c.TurnedAt = time.UnixMilli(turned).UTC()
+		}
+		if named != 0 {
+			c.NamedAt = time.UnixMilli(named).UTC()
 		}
 		all = append(all, c)
 	}
@@ -95,7 +100,7 @@ func (r *Repository) SetChat(ctx context.Context, id string, change message.Chat
 // chatSettings answers what each chat is listed with, by its ID.
 func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.ChatSettings, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT c.id, c.name, c.named_by, c.archived, "+
+		"SELECT c.id, c.name, c.named_by, c.named_at, c.archived, "+
 			"COALESCE((SELECT t.work_name FROM messages m JOIN tasks t ON t.message = m.id "+
 			"WHERE m.chat = c.id AND t.work_name <> '' ORDER BY m.seq LIMIT 1), ''), "+
 			"COALESCE((SELECT m.body FROM messages m WHERE m.chat = c.id AND (m.kind = 'chat' OR m.result = 1) "+
@@ -110,7 +115,8 @@ func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.C
 		var id, name, work, body string
 		var by message.ChatNamedBy
 		var kept message.ChatSettings
-		if err := rows.Scan(&id, &name, &by, &kept.Archived, &work, &body); err != nil {
+		var named int64
+		if err := rows.Scan(&id, &name, &by, &named, &kept.Archived, &work, &body); err != nil {
 			return nil, fmt.Errorf("list the chats: %w", err)
 		}
 		if by == message.NamedByOwner {
@@ -119,16 +125,25 @@ func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.C
 		// A further chat keeps the name it was given; a first chat keeps
 		// the owner's alone, so the rest is read here.
 		kept.Title = cmp.Or(name, work, message.FirstWords(body))
+		kept.Given = name
+		if named != 0 {
+			kept.NamedAt = time.UnixMilli(named).UTC()
+		}
 		all[id] = kept
 	}
 	return all, rows.Err()
 }
 
 // ChatMessages implements message.Repository.
-func (r *Repository) ChatMessages(ctx context.Context, a, b string) (all []message.ChatMessage, err error) {
+func (r *Repository) ChatMessages(ctx context.Context, a, b string) ([]message.ChatMessage, error) {
+	return r.chatMessages(ctx, "", a, b)
+}
+
+// chatMessages is ChatMessages of those bound holds for too.
+func (r *Repository) chatMessages(ctx context.Context, bound string, args ...any) (all []message.ChatMessage, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT m.id, COALESCE(t.bot, ''), COALESCE(t.lane, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
-			"WHERE "+inChat+" ORDER BY m.seq", a, b)
+			"WHERE "+inChat+bound+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the chat's messages: %w", err)
 	}
@@ -160,14 +175,21 @@ func (r *Repository) EndChatTasks(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// DeleteMessages implements message.Repository. What points at a message
-// from outside the chat stays and points at nothing.
-func (r *Repository) DeleteMessages(ctx context.Context, ids []string, chat string) error {
-	list, err := json.Marshal(ids)
-	if err != nil {
-		return fmt.Errorf("delete the chat's messages: %w", err)
-	}
-	err = r.write(ctx, func(tx *sql.Tx) error {
+// deleteMessages deletes the messages of answers with their files, tasks,
+// tool uses and work, and runs after in the same transaction. What points
+// at a message from outside the chat stays and points at nothing.
+func (r *Repository) deleteMessages(
+	ctx context.Context, of func(*sql.Tx) ([]string, error), after func(*sql.Tx) error,
+) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		ids, err := of(tx)
+		if err != nil {
+			return err
+		}
+		list, err := json.Marshal(ids)
+		if err != nil {
+			return err
+		}
 		// A message may answer one deleted after it, so every reference is
 		// dropped before any row is. Each statement takes all of them, so
 		// that a table is read once.
@@ -188,19 +210,7 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string, chat stri
 				return err
 			}
 		}
-		// The chat's name is drawn from its words, so its row goes with
-		// them, before the log is emptied.
-		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", chat); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx,
-			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", chat); err != nil {
-			return err
-		}
-		// A further chat's waits would wake a chat that is gone.
-		_, err := tx.ExecContext(ctx,
-			"DELETE FROM wake_events WHERE chat = ?1 AND NOT EXISTS (SELECT 1 FROM chats WHERE id = ?1)", chat)
-		return err
+		return after(tx)
 	})
 	if err != nil {
 		return fmt.Errorf("delete the chat's messages: %w", err)
@@ -219,6 +229,179 @@ func (r *Repository) truncateLog(ctx context.Context) {
 	if r.logHeld.Store(err != nil || busy != 0); err != nil {
 		slog.WarnContext(ctx, "the log of deleted messages is not emptied yet", "error", err)
 	}
+}
+
+// BeginDeletion implements message.Repository.
+func (r *Repository) BeginDeletion(ctx context.Context, id string, at time.Time) (message.ChatCut, error) {
+	var cut message.ChatCut
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", id); err != nil {
+			return err
+		}
+		// The last of the chat's own: a later message gets a higher number
+		// as long as that one is there, and DeleteCut drops the bound with
+		// it.
+		var upto int64
+		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(m.seq), 0) FROM messages m WHERE "+inChat,
+			participant.OwnerID, id).Scan(&upto); err != nil {
+			return err
+		}
+		var err error
+		cut, err = scanCut(tx.QueryRowContext(ctx,
+			"INSERT INTO chat_deletions (chat, bot, asked_at, upto) "+
+				"VALUES (?1, COALESCE((SELECT bot FROM chats WHERE id = ?1), ?1), ?2, ?3) "+
+				"ON CONFLICT (chat) DO UPDATE SET asked_at = excluded.asked_at, upto = excluded.upto, "+
+				"tries = 0, next_at = 0 RETURNING "+cutColumns, id, at.UnixMilli(), upto))
+		return err
+	})
+	if err != nil {
+		return message.ChatCut{}, fmt.Errorf("keep that the chat is being deleted: %w", err)
+	}
+	return cut, nil
+}
+
+const cutColumns = "chat, bot, asked_at, upto, tries, next_at"
+
+func scanCut(row interface{ Scan(...any) error }) (message.ChatCut, error) {
+	var c message.ChatCut
+	var asked, next int64
+	if err := row.Scan(&c.Chat, &c.Bot, &asked, &c.UpTo, &c.Tries, &next); err != nil {
+		return message.ChatCut{}, err
+	}
+	c.AskedAt = time.UnixMilli(asked).UTC()
+	if next != 0 {
+		c.NextAt = time.UnixMilli(next).UTC()
+	}
+	return c, nil
+}
+
+// CutMessages implements message.Repository.
+func (r *Repository) CutMessages(ctx context.Context, cut message.ChatCut) ([]message.ChatMessage, error) {
+	return r.chatMessages(ctx, " AND m.seq <= ?3", participant.OwnerID, cut.Chat, cut.UpTo)
+}
+
+// DeleteCut implements message.Repository.
+func (r *Repository) DeleteCut(ctx context.Context, cut message.ChatCut, ids []string) error {
+	return r.deleteMessages(ctx, func(tx *sql.Tx) ([]string, error) {
+		var kept bool
+		if err := tx.QueryRowContext(ctx,
+			"SELECT EXISTS (SELECT 1 FROM chat_deletions WHERE chat = ? AND asked_at = ? AND upto = ?)",
+			cut.Chat, cut.AskedAt.UnixMilli(), cut.UpTo).Scan(&kept); err != nil {
+			return nil, err
+		}
+		if !kept {
+			return nil, message.ErrDeletedAgain
+		}
+		answers, err := answersTo(ctx, tx, ids)
+		return append(slices.Clone(ids), answers...), err
+	}, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE chats SET name = '', named_by = '' WHERE id = ? AND named_by <> 'owner'", cut.Chat); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", cut.Chat); err != nil {
+			return err
+		}
+		// A further chat's waits would wake a chat that is gone.
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM wake_events WHERE chat = ?1 AND NOT EXISTS (SELECT 1 FROM chats WHERE id = ?1)", cut.Chat); err != nil {
+			return err
+		}
+		// The messages are gone, and their numbers may be given again.
+		_, err := tx.ExecContext(ctx, "UPDATE chat_deletions SET upto = 0 WHERE chat = ?", cut.Chat)
+		return err
+	})
+}
+
+// answersTo are what bots wrote to the owner in the turns of the messages
+// ids: what they chatted there, and the turns' results.
+func answersTo(ctx context.Context, tx *sql.Tx, ids []string) (answers []string, err error) {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx,
+		"SELECT message FROM turn_chats WHERE task IN (SELECT value FROM json_each(?1)) "+
+			"UNION SELECT id FROM messages WHERE result = 1 AND sender <> ?2 "+
+			"AND replied_to IN (SELECT value FROM json_each(?1))", string(list), participant.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		answers = append(answers, id)
+	}
+	return answers, rows.Err()
+}
+
+// DeferDeletion implements message.Repository.
+func (r *Repository) DeferDeletion(ctx context.Context, id string, next time.Time) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE chat_deletions SET tries = tries + 1, next_at = ? WHERE chat = ?", next.UnixMilli(), id); err != nil {
+		return fmt.Errorf("keep when the deletion is tried again: %w", err)
+	}
+	return nil
+}
+
+// EndDeletion implements message.Repository.
+func (r *Repository) EndDeletion(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM chat_deletions WHERE chat = ?", id); err != nil {
+		return fmt.Errorf("keep that the chat's deletion ended: %w", err)
+	}
+	r.truncateLog(ctx)
+	return nil
+}
+
+// Deletions implements message.Repository.
+func (r *Repository) Deletions(ctx context.Context) (all []message.ChatCut, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+cutColumns+" FROM chat_deletions ORDER BY asked_at")
+	if err != nil {
+		return nil, fmt.Errorf("list the deletions that were cut off: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		c, err := scanCut(rows)
+		if err != nil {
+			return nil, fmt.Errorf("list the deletions that were cut off: %w", err)
+		}
+		all = append(all, c)
+	}
+	return all, rows.Err()
+}
+
+// KeepLeft implements message.Repository.
+func (r *Repository) KeepLeft(ctx context.Context, cut message.ChatCut, left message.Deletion) error {
+	if _, err := r.db.ExecContext(ctx,
+		"INSERT INTO chat_left (chat, bot, kept_by, missing, retries, bot_removed) VALUES (?, ?, ?, ?, ?, ?) "+
+			"ON CONFLICT (chat) DO NOTHING",
+		cut.Chat, cut.Bot, left.KeptBy, left.Missing, left.Retries, left.BotRemoved); err != nil {
+		return fmt.Errorf("keep what the deletion left: %w", err)
+	}
+	return nil
+}
+
+// TakeLeft implements message.Repository.
+func (r *Repository) TakeLeft(ctx context.Context, bot string) (message.Deletion, error) {
+	var left message.Deletion
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COALESCE(MAX(kept_by), ''), COALESCE(MAX(missing), ''), COALESCE(MAX(retries), 0), "+
+				"COALESCE(MAX(bot_removed), 0) FROM chat_left WHERE bot = ?", bot).
+			Scan(&left.KeptBy, &left.Missing, &left.Retries, &left.BotRemoved); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM chat_left WHERE bot = ?", bot)
+		return err
+	})
+	if err != nil {
+		return message.Deletion{}, fmt.Errorf("read what the deletions left: %w", err)
+	}
+	return left, nil
 }
 
 // SetSuggestions implements message.Repository.

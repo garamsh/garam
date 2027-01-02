@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -37,6 +38,12 @@ type pc struct {
 	messages map[string]*held
 	off      map[string]bool
 	gone     map[string]bool
+	// deleted holds the lead Bots the daemon holds no longer, remade
+	// those made again under their names, and isolated how the
+	// isolation of each stands.
+	deleted  map[string]bool
+	remade   map[string]string
+	isolated map[string]string
 	// takes is how often a Bot took up each message, and early counts
 	// those given before a Follow saw their turn in hand.
 	takes map[string]int
@@ -52,10 +59,15 @@ type pc struct {
 	// failDeclare has every Declare fail, and noRead every Read.
 	failDeclare, noRead bool
 	declared            int
+	// unsaid are the messages that were deleted.
+	unsaid    map[string]bool
+	declaring sync.Mutex
 }
 
 func (p *pc) Memory(context.Context) (uint64, error) { return p.memory, nil }
 func (p *pc) Declare(context.Context, worker.Worker) error {
+	p.declaring.Lock()
+	defer p.declaring.Unlock()
 	p.declared++
 	if p.failDeclare {
 		return errors.New("the daemon is off")
@@ -122,6 +134,27 @@ func (p *pc) End(ctx context.Context, side string, ids []string) error {
 }
 
 func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
+
+// Identities names every lead the tests start workers for, but the
+// deleted ones.
+func (p *pc) Identities(ctx context.Context) (map[string]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	all := map[string]string{}
+	for _, bot := range []string{"scout", "mira", "noor", "kit"} {
+		if !p.deleted[bot] {
+			all[bot] = bot + "-1"
+		}
+	}
+	for bot, identity := range p.remade {
+		all[bot] = identity
+	}
+	return all, nil
+}
+
+func (p *pc) Isolation(_ context.Context, bot string) (string, error) { return p.isolated[bot], nil }
+
 func (p *pc) Held(_ context.Context, bot string) (worker.Why, time.Time, error) {
 	if p.switched.Load() {
 		return worker.WhyStopSwitch, time.Time{}, nil
@@ -133,7 +166,7 @@ func newPC(t *testing.T, gibibytes uint64) *pc {
 	t.Helper()
 	p := &pc{
 		bots: newBots(t), memory: gibibytes << 30, held: map[string]worker.Why{},
-		messages: map[string]*held{}, off: map[string]bool{}, gone: map[string]bool{}, takes: map[string]int{},
+		messages: map[string]*held{}, remade: map[string]string{}, isolated: map[string]string{}, off: map[string]bool{}, gone: map[string]bool{}, takes: map[string]int{},
 	}
 	p.restart()
 	return p
@@ -514,4 +547,295 @@ func TestService_WritesNothingInARoundThatChangesNothing(t *testing.T) {
 	p.now = p.now.Add(2 * time.Second)
 	p.round(t)
 	assert.Zero(t, counted.count)
+}
+
+// A deleted lead's workers are forgotten, and their Bots then hold
+// nothing: what is copied to the gateway for them goes by these records.
+func TestBotGone_ForgetsTheWorkersAndHasTheirBotsHoldNothing(t *testing.T) {
+	p := newPC(t, 64)
+	w, other := p.start(t, "scout", "one"), p.start(t, "mira", "one")
+	p.round(t)
+	require.NoError(t, p.service.BotLeaving(t.Context(), "scout"))
+	require.ErrorIs(t, p.service.BotGone(t.Context(), "scout"), worker.ErrState)
+	p.deleted = map[string]bool{"scout": true}
+
+	p.failFollow = 1
+	require.Error(t, p.service.BotGone(t.Context(), "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+	_, err = p.service.Read(t.Context(), other.ID)
+	assert.NoError(t, err)
+}
+
+// While a lead's workers are held none of them starts or takes a turn,
+// and another lead's do.
+func TestHoldBots_HasNoWorkerOfTheBotBegin(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	release := p.service.HoldBots([]string{"scout"})
+
+	_, err := p.service.Start(t.Context(), draft("scout", "two"))
+	assert.ErrorIs(t, err, worker.ErrHeld)
+	other := p.start(t, "mira", "one")
+	p.round(t)
+	assert.Equal(t, worker.TurnQueued, p.turn(t, w).State)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, other).State)
+	unfinished, err := p.service.Unfinished(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.True(t, unfinished)
+
+	require.NoError(t, p.service.StopBot(t.Context(), "scout", worker.WhyByPerson))
+	release()
+	p.round(t)
+
+	d, err := p.service.Read(t.Context(), w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateStopped, d.State)
+	unfinished, err = p.service.Unfinished(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.False(t, unfinished)
+	p.start(t, "scout", "two")
+}
+
+// Copying holds no other change, so a switch or a deletion may begin and
+// end within it. A bot made again under the lead's name has repositories
+// of its own: none of them is copied to the old bot's worker.
+func TestRound_CopiesNothingMoreForALeadChangedWhileItsCopiesWereMade(t *testing.T) {
+	for name, change := range map[string]func(p *pc){
+		"its isolation switched": func(p *pc) {
+			release := p.service.HoldBots([]string{"scout"})
+			p.isolated["scout"] = "switched"
+			release()
+		},
+		"it was deleted":    func(p *pc) { p.deleted = map[string]bool{"scout": true} },
+		"it was made again": func(p *pc) { p.remade["scout"] = "scout-2" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, 64)
+			d := draft("scout", "one")
+			d.Clones = []worker.Clone{{Folder: "one", Name: "one", Branch: "main"}, {Folder: "two", Name: "two", Branch: "main"}}
+			p.disk.onClone = func() { change(p) }
+			w, err := p.service.Start(t.Context(), d)
+			require.NoError(t, err)
+
+			require.Error(t, p.service.Round(t.Context()))
+
+			assert.Equal(t, []string{"one"}, p.disk.cloned)
+			assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+			assert.Empty(t, p.messages)
+		})
+	}
+}
+
+// A deletion that ended has nothing left to wait for its caller, and its
+// workers' records are removed though the caller left.
+func TestBotGone_GoesOnThoughItsCallerLeft(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.deleted = map[string]bool{"scout": true}
+	left, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	require.NoError(t, p.service.BotGone(left, "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+}
+
+// unlisted is Leads whose bots cannot be listed.
+type unlisted struct{ *pc }
+
+func (unlisted) Identities(context.Context) (map[string]string, error) {
+	return nil, errors.New("the daemon is off")
+}
+
+func TestBotGone_KeepsTheRecordsWhereTheBotsCannotBeListed(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.deleted = map[string]bool{"scout": true}
+	s := worker.NewService(p.repository, p, p, p, unlisted{p}, p, p, p.clock)
+
+	require.Error(t, s.BotGone(t.Context(), "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.NoError(t, err)
+}
+
+// A bot deleted by a client that says nothing of it and made again under
+// its name has none of the workers of the one before: they are forgotten
+// before any turn of theirs is given.
+func TestRound_ForgetsTheWorkersOfALeadMadeAgain(t *testing.T) {
+	p := newPC(t, 64)
+	old, other := p.start(t, "scout", "one"), p.start(t, "mira", "one")
+	p.remade["scout"] = "scout-2"
+
+	p.round(t)
+
+	_, err := p.service.Read(t.Context(), old.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, other).State)
+	assert.Len(t, p.messages, 1, "no turn of the old one was given")
+	fresh := p.start(t, "scout", "one")
+	p.round(t)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, fresh).State)
+}
+
+// A worker that asked takes a turn once answered, so its bot is not
+// switched unasked.
+func TestUnfinished_CountsAWorkerThatAsks(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.round(t)
+	require.NoError(t, p.service.Ask(t.Context(), w.SideBot, p.turn(t, w).ID, "which one?"))
+	p.end(t, w, "")
+	p.round(t)
+	got, err := p.service.Read(t.Context(), w.ID)
+	require.NoError(t, err)
+	require.Equal(t, worker.StateAsking, got.State)
+
+	unfinished, err := p.service.Unfinished(t.Context(), "scout")
+
+	require.NoError(t, err)
+	assert.True(t, unfinished)
+}
+
+// Between turns a worker has no process, and its next turn starts its
+// bot again (ADR-0505 decision 12).
+func TestRound_StopsAWorkersBotOnceItsTurnEnded(t *testing.T) {
+	p := newPC(t, 4)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	require.True(t, p.running[w.SideBot])
+
+	p.stops = make(chan string, 1)
+	p.messages[p.turn(t, w).ID].done = true
+	p.round(t)
+
+	require.Len(t, p.stops, 1)
+	assert.Equal(t, w.SideBot, <-p.stops)
+	p.stops = nil
+	_, err := p.service.Tell(t.Context(), w.ID, "again")
+	require.NoError(t, err)
+	p.round(t)
+	assert.True(t, p.running[w.SideBot])
+}
+
+// A worker's tools are put for the turn it is about to be given, which is
+// kept as in hand and not yet at the Bot: without them it cannot ask its
+// lead.
+func TestRound_ListsAWorkersToolsBeforeItsTurnIsGiven(t *testing.T) {
+	p := newPC(t, 4)
+	var listed []string
+	p.service.ReadyBy(func(ctx context.Context, side, turn string) error {
+		_, err := p.service.InTurn(ctx, side, turn)
+		assert.Empty(t, p.messages, "the Bot holds no turn yet")
+		listed = append(listed, side+" "+turn)
+		return err
+	})
+	w := p.start(t, "scout", "a")
+
+	p.round(t)
+
+	assert.Equal(t, []string{w.SideBot + " " + p.turn(t, w).ID}, listed)
+	assert.NotEmpty(t, p.messages)
+}
+
+// A list that cannot be put keeps no turn from being given.
+func TestRound_GivesATurnWhoseToolsCouldNotBeListed(t *testing.T) {
+	p := newPC(t, 4)
+	off := errors.New("the daemon takes no list")
+	p.service.ReadyBy(func(context.Context, string, string) error { return off })
+	p.start(t, "scout", "a")
+
+	assert.ErrorIs(t, p.service.Round(t.Context()), off)
+
+	assert.NotEmpty(t, p.messages)
+}
+
+// The tools of a turn are listed with the Service left to others, who may
+// change what the round read before it (ADR-0505 decision 12).
+func TestRound_DeclaresNoDismissedWorker(t *testing.T) {
+	p := newPC(t, 8)
+	first, second := p.start(t, "scout", "a"), p.start(t, "scout", "b")
+	p.service.ReadyBy(func(ctx context.Context, side, _ string) error {
+		if side != first.SideBot {
+			return nil
+		}
+		_, err := p.service.Dismiss(ctx, second.ID, worker.WhyByPerson)
+		return err
+	})
+
+	p.round(t)
+
+	assert.Equal(t, 1, p.declared, "a dismissed worker's bot is not made again")
+}
+
+func TestRound_GivesNoTurnOnceHeldWhileListing(t *testing.T) {
+	p := newPC(t, 8)
+	p.start(t, "scout", "a")
+	p.service.ReadyBy(func(context.Context, string, string) error {
+		p.switched.Store(true)
+		return nil
+	})
+
+	p.round(t)
+
+	assert.Empty(t, p.messages)
+}
+
+func TestRound_GivesNoTurnStoppedWhileListing(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.service.ReadyBy(func(ctx context.Context, _, _ string) error {
+		_, err := p.service.Stop(ctx, w.ID, worker.WhyByPerson)
+		return err
+	})
+
+	p.round(t)
+
+	assert.Empty(t, p.messages)
+}
+
+func TestRound_ListsToolsForATurnKeptAsGiven(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	delete(p.messages, p.turn(t, w).ID)
+	p.off[w.SideBot] = true
+	p.restart()
+	var listed []string
+	p.service.ReadyBy(func(_ context.Context, side, _ string) error {
+		listed = append(listed, side)
+		return nil
+	})
+
+	p.round(t)
+
+	assert.Equal(t, []string{w.SideBot}, listed)
+}
+
+func TestStart_StartsNoneOfAChatBeingDeletedOrWordsTakenAway(t *testing.T) {
+	p := newPC(t, 8)
+	release := p.service.HoldChat("scout")
+	_, err := p.service.Start(t.Context(), draft("scout", "a"))
+	require.ErrorIs(t, err, worker.ErrHeld)
+	release()
+	p.unsaid = map[string]bool{"task": true}
+	_, err = p.service.Start(t.Context(), draft("scout", "a"))
+	require.ErrorIs(t, err, worker.ErrState)
+	p.unsaid = nil
+	_, err = p.service.Start(t.Context(), draft("scout", "a"))
+	require.NoError(t, err)
+}
+
+func TestDismissChat_LeavesAWorkerStartedAfterTheDeletionWasAsked(t *testing.T) {
+	p := newPC(t, 8)
+	p.start(t, "scout", "before")
+	asked := p.now
+	p.start(t, "scout", "after")
+
+	require.NoError(t, p.service.DismissChat(t.Context(), "scout", "scout", asked))
+
+	assert.Equal(t, map[string]worker.State{"before": worker.StateDismissed, "after": worker.StateWaiting}, p.states(t))
 }

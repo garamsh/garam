@@ -58,6 +58,8 @@ type cluster struct {
 	// computers are interface 3's reference implementation.
 	computers *computers
 	adapter   *adapter
+	// config is the Config the Provider was built from.
+	config bodyworkspace.Config
 
 	mu sync.Mutex
 	// body is what Bodies answers.
@@ -98,11 +100,19 @@ func newCluster(t *testing.T, routes ...bodyworkspace.Route) *cluster {
 	}
 	config := clusterConfig(route)
 	config.Computers, config.Bodies = c.computers, c
-	p, err := bodyworkspace.NewWith(config, c.kube, c.dynamic, c.adapter)
-	require.NoError(t, err)
-	c.Provider = p
+	c.config = config
+	c.configure(t, func(*bodyworkspace.Config) {})
 
 	return c
+}
+
+// configure changes the Config and starts the Provider again over the same cluster.
+func (c *cluster) configure(t *testing.T, change func(*bodyworkspace.Config)) {
+	t.Helper()
+	change(&c.config)
+	p, err := bodyworkspace.NewWith(c.config, c.kube, c.dynamic, c.adapter)
+	require.NoError(t, err)
+	c.Provider = p
 }
 
 // clusterConfig is a Config of one model route, anthropic.

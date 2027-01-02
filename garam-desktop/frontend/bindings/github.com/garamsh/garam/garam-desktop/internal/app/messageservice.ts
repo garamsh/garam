@@ -421,6 +421,14 @@ export function Suggestions(bot: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * TakeKept answers what deletions finished with nobody waiting left of
+ * bot's chats, once, which the chat with bot says.
+ */
+export function TakeKept(bot: string): $CancellablePromise<message$0.Deletion> {
+    return $Call.ByID(2538070829, bot);
+}
+
+/**
  * Waiting answers the messages whose tasks wait in the hub for the bot,
  * oldest first.
  */

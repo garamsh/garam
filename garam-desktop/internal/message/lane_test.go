@@ -381,3 +381,22 @@ func TestDeliver_AChatSaysItWaitsForTheKeys(t *testing.T) {
 	assert.Equal(t, message.ReasonModelKeysUnlisted, reason)
 	assert.Equal(t, []bool{false}, h.givenIDs(side))
 }
+
+// [safety] A chat written in while its deletion goes stays, and so does
+// its side Bot.
+func TestDeleteChat_KeepsTheSideBotOfAChatWrittenInSince(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.forgetting = func() {
+		h.forgetting = nil
+		h.into(t, side, "while it goes", false)
+	}
+
+	_, err := h.DeleteChat(t.Context(), side.Chat)
+
+	require.NoError(t, err)
+	assert.Empty(t, h.gone)
+}

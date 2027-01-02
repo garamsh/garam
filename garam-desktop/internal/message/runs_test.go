@@ -3,6 +3,7 @@ package message_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,4 +226,25 @@ func TestInbox_SaysTheTurnALetterWasWrittenIn(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 	assert.Equal(t, [2]string{sent.ID, m.ID}, [2]string{all[0].ID, all[0].Turn})
+}
+
+func TestDeliver_TellsTheBotWhatTheTurnBeganWithout(t *testing.T) {
+	said := strings.Repeat("Some tools may be missing. ", 8)
+	h := hubOfRuns(t, &told{})
+	m := h.send(t, "one")
+	h.told = map[string]string{"mira " + m.ID: said}
+
+	h.deliver(t)
+
+	given, _ := h.inputs.Load(m.ID)
+	assert.Equal(t, said+"\n\nFrom: owner (the owner)\n\none", given, "before the sender's own words")
+
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, ""))
+	longest := h.send(t, strings.Repeat("a", v1alpha1.MaxBody-len(said)))
+	h.told = map[string]string{"mira " + longest.ID: said}
+	h.deliver(t)
+	h.deliver(t)
+	given, ok := h.inputs.Load(longest.ID)
+	require.True(t, ok)
+	assert.NotContains(t, given, said, "no room for it")
 }

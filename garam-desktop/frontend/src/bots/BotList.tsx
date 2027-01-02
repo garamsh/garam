@@ -7,6 +7,7 @@ import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useContext, useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
+import { BotSeatAsk } from "./BotSeatAsk";
 import { BotProfile } from "./BotProfile";
 import { type BotSkillsSource, SkillsOfBot } from "../skills/botSkills";
 import { PersonalBotNotice } from "./PersonalBotNotice";
@@ -50,8 +51,11 @@ export function BotList({
   chat,
   skills,
   showConnectors,
+  org,
 }: {
   core: Core;
+  // The organization a bot may ask a seat of, absent for none.
+  org?: { id: string; name: string };
   bots: Bot[];
   // The bot whose profile is open.
   selected?: string;
@@ -184,6 +188,7 @@ export function BotList({
       {left.has(selected) && (
         <p className="text-xs text-muted-foreground">{t("botList.leftLine")}</p>
       )}
+      {org && <BotSeatAsk key={org.id} core={core} org={org} bot={selected} />}
     </BotProfile>
   );
   const here = notSetUp && core.linux && <HereBanner port={core.linux} />;

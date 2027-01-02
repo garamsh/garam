@@ -44,6 +44,8 @@ type connected struct {
 	listed  []string
 	answers []garamAnswer
 	calls   []garamCall
+	// reads are the calls garam was asked of, each with its run and bot.
+	reads []string
 }
 
 func (c *connected) Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
@@ -58,6 +60,11 @@ func (c *connected) Call(ctx context.Context, bot string, call bottool.Connectio
 		c.answers = c.answers[1:]
 	}
 	return answer.got, answer.err
+}
+
+func (c *connected) Read(ctx context.Context, bot, id string) (hubtool.ConnectionCall, error) {
+	c.reads = append(c.reads, botrun.Of(ctx)+" "+bot+" "+id)
+	return c.answers[0].got, c.answers[0].err
 }
 
 // posted is what a bot is told of a call that was answered "posted".
@@ -346,8 +353,9 @@ func TestCall_ABotIsToldHowItsCallOfAConnectionEnded(t *testing.T) {
 	}{
 		"done with no answer": {slackPost, hubtool.ConnectionCall{State: "done"}, []string{"Done."}, false, false},
 		"cut":                 {slackPost, hubtool.ConnectionCall{State: "done", Answer: "long", Cut: true}, []string{"> long", "was longer"}, false, false},
-		"waiting": {slackPost, hubtool.ConnectionCall{State: "waiting"},
-			[]string{"nothing was sent yet", "garam makes the call once they allow it", "End your turn now", "Do not make this call again"}, false, false},
+		"waiting": {slackPost, hubtool.ConnectionCall{ID: "c-1", State: "waiting"},
+			[]string{"nothing was sent yet", "garam makes the call once they allow it", "End your turn now", "Do not make this call again",
+				"Its id is c-1", hubtool.ReadConnectionCall}, false, false},
 		"denied":   {slackPost, hubtool.ConnectionCall{State: "denied"}, []string{"said no", "nothing was sent"}, true, false},
 		"canceled": {slackPost, hubtool.ConnectionCall{State: "canceled", Reason: "stopped"}, []string{"Not sent"}, true, false},
 		"lapsed":   {slackPost, hubtool.ConnectionCall{State: "lapsed"}, []string{"nobody answered", "nothing was sent"}, true, false},
@@ -409,6 +417,68 @@ func TestCall_WhatAConnectionsServiceSaidMarksTheTurnFirst(t *testing.T) {
 	}
 }
 
+func TestLists_ABotInARunReadsHowACallOfItsEnded(t *testing.T) {
+	c := &connected{}
+	s := organizations(c, &messages{}, inHand("r1"))
+
+	first, err := s.Lists(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, names(first.For("mira")), hubtool.ReadConnectionCall, "whatever connections it has in the run")
+	assert.NotContains(t, names(first.For("noor")), hubtool.ReadConnectionCall)
+
+	ready, _, err := s.Ready(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.NotContains(t, names(ready.For("mira")), hubtool.ReadConnectionCall, "a turn of no run reads none")
+	ready, _, err = s.Ready(botrun.WithID(t.Context(), "r2"), "mira")
+	require.NoError(t, err)
+	assert.Contains(t, names(ready.For("mira")), hubtool.ReadConnectionCall)
+}
+
+func TestCall_ReadsHowACallOfAConnectionEnded(t *testing.T) {
+	read := in("t1", hubtool.ReadConnectionCall, `{"id":"c-1"}`)
+	c := &connected{answers: []garamAnswer{done("posted")}}
+	m := &messages{}
+
+	got := organizations(c, m).Call(t.Context(), read)
+
+	assert.Equal(t, posted, got)
+	assert.Equal(t, []string{"r1 mira c-1"}, c.reads)
+	assert.Empty(t, c.calls, "it makes no call")
+	assert.True(t, markedTurn(t, m, "t1"), "the service's words are from outside")
+
+	m.turnFails = errors.New("the disk is full")
+	got = organizations(c, m).Call(t.Context(), read)
+	assert.NotContains(t, got.Text, "posted", "no outside word comes into an unmarked turn")
+	assert.Contains(t, got.Text, "Done.")
+	assert.True(t, got.Failed)
+	assert.False(t, got.Unknown, "it can be read again")
+
+	c.answers = []garamAnswer{{got: hubtool.ConnectionCall{State: "unclear"}}}
+	got = organizations(c, &messages{}).Call(t.Context(), read)
+	assert.Contains(t, got.Text, notKnown)
+	assert.False(t, got.Unknown, "it can be read again")
+
+	c.answers = []garamAnswer{{err: errors.New("there is no such call")}}
+	got = organizations(c, &messages{}).Call(t.Context(), read)
+	assert.Equal(t, bottool.Answer{Text: "there is no such call", Failed: true}, got)
+
+	c.reads = nil
+	read.Arguments = []byte(`{"id":1}`)
+	assert.True(t, organizations(c, &messages{}).Call(t.Context(), read).Failed)
+	read.Arguments, read.Bot = []byte(`{"id":"c-1"}`), "noor"
+	got = organizations(c, &messages{}).Call(t.Context(), read)
+	assert.Contains(t, got.Text, "serves no tool", "a personal bot sees nothing of an organization")
+	assert.Empty(t, c.reads)
+}
+
+func TestCall_GivenWorkReadsWhatWasAnsweredOfItsCall(t *testing.T) {
+	c := &connected{answers: []garamAnswer{done("posted")}}
+
+	got := organizations(c, &messages{work: true}).Call(t.Context(), in("t1", hubtool.ReadConnectionCall, `{"id":"c-1"}`))
+
+	assert.Equal(t, posted, got)
+}
+
 // stuck is messages that mark no turn until the call is over.
 type stuck struct{ messages }
 
@@ -431,4 +501,25 @@ func TestCall_ABotIsToldHowItsCallEndedWhereTheTurnIsNotMarkedInTime(t *testing.
 		assert.NotContains(t, got.Text, "posted")
 		assert.True(t, got.Unknown, "a call that was made is not made again")
 	})
+}
+
+// TestCall_KeepsWhichTurnAskedAPersonForACall holds that the turn that
+// goes on with the answer can be bound as this one was.
+func TestCall_KeepsWhichTurnAskedAPersonForACall(t *testing.T) {
+	c := &connected{
+		tools: map[string][]hubtool.ConnectionTool{"r1": {slackPost}},
+		answers: []garamAnswer{
+			{got: hubtool.ConnectionCall{ID: "c-1", State: "waiting"}}, done("posted"),
+		},
+	}
+	var kept []string
+	s := organizations(c, &messages{}, bottool.WithCallTurns(func(_ context.Context, bot, turn, call string) error {
+		kept = append(kept, bot+" "+turn+" "+call)
+		return nil
+	}))
+
+	s.Call(t.Context(), in("t1", slackPost.Name, `{}`))
+	s.Call(t.Context(), in("t2", slackPost.Name, `{}`))
+
+	assert.Equal(t, []string{"mira t1 c-1"}, kept, "only a call that waits for a person")
 }

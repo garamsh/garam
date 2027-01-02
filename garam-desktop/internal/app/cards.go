@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/givenwork"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -453,7 +454,11 @@ type cardedParticipants struct {
 
 // lateWakes is what forgets a bot's wakes, which the messages do and
 // are made after the participants.
-type lateWakes struct{ messages message.Service }
+type lateWakes struct {
+	messages message.Service
+	// given is nil where no bot is started on given work.
+	given *givenwork.Service
+}
 
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
@@ -484,6 +489,11 @@ func (p cardedParticipants) Retire(ctx context.Context, id string) error {
 	if p.wakes.messages != nil {
 		// A later bot may take the identifier.
 		if err := p.wakes.messages.ForgetWakes(ctx, id); err != nil {
+			return err
+		}
+	}
+	if p.wakes.given != nil {
+		if err := p.wakes.given.Forget(ctx, id); err != nil {
 			return err
 		}
 	}

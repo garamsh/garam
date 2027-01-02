@@ -108,3 +108,24 @@ test("says on the opened bot's own page what it was not given", async () => {
   ).toBeTruthy();
   await giveParts("made", []);
 });
+
+test("offers a seat of the chosen organization on the opened bot's own page, and none without one", async () => {
+  const drawn = (org?: { id: string; name: string }) => (
+    <BotList
+      core={{ ...stubCore(), registrations: async () => [] }}
+      org={org}
+      bots={[bot("mira", {})]}
+      selected="mira"
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />
+  );
+  const { rerender } = render(drawn({ id: "o1", name: "Acme" }));
+  expect(await screen.findByRole("button", { name: /Acme/ })).toBeTruthy();
+
+  rerender(drawn());
+  expect(screen.queryByRole("button", { name: /Acme/ })).toBeNull();
+});

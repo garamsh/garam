@@ -30,6 +30,7 @@ import (
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // hub is the app over the reference daemon, with the bot mira.
@@ -113,6 +114,22 @@ type hub struct {
 	boundless bool
 	// onKey and givenKey are what the bot's engine runs on and was given.
 	onKey, givenKey bool
+	// workWaits says that work given to a bot is about to start, and
+	// workLate that it is late. noWork refuses a turn of given work as it
+	// is to be given.
+	workWaits, workLate bool
+	// workers are the workers there are, by the identifier of their turn
+	// that ended.
+	workers map[string]message.EndedWorker
+	noWork  bool
+	// workersFail fails every read of a worker, and readWorker is called
+	// before each.
+	workersFail error
+	readWorker  func()
+	// ownFails fails what is asked of a bot that wakes itself.
+	ownFails error
+	// told is what a turn is told as it begins, by its identifier.
+	told map[string]string
 	// unreadable fails every read of a bot's suggestion setting.
 	unreadable error
 	// stops counts the stops asked of the daemon.
@@ -131,6 +148,32 @@ type hub struct {
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
+
+// Ended answers what the test keeps of the worker.
+func (h *hub) Ended(_ context.Context, _, turn string) (message.EndedWorker, error) {
+	if h.readWorker != nil {
+		h.readWorker()
+	}
+	if h.workersFail != nil {
+		return message.EndedWorker{}, h.workersFail
+	}
+	w, ok := h.workers[turn]
+	if !ok {
+		return w, errorx.New(errorx.KindNotFound, "no such worker")
+	}
+	return w, nil
+}
+
+// Lead answers the one worker of each bot the tests name.
+func (h *hub) Lead(_ context.Context, worker string) (bot, name string, err error) {
+	switch worker {
+	case "w-mira":
+		return "mira", "docs", nil
+	case "w-noor":
+		return "noor", "code", nil
+	}
+	return "", "", errorx.New(errorx.KindNotFound, "no such worker")
+}
 
 func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKey, nil }
 
@@ -230,6 +273,15 @@ func (h *hub) start(t *testing.T) {
 		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithRuns(h.runs),
+		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
+		message.WithWorkers(h),
+		message.WithGivenWaiting(func(string) (bool, time.Time) {
+			if h.workLate {
+				return h.workWaits, h.now().Add(-31 * time.Minute)
+			}
+			return h.workWaits, time.Time{}
+		}),
+		message.WithGivenStill(func(context.Context, string, string, message.GivenWork) (bool, error) { return !h.noWork, nil }),
 		message.WithOwnerName(func(context.Context) string { return h.signedIn }),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
@@ -247,7 +299,7 @@ func (h *hub) start(t *testing.T) {
 			return h.switched[bot], nil
 		}),
 		message.WithOwnWakes(func(_ context.Context, bot string) (bool, error) {
-			return !h.unwakeable[bot], nil
+			return !h.unwakeable[bot], h.ownFails
 		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
 			if h.unanswered > 0 {

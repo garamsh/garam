@@ -17,7 +17,7 @@ type errandKeys struct {
 }
 
 // Follow implements errand.Keys.
-func (k errandKeys) Follow(ctx context.Context) error { return k.secrets.FollowErrands(ctx) }
+func (k errandKeys) Follow(ctx context.Context) error { return k.secrets.FollowSides(ctx) }
 
 // Spent implements errand.Keys. A gateway that does not answer lets no
 // request of a key through either, which the bot is told.

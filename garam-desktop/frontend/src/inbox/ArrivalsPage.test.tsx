@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
 import type { Core } from "../core/place";
+import { PlatformContext } from "../lib/platform";
 import { inboxEn } from "./messages.inbox.en";
 import { ArrivalsPage } from "./ArrivalsPage";
 import type { ArrivalsCalls } from "./arrivalsPort";
@@ -230,6 +231,79 @@ describe("ArrivalsPage", () => {
     expect(emailThread).toHaveBeenCalledWith("acme", "rex", "t1");
     expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
   });
+
+  it("asks again where whether anyone can be written to was not answered", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const recipients = vi
+      .fn(async () => ({
+        offered: true,
+        recipients: [],
+        orgs: [],
+        truncated: false,
+      }))
+      .mockRejectedValueOnce(new Error("unreachable"));
+    render(
+      <PlatformContext.Provider
+        value={{ os: "darwin", botsHere: false, noBots: "" }}
+      >
+        <ArrivalsPage
+          core={core}
+          cowork={{} as CoworkCore}
+          openTask={() => {}}
+          openPage={() => {}}
+          openChat={() => {}}
+          openLink={() => {}}
+          calls={
+            { ...calls, direct: { recipients } } as unknown as ArrivalsCalls
+          }
+        />
+      </PlatformContext.Provider>,
+    );
+    await screen.findByText("Check the invoice");
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(
+      screen.queryAllByRole("button", { name: "New message" }),
+    ).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["offers no new message", false, 0],
+    ["offers a new message", true, 1],
+  ])(
+    "with no bot here %s where the server's messages are %s",
+    async (_, offered, buttons) => {
+      const recipients = vi.fn(async () => ({
+        offered,
+        recipients: [],
+        orgs: [],
+        truncated: false,
+      }));
+      render(
+        <PlatformContext.Provider
+          value={{ os: "darwin", botsHere: false, noBots: "" }}
+        >
+          <ArrivalsPage
+            core={core}
+            cowork={{} as CoworkCore}
+            openTask={() => {}}
+            openPage={() => {}}
+            openChat={() => {}}
+            openLink={() => {}}
+            calls={
+              { ...calls, direct: { recipients } } as unknown as ArrivalsCalls
+            }
+          />
+        </PlatformContext.Provider>,
+      );
+      await screen.findByText("Check the invoice");
+      await act(async () => {});
+      expect(recipients).toHaveBeenCalledWith("");
+      expect(
+        screen.queryAllByRole("button", { name: "New message" }),
+      ).toHaveLength(buttons);
+    },
+  );
 
   it("holds a title for every kind of thing that waits", () => {
     for (const source of [

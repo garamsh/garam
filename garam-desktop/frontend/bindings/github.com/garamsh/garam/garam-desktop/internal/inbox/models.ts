@@ -155,6 +155,11 @@ export interface Sender {
      * outside has no ID, and Name is their own claim.
      */
     "address"?: string;
+
+    /**
+     * Deleted says a person who deleted their account, who has no name.
+     */
+    "deleted"?: boolean;
 }
 
 /**

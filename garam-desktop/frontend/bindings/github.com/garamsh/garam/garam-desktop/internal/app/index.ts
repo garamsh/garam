@@ -5,6 +5,7 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationListService from "./automationlistservice.js";
 import * as AutomationService from "./automationservice.js";
+import * as BotEmailService from "./botemailservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ChangeService from "./changeservice.js";
@@ -67,6 +68,7 @@ export {
     AdministrationService,
     AutomationListService,
     AutomationService,
+    BotEmailService,
     BotPermissionService,
     BotStatusService,
     ChangeService,

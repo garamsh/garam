@@ -453,6 +453,7 @@ func main() {
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewSlackLinkService(signedIn)),
+			app.Bound(app.NewBotEmailService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),

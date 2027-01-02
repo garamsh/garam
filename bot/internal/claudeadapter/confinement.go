@@ -22,11 +22,15 @@ import (
 var ErrNotSeen = errors.New("Claude Code did not go through what its confinement is seen by") //nolint:staticcheck // the engine's name
 
 // Way is one way a confined session reaches its model: on a login of Plan, as Claude Code names it, or
-// where that is empty with a model key that the place's gateway puts in.
-type Way struct{ Plan string }
+// where that is empty with a model key that the place's gateway puts in: Anthropic's, or where Cloud
+// names one, that of a cloud in the cloud's own API.
+type Way struct{ Plan, Cloud string }
 
 func (w Way) String() string {
-	if w.Plan == "" {
+	switch {
+	case w.Cloud != "":
+		return "on a key of the cloud " + w.Cloud
+	case w.Plan == "":
 		return "on a model key"
 	}
 
@@ -38,7 +42,7 @@ var PersonalPlans = []string{"max", "pro"}
 
 // Ways are those a confined session is let run on.
 func Ways() []Way {
-	ways := []Way{{}}
+	ways := []Way{{}, {Cloud: v1alpha1.CloudBedrock}, {Cloud: v1alpha1.CloudVertex}}
 	for _, plan := range PersonalPlans {
 		ways = append(ways, Way{Plan: plan})
 	}
@@ -103,7 +107,7 @@ func Unconfined(ctx context.Context, command, dir, loginFile string, way Way) ([
 // adapter's own.
 func look(ctx context.Context, command, dir, loginFile string, way Way, confined bool, env ...string) ([]string, error) {
 	marks := filepath.Join(dir, "marks")
-	provider, err := newMadeUpProvider(hooked(marks, "organization"), []string{"craft", "apart"}, way.Plan != "")
+	provider, err := newMadeUpProvider(hooked(marks, "organization"), []string{"craft", "apart"}, way)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +126,7 @@ func look(ctx context.Context, command, dir, loginFile string, way Way, confined
 	}
 	if way.Plan == "" {
 		spec.Model.BaseURL, spec.Model.KeyFile = provider.url(), l.path("key")
+		spec.Model.Cloud = cloudOf(way)
 	}
 	s, err := h.Start(spec)
 	if err != nil {
@@ -134,6 +139,24 @@ func look(ctx context.Context, command, dir, loginFile string, way Way, confined
 	}
 
 	return l.found(way)
+}
+
+// The region and project a look on a cloud is made in.
+const (
+	lookRegion  = "us-east5"
+	lookProject = "made-up"
+)
+
+// cloudOf is the cloud of way's model, nil where it has none.
+func cloudOf(way Way) *v1alpha1.Cloud {
+	switch way.Cloud {
+	case v1alpha1.CloudBedrock:
+		return &v1alpha1.Cloud{API: way.Cloud, Region: lookRegion}
+	case v1alpha1.CloudVertex:
+		return &v1alpha1.Cloud{API: way.Cloud, Region: lookRegion, Project: lookProject}
+	}
+
+	return nil
 }
 
 // lookAt is one look: the folders of a made-up home and login, and the provider they are for.

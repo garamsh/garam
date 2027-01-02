@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.22.0"
+const SpecRelease = "0.23.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -110,7 +110,27 @@ type Model struct {
 	// egress gateway. A caller sets it only at a PC. False, the gateway is used (MODEL-1).
 	// Added in release 0.4.0.
 	UserLogin bool `json:"userLogin,omitempty"`
+	// Cloud is set where BaseURL is a cloud's own model API, which the
+	// harness asks in the cloud's form (MODEL-1). Added in release
+	// 0.23.0.
+	Cloud *Cloud `json:"cloud,omitempty"`
 }
+
+// Cloud is the cloud a model's route goes to.
+type Cloud struct {
+	// API is the form of its model API, CloudBedrock or CloudVertex.
+	API string `json:"api"`
+	// Region is the cloud's region the harness asks, and Project the
+	// project of CloudVertex.
+	Region  string `json:"region"`
+	Project string `json:"project,omitempty"`
+}
+
+// The forms of a cloud's model API.
+const (
+	CloudBedrock = "bedrock"
+	CloudVertex  = "vertex"
+)
 
 // Tool is one MCP server, reached over MCP's Streamable HTTP transport.
 type Tool struct {

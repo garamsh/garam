@@ -1,4 +1,4 @@
-//go:build unix
+//go:build linux
 
 package wsl_test
 
@@ -25,4 +25,13 @@ func TestExe_KeepsTheStartOfWhatAStreamSaysOfItsEnd(t *testing.T) {
 
 	assert.True(t, strings.HasPrefix(said.String(), "why\n"))
 	assert.Equal(t, 8<<10, said.Len())
+}
+
+func TestExe_HandsNoVariableOfThePersonsIntoADistribution(t *testing.T) {
+	t.Setenv("WSLENV", "PATH/l")
+
+	out, err := wsl.Exe{Path: "/bin/sh"}.Run(t.Context(), nil, "-c", "echo [$WSLENV] $WSL_UTF8")
+
+	require.NoError(t, err)
+	assert.Equal(t, "[] 1\n", string(out))
 }

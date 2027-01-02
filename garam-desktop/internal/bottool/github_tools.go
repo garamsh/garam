@@ -98,7 +98,8 @@ var githubTools = []Tool{
 		Description: "Read a pull request of a repository your owner picked, or with no number list them. " +
 			"part chooses what of one: overview, comments, reviews, threads, commits, files or diff. " +
 			"Of a fork's pull request the changes are only counted: no diff, file names, branch name or commit messages. " +
-			"A commit's message is given where its author and committer may write. " + githubTexts,
+			"A commit's message is given where the authors it names and its committer may write, and never for a merge. " +
+			"Of a pull request whose author may not write, the changes are only counted too. " + githubTexts,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request; leave out to list"},` +
@@ -123,7 +124,8 @@ var githubTools = []Tool{
 		Name: ReadChecks,
 		Description: "Read the checks of a pull request's head or of a commit of a repository your owner picked. " +
 			"With check, a check's id, read its annotations, which are given only as its run's log is. " +
-			"Of a fork's commit a check is named only where the default branch has one of that name.",
+			"Where a fork or someone who may not write had a part in what a check ran from, it is named only " +
+			"where the default branch has a check of that name.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
@@ -136,7 +138,7 @@ var githubTools = []Tool{
 		Name: ReadCIRun,
 		Description: "Read GitHub Actions runs of a repository your owner picked. With no run list them, " +
 			"with run its jobs, and with job too the end of that job's log; next reads further back. " +
-			"A log and step names are given only for a run of the repository's own branch, begun by push, " +
+			"A run is told by its workflow's file. A log and step names are given only for a run of the repository's own branch, begun by push, " +
 			"pull_request, merge_group, schedule or workflow_dispatch, started and re-run by people who may write, " +
 			"of a workflow your owner allowed.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
@@ -153,7 +155,9 @@ var githubTools = []Tool{
 		Description: "Read a repository your owner picked. part is file (a file's content or a folder's entries, at path), " +
 			"history (commits, newest first), compare (the diff from base to ref), branches, tags, releases or labels. " +
 			"ref and base are names of branches or tags, not commits; ref left out is the default branch. " +
-			"A commit's message is given where its author and committer may write, and a release's words where its author may.",
+			"Of a binary file, a link or a submodule only the kind is given. truncated says there is more than garam reads. " +
+			"A commit's message is given where the authors it names and its committer may write, and never for a merge. " +
+			"A release's name and files' names are given where its author may write; its text is not given.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"part":{"type":"string","enum":["file","history","compare","branches","tags","releases","labels"]},` +

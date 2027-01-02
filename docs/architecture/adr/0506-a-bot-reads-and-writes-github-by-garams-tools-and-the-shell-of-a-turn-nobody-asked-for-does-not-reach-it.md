@@ -21,7 +21,6 @@
   owner, and some of it by anyone at all.
 - A turn that garam starts runs with nobody watching.
 - The shell of a bot reaches GitHub by `git`, `gh` and any HTTP client.
-  What they read enters the turn without garam seeing who wrote it.
 
 ## Decision
 
@@ -46,16 +45,31 @@
 2. **A text is given only where everyone who wrote it may write to the
    repository:** its author, whoever edited it, and for a title whoever
    renamed it. Where that cannot be read, the text is hidden.
+   - A commit's message is written by every author it names and by its
+     committer. A merge's message, into which GitHub puts names and
+     titles of what was merged, is not given.
    - The owner says for each repository which apps they trust. At first
-     none is.
+     none is. An app is known by GitHub's number of it, not by its name.
    - An answer says how much was hidden and why, and neither the words
      nor the names.
-   - A diff and commit messages are given where the branch is in the
-     repository itself.
-   - The state of a check or a job is always given, and its name where
-     the commit is the repository's own. A fork may write its own
-     workflow, so for its commit or run a name is given only where a
-     check of the default branch has that name.
+   - A branch's name, its paths and its diff are given where the branch
+     is in the repository itself and the pull request's author may
+     write; else the changes are only counted. Commit messages are given
+     where the branch is in the repository itself.
+   - No title or body is given of an issue moved from another
+     repository.
+   - A repository's files and history are read at a branch or a tag of
+     it, by the commit that name points to, and never at a commit or a
+     ref the bot names.
+   - Of a binary file, a link or a submodule only the kind is given. A
+     release's text is not given: GitHub words one from the titles of
+     pull requests.
+   - The state of a check or a job is always given, and a run is told by
+     its workflow's file, never by the name the workflow words for it.
+     A run's branch and its jobs' names are given where decision 3 holds
+     for the run, the owner's allowance aside; another check's name
+     where the commit is the repository's own. Else a name is given only
+     where a check of the default branch's own has it.
 3. **A CI log or a file a run left is given only where all of these are
    read and hold,** and else the state and job names alone:
    - the run's head is in the repository itself;
@@ -63,9 +77,16 @@
      `workflow_dispatch`;
    - who began it and who ran it last may both write. GitHub's merge
      queue counts on the default branch and a protected one;
+   - for a pull request, everyone who wrote or renamed its title and
+     body may write;
    - for a merge group, the pull request's branch is in the repository
-     too;
-   - the owner allowed the workflow.
+     too, its title and body are so written, and what it was queued on
+     is already in the branch it lands on;
+   - the owner allowed the workflow. Until the owner chooses, those are
+     allowed that only these events begin, a scheduled one left out.
+
+   A trusted app's notes on a check are given only for the head of a
+   branch of the repository.
 4. **What was read so bears a narrow mark, "the writers of this
    repository".** It stays narrow through a wait, the start of a worker
    and the wake they bring. Words of another repository or any other
@@ -108,12 +129,13 @@
    automation, given work, and every turn of a worker. The shell of the
    owner's own turn reaches it, and what the turn does from then on
    bears the mark of outside words.
-8. **The daemon's proxy of the workspace holds it,** by the host a
-   connection names: GitHub's sites and any address given without a
-   name.
+8. **The daemon's proxy of the workspace holds it:** it judges the
+   connections to GitHub.
    - A connection is written down for its turn before it is opened, and
      refused where that cannot be written.
    - A connection of an earlier turn carries nothing in a later one.
+   - Once a task has ended, no connection is opened until another
+     begins.
    - The daemon says on each tool call and on a message's answer that
      the turn reached GitHub, and the hub marks the turn before it acts
      on either.
@@ -131,6 +153,9 @@
 - A build that downloads from GitHub by itself is refused in a turn the
   owner did not ask for.
 - A `git fetch` in the shell marks the owner's turn.
+- A connection to a public address named by the address alone counts as
+  one to GitHub, `ssh` to such an address among them.
+- Between a bot's tasks its workspaces and its browser reach no GitHub.
 
 ## Signs the decision was wrong
 

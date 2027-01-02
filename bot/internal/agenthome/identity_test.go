@@ -46,3 +46,7 @@ func TestGitIdentityIsNoneWhereNoBotIsNamed(t *testing.T) {
 func TestGitNameVariableIsTheOneAPlaceSets(t *testing.T) {
 	assert.Equal(t, hostworkspace.GitNameVariable, agenthome.GitNameVariable)
 }
+
+func TestWorkerVariableIsTheOneAPlaceSets(t *testing.T) {
+	assert.Equal(t, hostworkspace.WorkerVariable, agenthome.WorkerVariable)
+}

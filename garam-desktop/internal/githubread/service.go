@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,9 +15,9 @@ import (
 // Service is what the owner's picks and a bot's reads are served by.
 type Service interface {
 	Picks(ctx context.Context) ([]Pick, error)
-	// Pick picks a repository or changes the apps trusted in it, and
-	// keeps the name and number GitHub answers for it.
-	Pick(ctx context.Context, p Pick) error
+	// Pick picks a repository or changes what is chosen within it, keeps
+	// the name and number GitHub answers for it, and says what it left.
+	Pick(ctx context.Context, p Pick) (Picked, error)
 	// Drop takes a repository out of the picks.
 	Drop(ctx context.Context, repository string) error
 	// PullRequest and Issue answer q for bot, which is given the GitHub
@@ -28,7 +29,7 @@ type Service interface {
 }
 
 var (
-	repositoryName = regexp.MustCompile(`^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$`)
+	repositoryName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,39}/[A-Za-z0-9._-]{1,100}$`)
 	appSlug        = regexp.MustCompile(`^[A-Za-z0-9-]{1,100}$`)
 
 	errUngiven  = errorx.New(errorx.KindPermissionDenied, "you are not given the GitHub connector")
@@ -62,31 +63,39 @@ func NewService(
 
 func (s *service) Picks(ctx context.Context) ([]Pick, error) { return s.repository.Picks(ctx) }
 
-func (s *service) Pick(ctx context.Context, p Pick) error {
+func (s *service) Pick(ctx context.Context, p Pick) (Picked, error) {
+	var picked Picked
 	if err := checkRepository(p.Repository); err != nil {
-		return err
+		return picked, err
 	}
 	for _, app := range p.Apps {
-		if !appSlug.MatchString(app) {
-			return errorx.New(errorx.KindInvalidArgument, "an app is named by its slug")
+		if !appSlug.MatchString(app.Slug) {
+			return picked, errorx.New(errorx.KindInvalidArgument, "an app is named by its slug")
 		}
 	}
 	connector, err := s.connector(ctx, func(string) (bool, error) { return true, nil })
 	if err != nil {
-		return err
+		return picked, err
 	}
 	asking := session{s, connector}
 	found, err := asking.find(ctx, p.Repository)
 	if err != nil {
-		return err
+		return picked, err
 	}
 	p.Repository, p.ID = found.Name, found.ID
 	if p.Workflows == nil {
-		if p.Workflows, err = asking.quiet(ctx, p.Repository); err != nil {
-			return err
+		if p.Workflows, picked.WorkflowsUnread, err = asking.quiet(ctx, p.Repository); err != nil {
+			return picked, err
 		}
 	}
-	return s.repository.Put(ctx, p)
+	apps := slices.Clone(p.Apps)
+	for i, app := range apps {
+		if apps[i], err = asking.app(ctx, app.Slug); err != nil {
+			return picked, err
+		}
+	}
+	p.Apps = apps
+	return picked, s.repository.Put(ctx, p)
 }
 
 func (s *service) Drop(ctx context.Context, repository string) error {

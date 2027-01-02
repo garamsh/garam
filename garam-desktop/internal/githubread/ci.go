@@ -45,6 +45,8 @@ type Check struct {
 	App        string `json:"app,omitempty"`
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion,omitempty"`
+	// suite is the number of the checks of one run.
+	suite int64
 }
 
 // Note is an annotation of a check on a line of a file.
@@ -55,8 +57,8 @@ type Note struct {
 	Message string `json:"message"`
 }
 
-// Run is one run of a workflow. Workflow and Branch are empty for a
-// run of a fork.
+// Run is one run of a workflow. Workflow is its file, empty for a run of
+// a fork, and Branch is empty where who began the run may not word it.
 type Run struct {
 	ID         int64     `json:"id"`
 	Workflow   string    `json:"workflow,omitempty"`

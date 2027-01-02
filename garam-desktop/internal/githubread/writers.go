@@ -11,14 +11,23 @@ import (
 	"time"
 )
 
-// login is a GitHub user's name. A name of another shape is neither
-// asked about nor given.
-var login = regexp.MustCompile(`^[A-Za-z0-9-]{1,100}$`)
+// login is a GitHub user's name, which an enterprise's managed users end
+// with an underscore and a code. A name of another shape is neither asked
+// about nor given.
+var login = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+
+// What one answer spends on asking who may write.
+const (
+	askedPeople = 50
+	askingTime  = 20 * time.Second
+)
 
 // actor is who GitHub says did something.
 type actor struct {
 	Type  string `json:"__typename"`
 	Login string `json:"login"`
+	// ID is a Bot's number alone.
+	ID int64 `json:"databaseId"`
 }
 
 // text is something written, with everyone who edited it.
@@ -50,13 +59,25 @@ type judge struct {
 	pick   Pick
 	asked  map[string]Reason
 	hidden map[Reason]int
+	until  time.Time
+	// limited is set by the first refusal for the rate limit, after
+	// which nobody else is asked about.
+	limited bool
 }
 
 func newJudge(s session, p Pick) *judge {
-	return &judge{session: s, pick: p, asked: map[string]Reason{}, hidden: map[Reason]int{}}
+	return &judge{
+		session: s, pick: p, asked: map[string]Reason{}, hidden: map[Reason]int{}, until: s.now().Add(askingTime),
+	}
 }
 
 func (j *judge) hide(why Reason) { j.hidden[why]++ }
+
+func (j *judge) hideMany(why Reason, n int) {
+	if n > 0 {
+		j.hidden[why] += n
+	}
+}
 
 // counted answers what was hidden, in the order of the reasons' words.
 func (j *judge) counted() []Hidden {
@@ -77,7 +98,7 @@ func (j *judge) one(ctx context.Context, a *actor) Reason {
 	case !login.MatchString(a.Login):
 		return ByOthers
 	case a.Type == "Bot":
-		if slices.ContainsFunc(j.pick.Apps, func(app string) bool { return strings.EqualFold(app, a.Login) }) {
+		if slices.ContainsFunc(j.pick.Apps, func(app App) bool { return app.Bot == a.ID }) {
 			return ""
 		}
 		return ByOthers
@@ -87,10 +108,16 @@ func (j *judge) one(ctx context.Context, a *actor) Reason {
 	key := strings.ToLower(a.Login)
 	why, asked := j.asked[key]
 	if !asked {
+		switch {
+		case j.limited:
+			return Limited
+		case len(j.asked) >= askedPeople || j.now().After(j.until):
+			return TooMany
+		}
 		may, err := j.mayWrite(ctx, a.Login)
 		switch {
 		case errors.Is(err, errLimited):
-			why = Limited
+			why, j.limited = Limited, true
 		case err != nil:
 			why = Unasked
 		case !may:
@@ -105,7 +132,7 @@ func (j *judge) one(ctx context.Context, a *actor) Reason {
 // It answers maintain as write.
 func (j *judge) mayWrite(ctx context.Context, person string) (bool, error) {
 	owner, name, _ := strings.Cut(j.pick.Repository, "/")
-	got, _, err := j.ask(ctx, http.MethodGet,
+	got, _, _, err := j.ask(ctx, http.MethodGet,
 		[]string{"repos", owner, name, "collaborators", person, "permission"}, jsonAnswer, nil)
 	if errors.Is(err, errUnshown) {
 		return false, nil
@@ -132,21 +159,41 @@ func (j *judge) every(ctx context.Context, actors ...*actor) Reason {
 	return ""
 }
 
+// writers answers everyone who wrote t, and false where GitHub does not
+// tell them all.
+func (t text) writers() ([]*actor, bool) {
+	actors := []*actor{t.Author}
+	if t.LastEditedAt == nil && t.Editor == nil && (t.Edits == nil || len(t.Edits.Nodes) == 0) {
+		return actors, true
+	}
+	if t.Edits == nil || t.Edits.PageInfo.HasNextPage || len(t.Edits.Nodes) == 0 {
+		return nil, false
+	}
+	actors = append(actors, t.Editor)
+	for _, e := range t.Edits.Nodes {
+		actors = append(actors, e.Editor)
+	}
+	return actors, true
+}
+
+// renamers answers everyone who renamed a title, and false where GitHub
+// does not tell them all.
+func (r renames) renamers() ([]*actor, bool) {
+	var actors []*actor
+	for _, e := range r.Nodes {
+		actors = append(actors, e.Actor)
+	}
+	return actors, !r.PageInfo.HasNextPage
+}
+
 // body answers t's words where its author and every editor may write,
 // and with them the author's name. Where they may not it counts t as
 // hidden and answers neither.
 func (j *judge) body(ctx context.Context, t text) (words, author string, ok bool) {
-	actors := []*actor{t.Author}
-	edited := t.LastEditedAt != nil || t.Editor != nil || t.Edits != nil && len(t.Edits.Nodes) > 0
-	if edited {
-		if t.Edits == nil || t.Edits.PageInfo.HasNextPage || len(t.Edits.Nodes) == 0 {
-			j.hide(Untold)
-			return "", "", false
-		}
-		actors = append(actors, t.Editor)
-		for _, e := range t.Edits.Nodes {
-			actors = append(actors, e.Editor)
-		}
+	actors, told := t.writers()
+	if !told {
+		j.hide(Untold)
+		return "", "", false
 	}
 	if why := j.every(ctx, actors...); why != "" {
 		j.hide(why)
@@ -158,15 +205,12 @@ func (j *judge) body(ctx context.Context, t text) (words, author string, ok bool
 // title answers words where author and everyone who renamed it may
 // write, and else nothing, counted as hidden.
 func (j *judge) title(ctx context.Context, words string, author *actor, renamed renames) string {
-	if renamed.PageInfo.HasNextPage {
+	actors, told := renamed.renamers()
+	if !told {
 		j.hide(Untold)
 		return ""
 	}
-	actors := []*actor{author}
-	for _, e := range renamed.Nodes {
-		actors = append(actors, e.Actor)
-	}
-	if why := j.every(ctx, actors...); why != "" {
+	if why := j.every(ctx, append(actors, author)...); why != "" {
 		j.hide(why)
 		return ""
 	}

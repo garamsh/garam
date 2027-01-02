@@ -37,7 +37,17 @@ type RepositoryQuery struct {
 	After string
 }
 
-// Entry is one thing in a folder.
+// The kinds of an entry.
+const (
+	TypeFile      = "file"
+	TypeDir       = "dir"
+	TypeSymlink   = "symlink"
+	TypeSubmodule = "submodule"
+	TypeBinary    = "binary"
+)
+
+// Entry is one thing in a folder. Of a link, a submodule or a binary
+// file no more than this is given.
 type Entry struct {
 	Path string `json:"path"`
 	Type string `json:"type"`
@@ -50,13 +60,12 @@ type Named struct {
 	SHA  string `json:"sha"`
 }
 
-// Release is a release. Its words and files' names are empty where its
-// author may not write.
+// Release is a release. Its own text is never given: GitHub words one
+// from the titles of pull requests, whoever wrote them. Its name and its
+// files' names are empty where its author may not write.
 type Release struct {
 	Tag        string    `json:"tag"`
 	Name       string    `json:"name,omitempty"`
-	Author     string    `json:"author,omitempty"`
-	Body       string    `json:"body,omitempty"`
 	Draft      bool      `json:"draft,omitempty"`
 	Prerelease bool      `json:"prerelease,omitempty"`
 	Published  time.Time `json:"published"`
@@ -79,6 +88,9 @@ type RepositoryAnswer struct {
 	Names    []Named   `json:"names,omitempty"`
 	Releases []Release `json:"releases,omitempty"`
 	Labels   []string  `json:"labels,omitempty"`
-	Next     string    `json:"next,omitempty"`
-	Hidden   []Hidden  `json:"hidden,omitempty"`
+	// Truncated says there is more of the diff or the folder than garam
+	// reads, which no next piece gives.
+	Truncated bool     `json:"truncated,omitempty"`
+	Next      string   `json:"next,omitempty"`
+	Hidden    []Hidden `json:"hidden,omitempty"`
 }

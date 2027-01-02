@@ -119,11 +119,6 @@ func (d *Daemon) Suspend(ctx context.Context, sideBot string) error {
 	return err
 }
 
-// Delete implements worker.Daemon.
-func (d *Daemon) Delete(ctx context.Context, sideBot string) error {
-	return d.client.DeleteSide(ctx, sideBot)
-}
-
 // End implements worker.Daemon. The messages are stopped while the Bot
 // still runs, so that its host ends their tasks in the engine. The daemon
 // ends by itself one whose Bot no host holds, a stopped one or one just

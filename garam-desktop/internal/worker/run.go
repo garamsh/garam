@@ -44,6 +44,12 @@ func (s *Service) Run(ctx context.Context, failed func(error)) {
 
 // Round reads every turn in hand once and gives those there is room for.
 func (s *Service) Round(ctx context.Context) error {
+	err := s.turns(ctx)
+	return errors.Join(err, s.dismissIdle(ctx), s.tidy(ctx))
+}
+
+// turns follows the turns in hand and gives those there is room for.
+func (s *Service) turns(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var failed []error

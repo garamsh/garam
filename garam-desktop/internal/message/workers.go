@@ -202,3 +202,16 @@ func oneBeginner(named []announced) Beginner {
 	}
 	return first
 }
+
+// SayIdle implements Service. The line gives no task.
+func (s *service) SayIdle(ctx context.Context, chat, name string) error {
+	m := s.message(KindChat, participant.OwnerID, chat,
+		"[From garam, not the owner] Your worker "+name+" was dismissed: nobody had spoken to it for seven days.", "")
+	m.Wake, m.Woke = true, &Woke{Idle: name}
+	return s.repository.Add(ctx, m, "")
+}
+
+// GivenTasks implements Service.
+func (s *service) GivenTasks(ctx context.Context) (int, error) {
+	return s.repository.GivenTasks(ctx)
+}

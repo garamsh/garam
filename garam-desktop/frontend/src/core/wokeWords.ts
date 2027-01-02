@@ -24,6 +24,9 @@ export function wokeWords(
     );
     return t("transcript.woke.switched", { waits: waits.join(", ") });
   }
+  if (woke.idle) {
+    return t("transcript.woke.idle", { name: woke.idle });
+  }
   if (woke.meeting) {
     return t("transcript.woke.meeting", { title: woke.meeting });
   }

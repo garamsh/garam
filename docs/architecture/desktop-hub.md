@@ -1867,7 +1867,15 @@ words until the bot names its first work, and it puts the answer of an
 organization's call into the chat that asked for it. The app begins none.
 
 The hub gives one task at a time to each lane, which is the side Bot of
-the task's chat and else the bot, and no chat has a side Bot yet. What a
+the task's chat and else the bot. A further chat's side Bot is written as
+its bot is before each of its turns, and works for it in the bot's
+workspace. It is given a copy of each HTTP secret of its bot under a
+stand-in of its own, its model calls go by its bot's model socket, and
+the hub's tools are put on it. Its call is its bot's call, made in a turn
+of its own chat and no other, and it lists its own chat's waits alone.
+The chats of a bot an organization registered, of one outside the host
+sandbox and of one on a daemon before release 0.72.0 take turns as the
+bot. A side Bot is given none of its bot's app connections. What a
 turn does is judged by the task its call names: its marks, and the chat
 its card of a held send is in. What holds a whole bot, a switch of its
 isolation or a chat's deletion, holds every lane of it. Work given to a

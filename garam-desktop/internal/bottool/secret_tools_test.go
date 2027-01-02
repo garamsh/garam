@@ -34,7 +34,8 @@ func (s standInSecrets) Bindings(context.Context) (map[string][]secret.Binding, 
 			{Secret: "search", Placeholder: secret.StandIn("search", "mira"), Sites: []string{"api.search.example"}},
 			{Secret: "claude", Placeholder: secret.StandIn("claude", "mira"), Model: secret.ProviderAnthropic},
 		},
-		"noor": {{Secret: "mail", Placeholder: secret.StandIn("mail", "noor")}},
+		"noor":   {{Secret: "mail", Placeholder: secret.StandIn("mail", "noor")}},
+		"chat-1": {{Secret: "search", Placeholder: secret.StandIn("search", "chat-1")}},
 	}, nil
 }
 
@@ -60,4 +61,18 @@ func TestListSecrets_GivesTheBotItsOwnStandInOfEachHTTPSecret(t *testing.T) {
 		standInSecrets{err: secret.ErrGateway}, never).Call(t.Context(), call(bottool.ListSecrets, `{}`))
 	require.False(t, answer.Failed, "a gateway that does not answer leaves the stand-ins out: %s", answer.Text)
 	assert.NotContains(t, answer.Text, "standIn")
+}
+
+// A chat's side Bot reads its own stand-ins, which its bot's are not
+// (ADR-0505).
+func TestListSecrets_GivesAChatsSideBotItsOwnStandIn(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, standInSecrets{}, never)
+	c := call(bottool.ListSecrets, `{}`)
+	c.As = "chat-1"
+
+	answer := s.Call(t.Context(), c)
+
+	require.False(t, answer.Failed, answer.Text)
+	assert.Contains(t, answer.Text, secret.StandIn("search", "chat-1"))
+	assert.NotContains(t, answer.Text, secret.StandIn("search", "mira"))
 }

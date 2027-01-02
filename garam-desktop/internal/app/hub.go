@@ -371,7 +371,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
 		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
 	}
+	chats := &chatBots{standing: func(ctx context.Context, bot string) (permission.Standing, error) {
+		standing, _, err := registrations.Standing(ctx, bot)
+		return standing, err
+	}}
+	if parts.Daemon != nil {
+		chats.place = parts.Daemon
+	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+		message.WithChatBots(chats.apart),
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
@@ -525,6 +533,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
+			secret.WithChats(messages.ChatSides),
 			secret.WithCloud(parts.Cloud),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
@@ -641,7 +650,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
-	served = append(served, bottooldaemon.WithOutside(requests))
+	served = append(served, bottooldaemon.WithOutside(requests), bottooldaemon.WithChats(messages))
 	requests.Fill(outside.Parts{
 		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
 			unisolated: unisolatedBots(parts.Seats)},
@@ -654,6 +663,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
 	botRuns.ready = tools.Ready
+	chats.follow, chats.ready = secrets.FollowSides, tools.ReadyChat
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TaskWakes:        taskWakes,

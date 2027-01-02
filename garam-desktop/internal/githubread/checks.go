@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"strconv"
-	"strings"
 )
 
 // Checks implements CI.
@@ -110,6 +109,7 @@ func (j *judge) notes(ctx context.Context, q CheckQuery, home repository) (CIAns
 	var check struct {
 		App struct {
 			Slug string `json:"slug"`
+			ID   int64  `json:"id"`
 		} `json:"app"`
 	}
 	if err := j.read(ctx, &check, of(j.pick.Repository, "check-runs", id), nil); err != nil {
@@ -128,7 +128,7 @@ func (j *judge) notes(ctx context.Context, q CheckQuery, home repository) (CIAns
 			return CIAnswer{}, err
 		}
 		why = j.printed(ctx, home, r)
-	case !slices.ContainsFunc(j.pick.Apps, func(app string) bool { return strings.EqualFold(app, check.App.Slug) }):
+	case !slices.ContainsFunc(j.pick.Apps, func(app App) bool { return app.ID != 0 && app.ID == check.App.ID }):
 		why = ByApp
 	}
 	if why != "" {

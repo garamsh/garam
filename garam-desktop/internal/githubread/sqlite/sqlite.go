@@ -19,59 +19,63 @@ type Repository struct {
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
 // Picks implements githubread.Repository.
-func (r *Repository) Picks(ctx context.Context) (picks []githubread.Pick, err error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT r.name, r.id, a.app FROM github_repositories r
-		LEFT JOIN github_repository_apps a ON a.repository = r.name ORDER BY r.name, a.app`)
+func (r *Repository) Picks(ctx context.Context) ([]githubread.Pick, error) {
+	var picks []githubread.Pick
+	err := r.each(ctx, "SELECT name, id FROM github_repositories ORDER BY name", nil, func(row *sql.Rows) error {
+		var p githubread.Pick
+		err := row.Scan(&p.Repository, &p.ID)
+		picks = append(picks, p)
+		return err
+	})
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the picked repositories")
 	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var (
-			name string
-			id   int64
-			app  sql.NullString
-		)
-		if err := rows.Scan(&name, &id, &app); err != nil {
-			return nil, errorx.Wrap(err, "read a picked repository")
-		}
-		if len(picks) == 0 || picks[len(picks)-1].Repository != name {
-			picks = append(picks, githubread.Pick{Repository: name, ID: id, Workflows: []string{}})
-		}
-		if app.Valid {
-			last := &picks[len(picks)-1]
-			last.Apps = append(last.Apps, app.String)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, errorx.Wrap(err, "read the picked repositories")
-	}
 	for i := range picks {
-		if picks[i].Workflows, err = r.workflows(ctx, picks[i].Repository); err != nil {
+		if err := r.fill(ctx, &picks[i]); err != nil {
 			return nil, err
 		}
 	}
 	return picks, nil
 }
 
-// workflows reads the paths allowed in repository, none of them nil: a
-// nil list is one the owner has not chosen.
-func (r *Repository) workflows(ctx context.Context, repository string) (paths []string, err error) {
-	rows, err := r.db.QueryContext(ctx,
-		"SELECT path FROM github_repository_workflows WHERE repository = ? ORDER BY path", repository)
+// fill reads what the owner chose within a pick. No workflow allowed is an
+// empty list: a nil one is a choice not made.
+func (r *Repository) fill(ctx context.Context, p *githubread.Pick) error {
+	err := r.each(ctx, "SELECT slug, bot_id, app_id FROM github_repository_apps WHERE repository = ? ORDER BY slug",
+		[]any{p.Repository}, func(row *sql.Rows) error {
+			var app githubread.App
+			var id sql.NullInt64
+			err := row.Scan(&app.Slug, &app.Bot, &id)
+			app.ID = id.Int64
+			p.Apps = append(p.Apps, app)
+			return err
+		})
 	if err != nil {
-		return nil, errorx.Wrap(err, "read the allowed workflows")
+		return errorx.Wrap(err, "read the trusted apps")
+	}
+	p.Workflows = []string{}
+	err = r.each(ctx, "SELECT path FROM github_repository_workflows WHERE repository = ? ORDER BY path",
+		[]any{p.Repository}, func(row *sql.Rows) error {
+			var path string
+			err := row.Scan(&path)
+			p.Workflows = append(p.Workflows, path)
+			return err
+		})
+	return errorx.Wrap(err, "read the allowed workflows")
+}
+
+func (r *Repository) each(ctx context.Context, query string, args []any, scan func(*sql.Rows) error) (err error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
-	paths = []string{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
-			return nil, errorx.Wrap(err, "read an allowed workflow")
+		if err := scan(rows); err != nil {
+			return err
 		}
-		paths = append(paths, path)
 	}
-	return paths, errorx.Wrap(rows.Err(), "read the allowed workflows")
+	return rows.Err()
 }
 
 // Put implements githubread.Repository.
@@ -81,7 +85,7 @@ func (r *Repository) Put(ctx context.Context, p githubread.Pick) error {
 		return errorx.Wrap(err, "pick a repository")
 	}
 	defer func() { _ = tx.Rollback() }()
-	// The apps and workflows of the pick before go with it.
+	// What was chosen within the pick before goes with it.
 	if _, err := tx.ExecContext(ctx, "DELETE FROM github_repositories WHERE name = ?", p.Repository); err != nil {
 		return errorx.Wrap(err, "drop the pick before")
 	}
@@ -89,8 +93,9 @@ func (r *Repository) Put(ctx context.Context, p githubread.Pick) error {
 		return errorx.Wrap(err, "pick a repository")
 	}
 	for _, app := range p.Apps {
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO github_repository_apps (repository, app) VALUES (?, ?)",
-			p.Repository, app); err != nil {
+		if _, err := tx.ExecContext(ctx,
+			"INSERT OR IGNORE INTO github_repository_apps (repository, slug, bot_id, app_id) VALUES (?, ?, ?, ?)",
+			p.Repository, app.Slug, app.Bot, sql.NullInt64{Int64: app.ID, Valid: app.ID != 0}); err != nil {
 			return errorx.Wrap(err, "trust an app")
 		}
 	}

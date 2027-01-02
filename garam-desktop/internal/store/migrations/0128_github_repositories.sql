@@ -11,8 +11,13 @@ CREATE TABLE github_repositories (
 CREATE TABLE github_repository_apps (
     repository TEXT NOT NULL COLLATE NOCASE
         REFERENCES github_repositories (name) ON DELETE CASCADE,
-    app TEXT NOT NULL COLLATE NOCASE,
-    PRIMARY KEY (repository, app)
+    slug TEXT NOT NULL COLLATE NOCASE,
+    -- GitHub's numbers of the account the app writes as and of the app,
+    -- which stay with it where its slug passes to another. The second is
+    -- absent where GitHub does not show the app.
+    bot_id INTEGER NOT NULL,
+    app_id INTEGER,
+    PRIMARY KEY (repository, slug)
 ) STRICT;
 
 CREATE TABLE github_repository_workflows (

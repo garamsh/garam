@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,8 +14,9 @@ import (
 
 // BeginTurn makes task the turn of the Bot botUID, kept from GitHub where refuseGitHub is set: from its
 // return, a connection that the Bot's workspaces or browser opened before carries no byte to or from GitHub.
-// It fails, and the task is not to begin, where that cannot be had: the turn cannot be kept, or a workspace of
-// the Bot is run by a runner of a program that holds nothing to turns, until that one is replaced.
+// It fails, and the task is not to begin, where that cannot be had: the turn cannot be kept, or the task is to
+// be kept from GitHub while a workspace of the Bot is run by a runner that has not said it holds turns, as one
+// of an earlier program never does. A task that is not is recorded as having reached GitHub there, and begins.
 func (p *Provider) BeginTurn(_ context.Context, botUID, task string, refuseGitHub bool) error {
 	dir := TurnDir(p.cfg.StateDir, botUID)
 	if dir == "" {
@@ -23,12 +25,42 @@ func (p *Provider) BeginTurn(_ context.Context, botUID, task string, refuseGitHu
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for name, run := range p.live {
-		if run.bot == botUID && run.runner != nil && run.alive() && !run.made.Turns {
-			return fmt.Errorf("hostworkspace: workspace %s is run by an earlier program, which cannot hold its task's turn", name)
+		if run.bot != botUID || run.runner == nil || !run.alive() || run.made.Turns {
+			continue
+		}
+		if refuseGitHub {
+			return fmt.Errorf("hostworkspace: workspace %s has a runner that does not hold its task's turn", name)
+		}
+		if err := recordReached(dir, task); err != nil {
+			return fmt.Errorf("hostworkspace: that the task may reach GitHub cannot be kept: %w", err)
 		}
 	}
 
 	return writeTurn(dir, botTurn{Task: task, Refuse: refuseGitHub})
+}
+
+// EndTurn keeps the Bot botUID from GitHub once task has ended, until another begins. A turn that is another
+// task's is left as it is.
+func (p *Provider) EndTurn(_ context.Context, botUID, task string) error {
+	dir := TurnDir(p.cfg.StateDir, botUID)
+	if dir == "" {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	raw, err := readTurn(dir)
+	if err != nil || raw == nil {
+		return err
+	}
+	var turn botTurn
+	if err := json.Unmarshal(raw, &turn); err != nil {
+		return err
+	}
+	if turn.Task != task {
+		return nil
+	}
+
+	return writeTurn(dir, botTurn{Task: task, Refuse: true})
 }
 
 // ReachedGitHub reports whether a connection to GitHub was let through for task of the Bot botUID. Where that

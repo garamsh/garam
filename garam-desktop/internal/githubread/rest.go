@@ -25,7 +25,7 @@ func of(repository string, part ...string) []string {
 
 // read asks for JSON and decodes it into into.
 func (s session) read(ctx context.Context, into any, path []string, params url.Values) error {
-	got, cut, err := s.ask(ctx, http.MethodGet, path, jsonAnswer, nil, params)
+	got, _, cut, err := s.ask(ctx, http.MethodGet, path, jsonAnswer, nil, params)
 	if err != nil {
 		return err
 	}

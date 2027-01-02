@@ -541,6 +541,7 @@ func TestService_SaysNoTokenOfAnyCall(t *testing.T) {
 			t.Cleanup(server.Close)
 			s, err := bottasks.NewService(bottasks.Config{
 				Stands: func(context.Context, string, string) bool { return true },
+				Allow:  func(context.Context, string, string) (*hubtool.Allow, error) { return nil, nil },
 				Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 				Log: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 			})
@@ -567,6 +568,7 @@ func TestService_LogsWhichBotCalledWhichToolAndHowItEnded(t *testing.T) {
 	t.Cleanup(server.Close)
 	s, err := bottasks.NewService(bottasks.Config{
 		Stands: func(context.Context, string, string) bool { return true },
+		Allow:  func(context.Context, string, string) (*hubtool.Allow, error) { return nil, nil },
 		Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 		Log: slog.New(slog.NewTextHandler(&log, nil)),
 	})

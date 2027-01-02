@@ -32,7 +32,13 @@ import (
 // hostTurns are turns that keep what was begun.
 type hostTurns struct {
 	begun []string
+	ended []string
 	fails error
+}
+
+func (h *hostTurns) End(_ context.Context, _ daemon.Service, name, id string) error {
+	h.ended = append(h.ended, name+" "+id)
+	return nil
 }
 
 func (h *hostTurns) Begin(_ context.Context, _ daemon.Service, name, id string) error {
@@ -147,6 +153,14 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	assert.Empty(t, env)
 	turns.fails = nil
 	assert.NotContains(t, f.logs.String(), "granted-value", "the call's log holds no value")
+
+	// A task reported ended has its turn closed, and one reported running keeps it (MSG-20).
+	for _, report := range []string{`{"summary":"Message","message":"task-2"}`, `{"summary":"Message","message":"task-2","outcome":"done"}`} {
+		assert.Empty(t, turns.ended)
+		status, _ = call(http.MethodPut, ours, hosting.BotsPath+"reviewer"+hosting.TasksSegment+"run-2", strings.NewReader(report), nil)
+		require.Equal(t, http.StatusNoContent, status)
+	}
+	assert.Equal(t, []string{"reviewer task-2"}, turns.ended)
 
 	// The host child hands on the suggestion after a message (SUGGEST-1).
 	_, err = svc.GiveMessage("reviewer", "task-3", v1alpha1.NewMessage{Content: "hello", Suggest: true})

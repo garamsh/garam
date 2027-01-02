@@ -87,7 +87,11 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 		Argv: r.Sandbox.bubblewrap.args(r.Sandbox.browserSandbox(spec, egress, argv)), Egress: hostText(egress),
 		Hosts: spec.Hosts, Turns: hostText(spec.Turns), PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
 	}
-	if err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil); err == nil {
+	err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil)
+	if err == nil && b.launch.Turns != "" {
+		err = runner.holdsTurns(ctx)
+	}
+	if err == nil {
 		err = b.attach(ctx)
 	}
 	if err != nil {
@@ -95,6 +99,20 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	}
 
 	return b, nil
+}
+
+// holdsTurns fails unless the runner says that its browser is held to a turn folder. One of an earlier program
+// drops the folder it does not know.
+func (c *runnerClient) holdsTurns(ctx context.Context) error {
+	state, err := c.state(ctx)
+	if err != nil {
+		return err
+	}
+	if state.Browser == nil || state.Browser.Turns == "" {
+		return errors.New("its runner is of an earlier program, which holds no turns")
+	}
+
+	return nil
 }
 
 // Running takes the lease of each browser whose runner runs on since a place before. One that cannot be held

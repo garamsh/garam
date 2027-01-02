@@ -39,7 +39,7 @@ func (s session) quiet(ctx context.Context, repository string) ([]string, error)
 		if !workflowPath.MatchString(w.Path) {
 			continue
 		}
-		file, cut, err := s.ask(ctx, http.MethodGet,
+		file, _, cut, err := s.ask(ctx, http.MethodGet,
 			of(repository, append([]string{"contents"}, strings.Split(w.Path, "/")...)...), rawAnswer, nil)
 		if errors.Is(err, errUnshown) {
 			continue

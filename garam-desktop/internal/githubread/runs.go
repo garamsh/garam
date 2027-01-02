@@ -37,6 +37,7 @@ var (
 type restActor struct {
 	Type  string `json:"type"`
 	Login string `json:"login"`
+	ID    int64  `json:"id"`
 }
 
 // ran is a run as GitHub answers it.
@@ -131,7 +132,7 @@ func (j *judge) starter(ctx context.Context, home repository, branch string, a *
 		return j.one(ctx, &actor{Type: a.Type, Login: a.Login})
 	}
 	if a.Login != mergeQueue {
-		return j.one(ctx, &actor{Type: a.Type, Login: strings.TrimSuffix(a.Login, "[bot]")})
+		return j.one(ctx, &actor{Type: a.Type, Login: strings.TrimSuffix(a.Login, "[bot]"), ID: a.ID})
 	}
 	if branch == home.Default {
 		return ""

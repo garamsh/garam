@@ -105,6 +105,9 @@ func TestToGitHub(t *testing.T) {
 		"codeload.github.com": true, "ssh.github.com": true, "raw.githubusercontent.com": true,
 		"someone.github.io": true, "140.82.112.3": true, "::ffff:140.82.112.3": true, "2606:50c0::1": true,
 		"2354212867": true, "0x8c527003": true, "140.82.28675": true,
+		"uploads.github.com": true, "npm.pkg.github.com": true, "ghcr.io": true, "api.githubcopilot.com": true,
+		// Names with a character outside ASCII.
+		"someone.\uff47ithub.io": true, "github\uff0ecom": true,
 		"example.com": false, "notgithub.com": false, "github.com.example.com": false, "127.0.0.1": false,
 		"10.0.0.1": false, "192.168.1.2": false, "::1": false,
 	} {
@@ -219,15 +222,56 @@ func TestGitHubGate_NoByteOfALaterTaskPasses(t *testing.T) {
 	_ = fromServer
 }
 
-// TestBeginTurn_RefusesARunnerThatHoldsNothingToTurns holds that no task begins while a workspace of its Bot
-// is run by a runner that would let GitHub through unrecorded.
-func TestBeginTurn_RefusesARunnerThatHoldsNothingToTurns(t *testing.T) {
+// A connection that no task's turn covers would be recorded for none.
+func TestGitHubGate_RefusesWhereNoTaskHasATurn(t *testing.T) {
+	g := newGated(t)
+
+	_, _, status := g.connect(t, "api.github.com:443")
+
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.Zero(t, g.dials.Load())
+}
+
+func TestEndTurn_ClosesGitHubUntilAnotherTaskBegins(t *testing.T) {
+	g := newGated(t)
+	g.begin(t, "one", false)
+	conn, _, status := g.connect(t, "api.github.com:443")
+	require.Equal(t, http.StatusOK, status)
+	far := <-g.servers
+
+	require.NoError(t, g.provider.EndTurn(t.Context(), githubBot, "another"))
+	_, _, status = g.connect(t, "api.github.com:443")
+	require.Equal(t, http.StatusOK, status, "the end of a task that has no turn")
+
+	require.NoError(t, g.provider.EndTurn(t.Context(), githubBot, "one"))
+	_, err := conn.Write([]byte("late"))
+	require.NoError(t, err)
+	n, err := far.Read(make([]byte, 4))
+	assert.Zero(t, n)
+	assert.ErrorIs(t, err, io.EOF)
+	_, _, status = g.connect(t, "api.github.com:443")
+	assert.Equal(t, http.StatusForbidden, status)
+
+	g.begin(t, "two", false)
+	_, _, status = g.connect(t, "api.github.com:443")
+	assert.Equal(t, http.StatusOK, status)
+}
+
+// TestBeginTurn_ARunnerThatHoldsNoTurns holds that beside a runner that has not said it holds turns, a task to
+// be kept from GitHub does not begin, and any other is recorded as having reached it first.
+func TestBeginTurn_ARunnerThatHoldsNoTurns(t *testing.T) {
 	g := newGated(t)
 	run := &process{done: make(chan struct{}), runner: &runnerClient{}, bot: githubBot}
 	g.provider.live = map[v1alpha1.Name]*process{"one": run}
 
-	require.Error(t, g.provider.BeginTurn(t.Context(), githubBot, "one", false))
-	require.NoError(t, g.provider.BeginTurn(t.Context(), "another-bot", "one", false))
+	require.Error(t, g.provider.BeginTurn(t.Context(), githubBot, "one", true))
+	assert.False(t, g.has(t, "one"))
+	require.NoError(t, g.provider.BeginTurn(t.Context(), "another-bot", "one", true))
+	g.begin(t, "one", false)
+	assert.True(t, g.has(t, "one"))
+
 	run.made.Turns = true
-	require.NoError(t, g.provider.BeginTurn(t.Context(), githubBot, "one", false))
+	g.begin(t, "two", true)
+	g.begin(t, "three", false)
+	assert.False(t, g.has(t, "three"))
 }

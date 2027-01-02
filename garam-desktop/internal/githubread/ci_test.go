@@ -26,7 +26,7 @@ const (
 func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
 	t.Helper()
 	g, s := open(t, apps...)
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: apps, Workflows: []string{build}}))
+	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...), Workflows: []string{build}}))
 	run := object{
 		"id": 5, "name": "CI", "path": build, "event": "push", "status": "completed", "conclusion": "failure",
 		"head_branch": "feature", "head_sha": head, "run_attempt": 1,
@@ -135,7 +135,7 @@ func TestRuns_GivesALogOnlyWhereEveryConditionHolds(t *testing.T) {
 
 func TestRuns_AnAppTheOwnerTrustsMayBeginARun(t *testing.T) {
 	g, s, run := ci(t, "dependabot")
-	g.set(func() { run["actor"] = object{"type": "Bot", "login": "dependabot[bot]"} })
+	g.set(func() { run["actor"] = object{"type": "Bot", "login": "dependabot[bot]", "id": 10} })
 
 	assert.NotEmpty(t, logOf(t, s).Log)
 }
@@ -259,7 +259,7 @@ func TestChecks_GivesNotesAsTheRunsLogIsGiven(t *testing.T) {
 func TestChecks_GivesAnotherAppsNotesOnlyWhereTheAppIsTrusted(t *testing.T) {
 	for trusted, want := range map[string]int{"linter": 1, "other": 0} {
 		g, s, _ := ci(t, trusted)
-		g.set(func() { g.rest["/repos/O/R/check-runs/9"] = object{"app": object{"slug": "linter"}} })
+		g.set(func() { g.rest["/repos/O/R/check-runs/9"] = object{"app": object{"slug": "linter", "id": 1006}} })
 
 		a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Check: 9})
 		require.NoError(t, err)

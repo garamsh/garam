@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ type Service interface {
 }
 
 var (
-	repositoryName = regexp.MustCompile(`^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$`)
+	repositoryName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,39}/[A-Za-z0-9._-]{1,100}$`)
 	appSlug        = regexp.MustCompile(`^[A-Za-z0-9-]{1,100}$`)
 
 	errUngiven  = errorx.New(errorx.KindPermissionDenied, "you are not given the GitHub connector")
@@ -66,7 +67,7 @@ func (s *service) Pick(ctx context.Context, p Pick) error {
 		return err
 	}
 	for _, app := range p.Apps {
-		if !appSlug.MatchString(app) {
+		if !appSlug.MatchString(app.Slug) {
 			return errorx.New(errorx.KindInvalidArgument, "an app is named by its slug")
 		}
 	}
@@ -85,6 +86,13 @@ func (s *service) Pick(ctx context.Context, p Pick) error {
 			return err
 		}
 	}
+	apps := slices.Clone(p.Apps)
+	for i, app := range apps {
+		if apps[i], err = asking.app(ctx, app.Slug); err != nil {
+			return err
+		}
+	}
+	p.Apps = apps
 	return s.repository.Put(ctx, p)
 }
 

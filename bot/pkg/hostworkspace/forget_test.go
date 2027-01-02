@@ -141,3 +141,17 @@ func TestForgetRuns_WaitsForGitsLockOfThePackedRefs(t *testing.T) {
 	assert.Equal(t, "ccc refs/heads/main\n", string(got))
 	assert.NoFileExists(t, packed+".lock")
 }
+
+// A git that was killed leaves its lock, which holds up no removal that has no packed ref to drop.
+func TestForgetRuns_LeavesALeftLockWhereNoPackedRefIsDropped(t *testing.T) {
+	data := t.TempDir()
+	packed := filepath.Join(data, "repo/.git/packed-refs")
+	write(t, packed, "ccc refs/heads/main\n")
+	write(t, packed+".lock", "a dead git's")
+	held, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	require.NoError(t, forgetRuns(held, data, nil, []string{"m1"}, nil))
+
+	assert.FileExists(t, packed+".lock")
+}

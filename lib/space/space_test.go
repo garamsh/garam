@@ -108,6 +108,17 @@ func TestNext_IsTheStepTheVectorsSay(t *testing.T) {
 	}
 }
 
+func TestAgreed_HoldsForOneOpeningAsTheVectorsSay(t *testing.T) {
+	cases := vectors[[]struct {
+		Name, Yes, OpenedAt string
+		Want                bool
+	}](t, "agreed.json")
+	require.NotEmpty(t, cases)
+	for _, c := range cases {
+		assert.Equal(t, c.Want, space.Agreed(c.Yes, c.OpenedAt), c.Name)
+	}
+}
+
 func TestTree_StandsAsTheVectorsSay(t *testing.T) {
 	cases := vectors[struct {
 		Arrange []struct {

@@ -12945,7 +12945,9 @@ type MySpace struct {
 	Limits MySpaceLimits `json:"limits"`
 
 	// Open Whether garam keeps the person's own space.
-	Open     bool       `json:"open"`
+	Open bool `json:"open"`
+
+	// OpenedAt When it was opened, and absent while it is closed. Another opening has another time, and a backup brought back keeps it. A computer keeps the one its owner said yes to, and where this is not that one it sends nothing but shared pages and asks again.
 	OpenedAt *time.Time `json:"openedAt,omitempty"`
 
 	// TextBytes What their contents take.

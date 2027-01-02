@@ -1,5 +1,16 @@
 package space
 
+// Agreed says whether the owner's yes on this PC holds for the space as
+// it is. yes is the openedAt garam answered when they gave it, empty
+// where they did not, and openedAt the one it answers now, empty while
+// the space is closed. Where it does not hold, the PC sends nothing but
+// shared pages and asks again: the space was turned off since, and a yes
+// is to one opening alone. A new epoch does not say so, since a backup
+// brought back draws one too.
+func Agreed(yes, openedAt string) bool {
+	return openedAt != "" && yes == openedAt
+}
+
 // Gone is why garam has no content of an item any more.
 type Gone string
 

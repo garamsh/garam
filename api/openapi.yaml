@@ -34710,6 +34710,12 @@ components:
         openedAt:
           type: string
           format: date-time
+          description: >-
+            When it was opened, and absent while it is closed. Another
+            opening has another time, and a backup brought back keeps it.
+            A computer keeps the one its owner said yes to, and where this
+            is not that one it sends nothing but shared pages and asks
+            again.
         epoch:
           type: string
           maxLength: 64

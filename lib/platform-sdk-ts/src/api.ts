@@ -15165,7 +15165,10 @@ export interface components {
         MySpace: {
             /** @description Whether garam keeps the person's own space. */
             open: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was opened, and absent while it is closed. Another opening has another time, and a backup brought back keeps it. A computer keeps the one its owner said yes to, and where this is not that one it sends nothing but shared pages and asks again.
+             */
             openedAt?: string;
             /** @description Drawn anew each time garam is brought back from a backup and each time the space is closed. Versions compare within one. */
             epoch: string;

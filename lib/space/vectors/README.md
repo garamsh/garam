@@ -9,6 +9,7 @@ what they are about.
 - `merge.json`: `Merge`. `base` is absent where the two have no content
   in common. Contents are compared as JSON, not by their bytes.
 - `steps.json`: `Next`.
+- `agreed.json`: `Agreed`.
 - `tree.json`: `Arrange`, `Under`, `Between` and `Spread`.
 - `calls.json`: `Calls`.
 - `whole.json`: `Whole`.

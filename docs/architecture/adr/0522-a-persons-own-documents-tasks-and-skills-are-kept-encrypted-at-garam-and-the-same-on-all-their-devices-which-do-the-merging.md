@@ -186,6 +186,10 @@ must not start it twice.
     them on that PC alone, and settings can turn it on later. Each PC
     asks for what it holds. A phone does not ask, and does not open the
     space.
+    - **A yes holds for one opening.** The PC keeps the `openedAt` it
+      said yes to. Where the space is closed, or was opened at another
+      time since, it sends nothing and asks again. A backup brought back
+      keeps the time, so that the yes still holds.
 15. **Turning it off deletes what garam has**, and only where nothing is
     lost by it.
     - The PC first makes sure that it has the last version of every
@@ -257,6 +261,8 @@ must not start it twice.
 - A task given from a phone to a bot whose PC the phone is not linked
   with waits for a press at that PC.
 - The versions of a page are not the same on two PCs.
+- After a backup is brought back, an item deleted for good since may
+  come back. That is preferred to losing one.
 
 ## Signs the decision was wrong
 

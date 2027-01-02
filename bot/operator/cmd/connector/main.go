@@ -25,6 +25,7 @@ import (
 	"time"
 
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/tracing"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
@@ -307,7 +308,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		hosts: hosts, hostingPins: pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, hostingPinsKey),
 		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
+		serviceAudiences: serviceAudiences(o), principal: principals.of, identity: principals.identity,
+		announced: gate.On, log: log,
 		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
 	var onBodies *bodies
@@ -673,6 +675,18 @@ func (p *botPrincipals) of(bot workspaceaccess.Bot) string {
 		return ""
 	}
 	return string(grn)
+}
+
+// identity is what garam calls a Bot this record applied, and its organization, which owns it (garam root
+// ADR-0374): the names the Bot's tool server tells its harness, for one that takes no server's instructions.
+func (p *botPrincipals) identity(bot workspaceaccess.Bot) *access.Identity {
+	if p.declarations == nil {
+		return nil
+	}
+	if _, ok := p.declarations.Bot(bot.Namespace, bot.Name); !ok {
+		return nil
+	}
+	return &access.Identity{Name: bot.Name, Owner: p.declarations.Names().Organization}
 }
 
 // announcedCapabilities answers what the declarations domain's last pass read of the cluster's RuntimeClass

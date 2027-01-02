@@ -186,6 +186,9 @@ type Config struct {
 	// Principal answers whom a Bot's workspaces act for, the bot's GRN where this record applied the
 	// Bot from a declaration it holds, and empty for any other Bot. Nil names no one (garam root ADR-0344).
 	Principal func(bot Bot) string
+	// Identity answers what garam calls a Bot and its owner, where this record applied the Bot from a
+	// declaration it holds, and nil for any other Bot. Nil names neither (WS-1).
+	Identity func(bot Bot) *access.Identity
 }
 
 // Service serves interface 7 to the bots' processes of the watched namespaces, and takes their reports

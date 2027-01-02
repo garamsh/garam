@@ -287,8 +287,12 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 	if ws.Status.Phase == workspace.PhasePending {
 		retry(w, 0)
 	}
+	var identity *access.Identity
+	if s.cfg.Identity != nil {
+		identity = s.cfg.Identity(c.bot)
+	}
 	writeJSON(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools, Services: services,
+		Identity: identity, Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools, Services: services,
 	})
 	return nil
 }

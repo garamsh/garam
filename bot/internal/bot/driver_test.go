@@ -1077,6 +1077,30 @@ func TestDriver_NamesEachPresentedServiceToAnAdapterThatAnswersIt(t *testing.T) 
 	}
 }
 
+// What the controller calls the bot goes to a body's adapter that takes it, and to no other (IDENT-1).
+func TestDriver_NamesTheBotsIdentityToABodysAdapterThatTakesIt(t *testing.T) {
+	answered := &access.Identity{Name: "mira", Owner: "Acme"}
+	for name, c := range map[string]struct {
+		harness, release string
+		want             *agent.Identity
+	}{
+		"a body of 0.25.0": {"adam", "0.25.0", &agent.Identity{Name: "mira", Owner: "Acme"}},
+		"an earlier body":  {"adam", "0.24.0", nil},
+		"another harness":  {agentfake.Harness, "0.25.0", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.harness = c.harness
+			p.release.Store(&c.release)
+			p.space.Identity = answered
+			runDriver(t, p, driverBot(c.harness), t.TempDir(), &sleeps{}, &logs{})
+			require.Eventually(t, func() bool { _, opened := p.session(); return opened }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			assert.Equal(t, c.want, session.Spec.Identity)
+		})
+	}
+}
+
 // tasksGiven answers the task requests the adapter was given, in order.
 func (p *adapterPlace) tasksGiven() []agent.TaskRequest {
 	p.mu.Lock()

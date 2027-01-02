@@ -168,6 +168,9 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// folderPrograms is a folder whose programs a folder command finds before
+	// the system's, empty outside tests.
+	folderPrograms string
 	// settings is what the place decided of a sandbox, told apart (Config.settings).
 	settings string
 	// network is how the egress proxies reach the outside, the system's where zero.
@@ -196,9 +199,17 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
+	// copies holds off the removal of a workspace while a copy reaches its
+	// folder. A lock of starts is taken before one of copies, and that
+	// before mu; a copy takes none of starts, and the worker's of copies
+	// before the lead's.
+	copies copies
 	// renewalWait is the constant of its name, but for a test's.
 	renewalWait time.Duration
 	renewals    renewals
+	// maxBundle and minFree are the constants of their names, but for a
+	// test's.
+	maxBundle, minFree int64
 }
 
 // locks are locks by a key, each made when it is first asked for.
@@ -302,6 +313,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, err
 		}
 	}
+	p.sweepCopies()
 	if err := p.resume(); err != nil {
 		return nil, err
 	}

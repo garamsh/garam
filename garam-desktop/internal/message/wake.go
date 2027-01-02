@@ -47,6 +47,9 @@ type Woke struct {
 	// Switched are the bot's waits that ended with no wake, as how it is
 	// isolated was switched. A line that holds them gives no task.
 	Switched []SwitchedWait `json:"switched,omitempty"`
+	// Idle names the bot's worker that was dismissed as nobody spoke to
+	// it. A line that holds it gives no task.
+	Idle string `json:"idle,omitempty"`
 	// Given is the given work the line is of, where it is of one: the rest
 	// is empty then.
 	Given *GivenWork `json:"given,omitempty"`

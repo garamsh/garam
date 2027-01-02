@@ -635,6 +635,84 @@ func TestPass_AnsweredCallsOfMoreRunsBeginOneByOne(t *testing.T) {
 	assert.Equal(t, message.GivenWork{Calls: []string{"2"}, Conversation: "c1", Since: at, OnlyOwner: true}, d.started[1].work)
 }
 
+// answered is calls of the owner's that runs asked for, each run's by its
+// turn, as garam takes them: every waiting row of one run that is not
+// open, and no other row with them.
+func answered(open map[string]bool, calls ...[2]string) *desk {
+	d := newDesk()
+	for i, c := range calls {
+		id, turn := c[0], c[1]
+		d.rows = append(d.rows, givenwork.Row{
+			ID: id, Link: "grn:acme/iam/toolcall/" + id, Of: givenwork.OfCall, Call: id,
+			At: d.now.Add(time.Duration(i-len(calls)) * time.Minute),
+		})
+		d.askers[id], d.calls[id] = []string{owner}, turn
+	}
+	d.refuses = func(rows []string) error {
+		turn := d.calls[rows[0]]
+		var all []string
+		for _, r := range d.rows {
+			if d.calls[r.Call] == turn {
+				all = append(all, r.ID)
+			}
+		}
+		if !slices.Equal(all, rows) {
+			return errorx.New(errorx.KindInvalidArgument, "not every row of one run")
+		}
+		if open[turn] {
+			return errorx.New(errorx.KindFailedPrecondition, "bot.started")
+		}
+		return nil
+	}
+	return d
+}
+
+// TestPass_TheAnsweredCallsOfEachRunBeginTogether holds that neither the
+// order of the rows nor when they were made mixes those of two runs.
+func TestPass_TheAnsweredCallsOfEachRunBeginTogether(t *testing.T) {
+	d := answered(nil, [2]string{"a", "t1"}, [2]string{"b", "t2"}, [2]string{"c", "t1"})
+
+	d.pass(t)
+	d.pass(t)
+
+	assert.Equal(t, []string{"a+c", "b"}, d.startedRows())
+	assert.Equal(t, [][]string{{"a", "c"}, {"b"}}, d.asked)
+}
+
+// TestPass_CallsWhoseRunIsOpenWaitAndHoldUpNoOther holds that they are
+// asked for again as they are, all at once.
+func TestPass_CallsWhoseRunIsOpenWaitAndHoldUpNoOther(t *testing.T) {
+	open := map[string]bool{"t1": true}
+	d := answered(open, [2]string{"a", "t1"}, [2]string{"b", "t2"}, [2]string{"c", "t1"})
+
+	d.pass(t)
+
+	assert.Equal(t, []string{"b"}, d.startedRows())
+	d.pass(t)
+	assert.Equal(t, [][]string{{"a", "c"}, {"b"}}, d.asked, "not asked again at once, nor in parts")
+	delete(open, "t1")
+	d.now = d.now.Add(time.Minute)
+	d.pass(t)
+	assert.Equal(t, []string{"b", "a+c"}, d.startedRows())
+}
+
+// TestPass_CallsGaramTakesNotHoldUpNoOther holds it of a run this PC
+// knows less of than garam.
+func TestPass_CallsGaramTakesNotHoldUpNoOther(t *testing.T) {
+	d := answered(nil, [2]string{"a", "t1"}, [2]string{"b", "t2"})
+	takes := d.refuses
+	d.refuses = func(rows []string) error {
+		if slices.Contains(rows, "a") {
+			return errorx.New(errorx.KindInvalidArgument, "not every row of one run")
+		}
+		return takes(rows)
+	}
+
+	d.pass(t)
+
+	assert.Equal(t, []string{"b"}, d.startedRows())
+}
+
 // TestPass_AnOwnersRunBeginsOnNoTask holds that what garam says of a run
 // must fit what it was asked for.
 func TestPass_AnOwnersRunBeginsOnNoTask(t *testing.T) {

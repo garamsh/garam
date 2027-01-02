@@ -946,6 +946,12 @@ export interface Woke {
     "switched"?: SwitchedWait[] | null;
 
     /**
+     * Idle names the bot's worker that was dismissed as nobody spoke to
+     * it. A line that holds it gives no task.
+     */
+    "idle"?: string;
+
+    /**
      * Given is the given work the line is of, where it is of one: the rest
      * is empty then.
      */

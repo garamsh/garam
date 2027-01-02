@@ -526,3 +526,24 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceTheEgressProxyAndTheToolProxysHost(t 
 	assert.Empty(t, places[sandboxworkspace.Name].GatewayProxyURL, "without a proxy the place gives none")
 	assert.Empty(t, places[sandboxworkspace.Name].GatewayHosts)
 }
+
+func TestABodysPlacementIsReadFromItsOptions(t *testing.T) {
+	selector, tolerations, err := bodiesOptions{}.placement()
+	require.NoError(t, err)
+	assert.Nil(t, selector)
+	assert.Nil(t, tolerations)
+
+	selector, tolerations, err = bodiesOptions{
+		nodeSelector: `{"kubernetes.io/hostname":"node-b"}`,
+		tolerations:  `[{"key":"example.com/bot","operator":"Exists","effect":"NoSchedule"}]`,
+	}.placement()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"kubernetes.io/hostname": "node-b"}, selector)
+	assert.Equal(t, []corev1.Toleration{{Key: "example.com/bot", Operator: corev1.TolerationOpExists,
+		Effect: corev1.TaintEffectNoSchedule}}, tolerations)
+
+	for _, refused := range []string{`[{"efect":"NoSchedule"}]`, `[] []`, `{}`} {
+		_, _, err := bodiesOptions{tolerations: refused}.placement()
+		assert.ErrorContains(t, err, "--bodies-tolerations", refused)
+	}
+}

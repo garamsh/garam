@@ -123,14 +123,14 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 			[]string{"chat mira"}},
 		{"a message taking it out of the archive", func() error { return r.Add(ctx, chat("m2", "mira", "owner"), "") },
 			[]string{"chat mira", "message m2"}},
-		{"the settings dropped", func() error { return exec("DELETE FROM chat_settings") }, []string{"chat mira"}},
+		{"the settings dropped", func() error { return exec("UPDATE chats SET name = '', named_by = '', archived = 0") }, []string{"chat mira"}},
 		{"a card", func() error { return cards.Add(ctx, row, false) }, []string{"card c1"}},
 		{"the card's facts", func() error { return cards.Change(ctx, changedRow) }, []string{"card c1"}},
 		{"the card withdrawn", func() error { return cards.Withdraw(ctx, "c1", time.Now()) }, []string{"card c1"}},
 		{"the card put off", func() error { return cards.Defer(ctx, "c1") }, []string{"card c1 gone"}},
 		{"the card dropped", func() error { return cards.Drop(ctx, "c1") }, []string{"card c1 gone"}},
 		{"a task deleted by itself", func() error { return exec("DELETE FROM tasks") }, []string{"work m1 gone"}},
-		{"messages deleted", func() error { return r.DeleteMessages(ctx, []string{"m1", "m2"}) },
+		{"messages deleted", func() error { return r.DeleteMessages(ctx, []string{"m1", "m2"}, "") },
 			[]string{"message m1 gone", "message m2 gone", "message r1"}},
 	}
 	var last int64
@@ -230,7 +230,7 @@ func TestRepositoryChanges_HoldsWhatIsDeletedBetweenTwoPages(t *testing.T) {
 	first, err := r.Changes(ctx, 0, 1)
 	require.NoError(t, err)
 
-	require.NoError(t, r.DeleteMessages(ctx, []string{"m1", "m2"}))
+	require.NoError(t, r.DeleteMessages(ctx, []string{"m1", "m2"}, ""))
 	rest, last := after(t, r, first.Changes[0].Number)
 
 	assert.Equal(t, []string{"message m1"}, named(first.Changes))
@@ -262,7 +262,7 @@ func TestRepositoryChatChanges_ReadsOneChatAlone(t *testing.T) {
 	require.NoError(t, r.Add(ctx, chat("n1", "owner", "noa"), "noa"))
 	name := "Sums"
 	require.NoError(t, r.SetChat(ctx, "noa", message.ChatChange{Name: &name}))
-	require.NoError(t, r.DeleteMessages(ctx, []string{"m1"}))
+	require.NoError(t, r.DeleteMessages(ctx, []string{"m1"}, ""))
 
 	first, err := r.ChatChanges(ctx, "owner", "mira", 0, 1)
 	require.NoError(t, err)

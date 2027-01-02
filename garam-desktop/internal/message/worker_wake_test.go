@@ -993,3 +993,112 @@ func TestSend_AWakeByWorkersSentAgainIsBegunAsItWas(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, theOwner, card.Beginner)
 }
+
+// inAnotherChat is a hub whose mira began a further chat, the turn that
+// began it over.
+func inAnotherChat(t *testing.T) (*hub, message.Message) {
+	t.Helper()
+	h := newHub(t)
+	h.makeChats(t)
+	h.send(t, "the first")
+	h.deliver(t)
+	first, ok, err := h.InHandOf(t.Context(), "mira")
+	require.NoError(t, err)
+	require.True(t, ok)
+	h.end(t, "mira", first.ID, v1alpha1.OutcomeDone)
+	m, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "another", NewChat: true, Own: true,
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	assert.Equal(t, m.Chat, h.stands(t, m.ID).Chat)
+	h.end(t, "mira", m.ID, v1alpha1.OutcomeDone)
+	h.deliver(t)
+	return h, m
+}
+
+// ofChat is a worker that the turn by started in its chat.
+func ofChat(by message.Message, name string) message.EndedWorker {
+	w := started(by, theOwner, name)
+	w.Chat = by.Chat
+	return w
+}
+
+// TestDeliver_AWorkerWakesTheChatItWasStartedIn holds ADR-0505 decision 9.
+func TestDeliver_AWorkerWakesTheChatItWasStartedIn(t *testing.T) {
+	h, m := inAnotherChat(t)
+	h.ended(t, ofChat(m, "docs"))
+
+	turn, _ := h.woken(t)
+
+	assert.Equal(t, m.Chat, turn.Chat)
+	assert.Equal(t, m.Chat, h.stands(t, turn.ID).Chat)
+	made, err := h.WorkerWakesMade(t.Context(), "mira", m.Chat)
+	require.NoError(t, err)
+	assert.Equal(t, 1, made)
+	first, err := h.WorkerWakesMade(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Zero(t, first)
+	h.end(t, "mira", turn.ID, v1alpha1.OutcomeDone)
+
+	_, err = h.DeleteChat(t.Context(), m.Chat)
+	require.NoError(t, err)
+	made, err = h.WorkerWakesMade(t.Context(), "mira", m.Chat)
+	require.NoError(t, err)
+	assert.Zero(t, made)
+}
+
+func TestDeliver_OneChatsLimitOfWakesIsItsOwn(t *testing.T) {
+	h, m := inAnotherChat(t)
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) "+
+		"INSERT INTO worker_wakes (wake, bot, chat, made_at) SELECT 'made-' || i, 'mira', ?, ? FROM n",
+		message.WorkerWakes, m.Chat, h.now().UnixMilli())
+	require.NoError(t, err)
+	h.later += time.Minute
+	h.turn(t, "mira", "in the first chat", "ok")
+	first, err := h.Turn(t.Context(), m.ID)
+	require.NoError(t, err)
+	inFirst := first
+	inFirst.Chat = "mira"
+	h.ended(t, ofChat(m, "held"))
+	h.ended(t, ofChat(inFirst, "docs"))
+
+	turn, _ := h.woken(t)
+
+	assert.Equal(t, []string{"w-docs"}, h.stands(t, turn.ID).Workers, "the other chat is not held up")
+	made, err := h.WorkerWakesMade(t.Context(), "mira", m.Chat)
+	require.NoError(t, err)
+	assert.Equal(t, message.WorkerWakes, made, "what the owner writes elsewhere ends no limit")
+	assert.Equal(t, []string{"mira"}, h.limited(t))
+}
+
+func TestSend_RefusesWordsAboutAWorkerOfAnotherChat(t *testing.T) {
+	h, m := inAnotherChat(t)
+	for name, d := range map[string]message.Draft{
+		"a further chat": {Chat: m.Chat},
+		"a new chat":     {NewChat: true},
+	} {
+		d.Kind, d.Sender, d.Recipient, d.Body = message.KindChat, participant.OwnerID, "mira", "make it blue"
+		d.Own, d.AboutWorker = true, "w-mira"
+		_, err := h.Send(t.Context(), d)
+		require.Error(t, err, name)
+	}
+}
+
+func TestDeliver_AChatIsToldOfItsOwnStoppedWorkersAlone(t *testing.T) {
+	h, m := inAnotherChat(t)
+	w := ofChat(m, "docs")
+	w.Stopped = true
+	h.ended(t, w)
+	h.idle(t)
+
+	assert.NotContains(t, h.turn(t, "mira", "in the first chat", "ok").Content, "stopped your worker")
+	next, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Chat: m.Chat, Body: "and here?", Own: true,
+	})
+	require.NoError(t, err)
+	assert.Contains(t, h.answer(t, next, "ok").Content, "stopped your worker")
+}

@@ -66,6 +66,8 @@ import (
 	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
 )
 
 // Hub is the hub's services as the app wires them (ADR-0219): the one
@@ -373,6 +375,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
+		// What the owner says of a worker names one of the bot's own.
+		// Nothing here tells a lead how a turn ended, which is the
+		// Teller's Run.
+		message.WithWorkers(worker.NewTeller(workersqlite.New(db), nil)),
 		message.WithGivenWaiting(func(bot string) (waits bool, lateSince time.Time) {
 			if given == nil {
 				return false, time.Time{}

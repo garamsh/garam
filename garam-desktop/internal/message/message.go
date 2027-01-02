@@ -172,6 +172,11 @@ type Message struct {
 	// Woke is what a wake's line counts and names, for a screen to say
 	// in the app's words; nil on every other message.
 	Woke *Woke `json:"woke,omitempty"`
+	// Chat is the ID of the owner's chat the message is in (ADR-0505
+	// decision 1), empty for one in none. A message kept with none goes
+	// into the chat of the turn it was sent in or of the message it
+	// answers, and else into the first chat of the other side.
+	Chat string `json:"chat,omitempty"`
 	// Beginner is who began what a wake is for, or the turn that asked for
 	// the calls it goes on with. It is empty on every other message, which
 	// says it itself (TurnStands).
@@ -271,6 +276,13 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// Chat is the recipient's chat that the owner writes in, empty for the
+	// first. Only the owner's chat to a bot names one, and another bot's
+	// chat is ErrUnknownChat.
+	Chat string
+	// NewChat has the message begin another chat of the recipient bot
+	// instead. It is refused with ErrNoNewChats unless the hub makes chats.
+	NewChat bool
 	// AboutWorker is Message.AboutWorker. Only the owner's own chat has
 	// one, and a worker of another bot is refused.
 	AboutWorker string
@@ -388,6 +400,10 @@ type Task struct {
 	// where UnderKept says the hub keeps it.
 	Under     string
 	UnderKept bool
+	// Lane is what the task runs in: the side Bot of its message's chat,
+	// and the bot itself for a first chat and for a message of none. A
+	// lane has one task at a time.
+	Lane string
 }
 
 // Sends are the marks of all the turn writes.
@@ -571,6 +587,8 @@ type ToolUse struct {
 // is, the last message either sent, and how many of the other's the
 // participant has not read.
 type Conversation struct {
+	// Chat is the ID of the owner's chat, empty for one of two others.
+	Chat   string  `json:"chat,omitempty"`
 	With   string  `json:"with"`
 	Last   Message `json:"last"`
 	Unread int     `json:"unread"`

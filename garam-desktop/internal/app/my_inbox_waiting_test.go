@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -278,8 +279,9 @@ func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	s := app.NewMyInboxService(inbox.Tasks{Store: ownRecords(t).Store, People: ownerAndBots{}},
-		inboxsqlite.New(db), &orgInbox{}, movedTo{is: true}, time.Now,
-		app.WithWaiting(app.OwnerWaiting{Asked: &ownerAsked{}, Sites: siteNames{}, People: ownerAndBots{}, Seats: held}))
+		inboxsqlite.New(db), &orgInbox{list: inbox.List{Orgs: []worktask.OrgRead{{Org: "acme", Name: "Acme", State: "read"}}}},
+		movedTo{is: true}, time.Now,
+		app.WithWaiting(app.OwnerWaiting{Asked: &ownerAsked{}, Sites: siteNames{}, People: ownerAndBots{}, Seats: &held}))
 
 	list := inboxList(t, s, false)
 
@@ -287,7 +289,18 @@ func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
 		"pc:seat:acme/asked", "pc:seat:acme/changed", "pc:seat_skills:acme/skilled",
 	}, rowIDs(list.Rows))
 	assert.Equal(t, "Support", list.Rows[0].Title)
-	assert.Equal(t, "acme", list.Rows[0].Org)
+	for _, row := range list.Rows {
+		assert.Equal(t, "acme", row.Org, row.ID)
+		assert.Equal(t, "Acme", row.OrgName, row.ID)
+	}
+
+	held = nil
+	done := inboxList(t, s, true)
+
+	require.Len(t, done.Rows, 3)
+	for _, row := range done.Rows {
+		assert.Equal(t, "Acme", row.OrgName, row.ID)
+	}
 }
 
 func TestMyInboxService_AnApplicationABotAsksToSendNamesItsSeat(t *testing.T) {

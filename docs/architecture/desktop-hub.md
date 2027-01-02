@@ -1850,7 +1850,12 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-Switched on, a bot has one task at a time and one chat.
+What is built gives a bot one task at a time and shows it one chat. The
+hub keeps each chat as a row of its own, a bot's first under the bot's
+ID, and each message, question and change says its chat. It can begin a
+further chat by the chat's first message, named by that message's first
+words until the bot names its first work, and it puts the answer of an
+organization's call into the chat that asked for it. The app begins none.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,
@@ -1869,9 +1874,37 @@ told to refuse one a person would be asked about, the worker is told to
 have its lead make it, and a worker has no connection where garam does
 not say it can refuse so. A connection that only what a person asked for
 may use is refused when it is picked. A connection is kept with its
-organization, and one of the same name of another is not it. **Not
-built:** the app passing what keeps and runs workers, and copies of a
-repository and taking from a worker.
+organization, and one of the same name of another is not it.
+
+`internal/worker/` keeps how long a worker and its folder last
+(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
+worker starts and starts none where one fails. It dismisses a worker
+nobody has spoken to for seven days, counted from when its last turn
+ended where that is later; one with a turn still to run, or whose lead
+is stopped or held by the stop switch, is not idle, and the seven days
+begin once it is let go. The lead's chat is told until the telling
+succeeds.
+
+A dismissal stops the worker's Bot, takes its secrets back and then asks
+what in its folder is nowhere else: the folder is deleted, as it was
+looked at, only where that is proved, and with files outside its clones
+only seven days after they were first found. Any other answer keeps it,
+looked at again later, until the owner deletes it. A worker no turn of
+which began and that has no clone is deleted without asking. The owner
+deletes what they were shown, or, where the folder cannot be read,
+deletes it as one whose contents are unknown. A side Bot that a start
+was making when the app ended is removed by the next. `dismiss_worker`
+tells the lead how much of a kept folder is unsaved, and names none of
+it. Folders are looked after apart from the turns, so that a check holds
+up no stop.
+
+**Not built:** the app passing these tools what keeps and runs workers
+and running the loop that gives their turns, the copies of a repository a
+lead asks for and the tool that takes from a worker, telling the lead the
+names of what is unsaved, showing a deleted chat's kept folders in the
+bot's settings, and workers of a registered bot's own tools. The
+automatic deletion of a kept folder waits while any worker's secrets
+cannot be taken back.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
@@ -2778,7 +2811,8 @@ bot's Inbox at its organization and asks garam for a run of them
   asked for there. That one is bound as the turn that asked was: an
   automation's limits, the organization it acts for and its marks
   (`given_calls`). Where this PC does not know which turn asked, none
-  begins.
+  begins. The answered calls that one turn asked for begin one run, and
+  those garam takes not yet wait and hold up no others.
 - Such a turn is given no mail, and nothing else that bears the mark of
   outside content, by any tool; what the organization keeps at garam is
   judged there, by the run. The tool says that it came from outside, for

@@ -20,8 +20,13 @@ var _ worker.Repository = (*Repository)(nil)
 // New returns the repository over db, which store opened.
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const columns = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
-	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, split_from, kept_bytes"
+const (
+	// asStarted are the columns a new worker is kept with, and columns
+	// those it is read by.
+	asStarted = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
+		"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, split_from, kept_bytes"
+	columns = asStarted + ", kept_unknown, files_seen_at, removing, idle_from, dismissal_untold"
+)
 
 const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, failed, told, ran"
 
@@ -85,14 +90,17 @@ func scanWorker(s scanner) (worker.Worker, error) {
 	var (
 		w                             worker.Worker
 		until, since, created, spoken int64
+		seen, idle                    int64
 		kept                          sql.NullInt64
 	)
 	err := s.Scan(&w.ID, &w.Bot, &w.Chat, &w.SideBot, &w.Name, &w.Work, &w.Model, &w.State, &w.Why, &until, &since, &w.Marks,
-		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &w.SplitFrom, &kept)
+		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &w.SplitFrom, &kept,
+		&w.Unread, &seen, &w.Removing, &idle, &w.Untold)
 	if err != nil {
 		return worker.Worker{}, err
 	}
 	w.Until, w.Since, w.Created, w.Spoken = instant(until), instant(since), instant(created), instant(spoken)
+	w.FilesSeen, w.IdleFrom = instant(seen), instant(idle)
 	if kept.Valid {
 		w.Kept = &kept.Int64
 	}
@@ -143,11 +151,14 @@ func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.T
 		if taken {
 			return worker.ErrNameTaken
 		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
 			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
 			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created),
 			w.SplitFrom)
 		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM worker_making WHERE side_bot = ?", w.SideBot); err != nil {
 			return err
 		}
 		for _, i := range w.Given {
@@ -250,7 +261,17 @@ func (r *Repository) change(ctx context.Context, what string, do func(tx *sql.Tx
 // Apply implements worker.Repository.
 func (r *Repository) Apply(ctx context.Context, id string, e worker.Event, at time.Time) (worker.Worker, error) {
 	return r.change(ctx, "change a worker's state", func(tx *sql.Tx) (string, error) {
-		return id, apply(ctx, tx, id, e, at)
+		if err := apply(ctx, tx, id, e, at); err != nil {
+			return id, err
+		}
+		if e.Kind != worker.EventDismissed {
+			return id, nil
+		}
+		// A dismissed worker's folder stands until SetKept says it is
+		// gone, whatever ends the app in between.
+		_, err := tx.ExecContext(ctx, "UPDATE workers SET kept_bytes = 0, kept_unknown = 1, dismissal_untold = ? WHERE id = ?",
+			e.Why == worker.WhyIdle, id)
+		return id, err
 	})
 }
 
@@ -281,10 +302,60 @@ func (r *Repository) Mark(ctx context.Context, id string, marks message.Marks) e
 
 // SetKept implements worker.Repository.
 func (r *Repository) SetKept(ctx context.Context, id string, bytes *int64) error {
-	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE workers SET kept_bytes = ? WHERE id = ?", bytes, id); err != nil {
+	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE workers SET kept_bytes = ?, kept_unknown = 0 WHERE id = ?",
+		bytes, id); err != nil {
 		return errorx.Wrap(err, "keep the size of a worker's files")
 	}
 	return nil
+}
+
+// set runs an update of the worker id.
+func (r *Repository) set(ctx context.Context, what, query string, args ...any) error {
+	if err := one(ctx, r.db, worker.ErrUnknown, query, args...); err != nil {
+		return errorx.Wrap(err, what)
+	}
+	return nil
+}
+
+// SawFiles implements worker.Repository.
+func (r *Repository) SawFiles(ctx context.Context, id string, at time.Time) error {
+	return r.set(ctx, "keep when a worker's files were found",
+		"UPDATE workers SET files_seen_at = CASE files_seen_at WHEN 0 THEN ? ELSE files_seen_at END WHERE id = ?",
+		nanos(at), id)
+}
+
+// SetRemoving implements worker.Repository.
+func (r *Repository) SetRemoving(ctx context.Context, id string, removing bool) error {
+	return r.set(ctx, "keep that a worker's folder is being removed", "UPDATE workers SET removing = ? WHERE id = ?", removing, id)
+}
+
+// Rest implements worker.Repository.
+func (r *Repository) Rest(ctx context.Context, id string, at time.Time) error {
+	return r.set(ctx, "keep that a worker is held", "UPDATE workers SET idle_from = ? WHERE id = ?", nanos(at), id)
+}
+
+// ToldDismissed implements worker.Repository.
+func (r *Repository) ToldDismissed(ctx context.Context, id string) error {
+	return r.set(ctx, "keep that a chat was told of a dismissal", "UPDATE workers SET dismissal_untold = 0 WHERE id = ?", id)
+}
+
+// Making implements worker.Repository.
+func (r *Repository) Making(ctx context.Context, sideBot string) error {
+	_, err := r.db.ExecContext(ctx, "INSERT OR IGNORE INTO worker_making (side_bot) VALUES (?)", sideBot)
+	return errorx.Wrap(err, "keep that a side Bot is being made")
+}
+
+// Made implements worker.Repository.
+func (r *Repository) Made(ctx context.Context, sideBot string) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM worker_making WHERE side_bot = ?", sideBot)
+	return errorx.Wrap(err, "keep that a side Bot is not being made")
+}
+
+// Unmade implements worker.Repository.
+func (r *Repository) Unmade(ctx context.Context) ([]string, error) {
+	all, err := list(ctx, r.db, func(s scanner) (name string, err error) { return name, s.Scan(&name) },
+		"SELECT side_bot FROM worker_making ORDER BY side_bot")
+	return all, errorx.Wrap(err, "list the side Bots being made")
 }
 
 func keepClone(ctx context.Context, q queryer, id string, c worker.Clone) error {

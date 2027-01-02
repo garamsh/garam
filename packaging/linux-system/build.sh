@@ -121,6 +121,15 @@ if [ -d "$kroot/usr/lib/modules" ] && [ ! -e "$kroot/lib" ]; then
 fi
 depmod -b "$kroot" "$release"
 
+# programs_of <system>: garam's programs are not the system's. Their release's image is mounted in this
+# folder, and the units find them at the paths they name.
+programs_of() {
+	install -d "$1/usr/lib/garam/programs"
+	ln -s ../lib/garam/programs/garam-bot "$1/usr/bin/garam-bot"
+	ln -s programs/garam-linux-bridge "$1/usr/lib/garam/garam-linux-bridge"
+	systemctl --root="$1" --global enable garam-egress.service
+}
+
 macos() {
 	dir=$out/macos
 	mkdir "$dir"
@@ -130,15 +139,11 @@ macos() {
 	mkdir -p "$system/usr/lib/modules"
 	cp -a "$kroot/lib/modules/$release" "$system/usr/lib/modules/"
 	install -m 644 /dev/null "$system/etc/fstab"
-	# garam's programs are not the system's: the initial RAM disk mounts their release's image here
-	# (ADR-0501), and the units find them at the paths they name.
-	install -d "$system/usr/lib/garam/programs"
-	ln -s ../lib/garam/programs/garam-bot "$system/usr/bin/garam-bot"
-	ln -s programs/garam-linux-bridge "$system/usr/lib/garam/garam-linux-bridge"
+	# The initial RAM disk mounts their release's image of garam's programs (ADR-0501).
+	programs_of "$system"
 	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
 	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
 		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service
-	systemctl --root="$system" --global enable garam-egress.service
 	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
 	# The modules the system is opened with: busybox does not read zstd, so the initial RAM disk has
@@ -201,6 +206,8 @@ windows() {
 	system=$work/windows
 	cp -a "$root" "$system"
 	cp -a --no-preserve=ownership "$here/files/windows/." "$system/"
+	# Root in the distribution mounts it, as the app has it do (ADR-0507).
+	programs_of "$system"
 	# WSL gives the network and the names.
 	systemctl --root="$system" disable systemd-networkd.service systemd-resolved.service \
 		systemd-networkd-wait-online.service

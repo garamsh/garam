@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -58,6 +59,20 @@ func (s *service) Identities() map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return maps.Clone(s.botUIDs)
+}
+
+// DeclaredBot is what a held Bot's home is found by, whether or not anything may run it: a worker's
+// files are carried while it is stopped.
+func (s *service) DeclaredBot(name string) (AccessBot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return AccessBot{}, fmt.Errorf("%w: no object %s/%s", ErrNotFound, v1alpha1.KindBot, name)
+	}
+	uid, err := s.identifyLocked(name, bot)
+
+	return AccessBot{UID: uid, Attachments: slices.Clone(bot.Spec.Workspaces), Egress: len(bot.Spec.Permissions.Egress) > 0}, err
 }
 
 // StoppedBot is what a stopped Bot's workspaces are found by, which AccessBot answers none of: its

@@ -1,7 +1,9 @@
 package message
 
 import (
+	"cmp"
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -85,7 +87,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 	}
 	m := running.Message
 	stands := TurnStands{
-		Chat: bot, Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
+		Chat: cmp.Or(m.Chat, bot), Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {
@@ -203,4 +205,28 @@ func oneBeginner(named []announced) Beginner {
 		}
 	}
 	return first
+}
+
+// SayIdle implements Service. The line is named by its worker, so that
+// one said again is kept once, and it gives no task.
+func (s *service) SayIdle(ctx context.Context, chat, worker, name string) error {
+	m := s.message(KindChat, participant.OwnerID, chat,
+		"[From garam, not the owner] Your worker "+name+" was dismissed: nobody had spoken to it for seven days.", "")
+	m.ID, m.Chain = "idle-"+worker, "idle-"+worker
+	if _, err := s.repository.Message(ctx, m.ID); !errors.Is(err, ErrUnknown) {
+		return err
+	}
+	m.Wake, m.Woke = true, &Woke{Idle: name}
+	return s.repository.Add(ctx, m, "")
+}
+
+// GivenTasks implements Service.
+func (s *service) GivenTasks(ctx context.Context) (int, error) {
+	return s.repository.GivenTasks(ctx)
+}
+
+// TaskBot implements Service.
+func (s *service) TaskBot(ctx context.Context, id string) (string, error) {
+	task, err := s.repository.Task(ctx, id)
+	return task.Bot, err
 }

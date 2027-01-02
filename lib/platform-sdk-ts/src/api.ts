@@ -9414,7 +9414,7 @@ export interface paths {
          *
          *     A garam of before answers 404.
          *
-         *     Rows of `call` are all of one run that asked, else 400. The run that begins takes its kind and its askers, the mark of every run there was in the conversation, and the greatest depth of them. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+         *     Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
          *
          *     `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
          *
@@ -9743,7 +9743,7 @@ export interface paths {
         put?: never;
         /**
          * Have a cluster's bot start again at a time. Is that bot.
-         * @description At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+         * @description At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
          */
         post: operations["createBotWait"];
         delete?: never;

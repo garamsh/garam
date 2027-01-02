@@ -52,6 +52,13 @@ type Service interface {
 	Send(ctx context.Context, d Draft) (Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (StopSwitch, error)
+	// SayIdle keeps one line in the lead's chat that says the worker
+	// name was dismissed as nobody spoke to it.
+	SayIdle(ctx context.Context, chat, worker, name string) error
+	// GivenTasks counts the turns of chats and errands in hand.
+	GivenTasks(ctx context.Context) (int, error)
+	// TaskBot answers the bot whose turn the task id is.
+	TaskBot(ctx context.Context, id string) (string, error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.
@@ -226,6 +233,10 @@ type Service interface {
 	// ChoiceRegister, with the SOUL in view (ADR-0335).
 	AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error)
 
+	// Chats answers bot's chats, the first one first and then in the
+	// order they were made. Chat answers one, or ErrUnknownChat.
+	Chats(ctx context.Context, bot string) ([]Chat, error)
+	Chat(ctx context.Context, id string) (Chat, error)
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -293,6 +304,9 @@ type Service interface {
 }
 
 type service struct {
+	// newChats says the owner may begin further chats.
+	newChats bool
+
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)
 	isolation func(ctx context.Context, bot string) (string, error)
@@ -436,6 +450,12 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 			return Message{}, ErrBody
 		}
 	}
+	if (d.Chat != "" || d.NewChat) && (d.Kind != KindChat || d.Sender != participant.OwnerID) {
+		return Message{}, ErrUnknownChat
+	}
+	if d.NewChat && !s.newChats {
+		return Message{}, ErrNoNewChats
+	}
 	if err := s.mayBeAbout(ctx, d); err != nil {
 		return Message{}, err
 	}
@@ -460,6 +480,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the recipient %q", d.Recipient))
 	}
 
+	if d.NewChat && (d.Chat != "" || d.Again != "" || recipient.Kind != participant.KindBot || recipient.ID != d.Recipient) {
+		return Message{}, ErrUnknownChat
+	}
+
 	// Asked before the lock below: whoever answers may decide on messages.
 	var told Untold
 	if s.untold != nil && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
@@ -476,6 +500,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if d.ID != "" {
 		m.ID, m.Chain = d.ID, d.ID
 	}
+	m.Chat = d.Chat
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote, m.Pressed = d.Card, d.CardNote, d.Pressed
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
@@ -536,7 +561,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
-	if err := s.repository.Add(ctx, m, bot); err != nil || told.Told == nil {
+	if d.NewChat {
+		m.Chat = rand.Text()
+		// The chat's Bot is declared with its first turn; it is named
+		// here, so that the chat's every task is of one lane.
+		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), sideBot(), m, bot)
+	} else {
+		err = s.repository.Add(ctx, m, bot)
+	}
+	if err != nil || told.Told == nil {
 		return m, err
 	}
 	// The message is kept: at worst the bot is told twice.
@@ -569,7 +602,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
-		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker,
+		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker, Chat: first.Chat,
 	}
 	if first.given() != nil {
 		// The run of given work has ended. The owner begins this one by a

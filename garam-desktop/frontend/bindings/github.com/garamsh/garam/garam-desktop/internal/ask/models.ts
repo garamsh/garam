@@ -70,6 +70,11 @@ export interface Card {
     "unread": boolean;
 
     /**
+     * Chat is the ID of the chat of the bot that the card is in.
+     */
+    "chat"?: string;
+
+    /**
      * Device names the other device of the owner's that the card was
      * answered on, empty for this PC.
      */

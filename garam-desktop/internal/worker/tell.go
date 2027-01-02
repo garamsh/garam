@@ -104,9 +104,9 @@ const toldRefused = "garam refused to let it work, or stopped it: the run it wor
 	"or yours that it was split from, is over or may not be"
 
 // Lead implements message.Workers.
-func (t *Teller) Lead(ctx context.Context, id string) (bot, name string, err error) {
+func (t *Teller) Lead(ctx context.Context, id string) (bot, chat, name string, err error) {
 	w, err := t.repository.Worker(ctx, id)
-	return w.Bot, w.Name, err
+	return w.Bot, w.Chat, w.Name, err
 }
 
 // Ended implements message.Workers.

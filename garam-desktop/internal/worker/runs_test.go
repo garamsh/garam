@@ -69,7 +69,7 @@ func (g *garam) StopWork(_ context.Context, turn string) error {
 func withGaram(t *testing.T) (*pc, *garam) {
 	t.Helper()
 	p, g := newPC(t, 64), &garam{}
-	p.service = worker.NewService(p.repository, p, p, p, p, p.clock, worker.WithRuns(g))
+	p.service = worker.NewService(p.repository, p, p, p, p, p, p, p.clock, worker.WithRuns(g))
 	return p, g
 }
 

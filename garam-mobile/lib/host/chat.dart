@@ -120,6 +120,7 @@ final class OwnerWords extends ChatEntry {
     super.id,
     this.text, {
     this.delivery = Delivery.received,
+    this.refusal,
     this.rest = More.none,
   });
 
@@ -128,10 +129,19 @@ final class OwnerWords extends ChatEntry {
   /// Whether [text] was cut and goes on.
   final More rest;
   final Delivery delivery;
+
+  /// Set for [Delivery.refused].
+  final WordsRefusal? refusal;
 }
+
+/// Why words will never be taken as they are.
+enum WordsRefusal { tooLong, control, other }
 
 /// How far the owner's words got (ADR-0447 §5).
 enum Delivery {
+  /// They were refused for what they hold.
+  refused,
+
   /// This phone alone has them.
   sending,
 

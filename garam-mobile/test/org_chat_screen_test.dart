@@ -14,6 +14,7 @@ import 'package:garam_mobile/chat/reply.dart';
 import 'package:garam_mobile/chat/org_chats_port.dart';
 import 'package:garam_mobile/chat/steps_sheet.dart';
 import 'package:garam_mobile/host/bot_look.dart';
+import 'package:garam_mobile/home/hidden_marks.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
 import '../demo/fake_cowork.dart';
@@ -226,7 +227,9 @@ void main() {
     expect(find.text('Read the log'), findsNothing);
   });
 
-  testWidgets('the composer stops a bot that is answering', (tester) async {
+  testWidgets('a work is stopped on its line, and send stays send', (
+    tester,
+  ) async {
     usePhone(tester);
     final chats = _Working();
     await tester.pumpWidget(
@@ -242,10 +245,91 @@ void main() {
     );
     await _pump(tester);
 
+    expect(find.bySemanticsLabel('보내기'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('멈추기'));
     await _pump(tester);
 
-    expect(chats.stops, 1);
+    expect(chats.stopped, ['m1']);
+  });
+
+  testWidgets('refused words say why and go back to the field', (tester) async {
+    usePhone(tester);
+    final chats = _Refusing();
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: chats,
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await _pump(tester);
+    await tester.enterText(find.byType(TextField), '새 글');
+
+    expect(find.text('너무 길어 보낼 수 없습니다'), findsOneWidget);
+    await tester.tap(find.text('고치기'));
+    await _pump(tester);
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '새 글\n긴 글',
+    );
+    expect(chats.taken, ['r']);
+  });
+
+  testWidgets('a bot\'s words on a card show their hidden characters', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await tester.pumpWidget(
+      appOn(
+        const Scaffold(
+          body: CardLineView(
+            CardLine(
+              'c',
+              org: 'o',
+              bot: 'b',
+              card: 'c',
+              text: 'a\u200Bb',
+              waits: true,
+            ),
+            onOpen: null,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('a\u200Bb'), findsNothing);
+    expect(find.text(seen('a\u200Bb')), findsOneWidget);
+  });
+
+  testWidgets('the list is read no more once the session\'s screens go', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final chats = _Counting();
+    await tester.pumpWidget(
+      GaramApp(
+        host: FakeHost(),
+        lock: FakeLock(on: false),
+        session: FakeSession(),
+        cowork: FakeCowork(),
+        orgChats: chats,
+        startTab: AppTab.chat,
+        locale: const Locale('ko'),
+        now: () => demoNow,
+      ),
+    );
+    await _pump(tester);
+    expect(chats.watched, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester);
+
+    expect(chats.watched, 0);
   });
 
   testWidgets('a bot\'s question opens its card from the chat', (tester) async {
@@ -438,7 +522,7 @@ void main() {
     expect(find.text('불러오는 중'), findsOneWidget);
   });
 
-  testWidgets('send and stop are pressed over each platform\'s least', (
+  testWidgets('send and a stop are pressed over each platform\'s least', (
     tester,
   ) async {
     usePhone(tester);
@@ -455,11 +539,13 @@ void main() {
     );
     await _pump(tester);
 
-    final size = tester.getSize(find.bySemanticsLabel('멈추기'));
+    final send = tester.getSize(find.bySemanticsLabel('보내기'));
     expect(
-      size.shortestSide,
+      send.shortestSide,
       defaultTargetPlatform == TargetPlatform.android ? 48 : 44,
     );
+    final stop = tester.getSize(find.bySemanticsLabel('멈추기'));
+    expect(stop.shortestSide, greaterThanOrEqualTo(48));
   }, variant: TargetPlatformVariant.mobile());
 }
 
@@ -525,7 +611,7 @@ class _Asking extends FakeOrgChats {
 }
 
 class _Working extends FakeOrgChats {
-  var stops = 0;
+  final stopped = <String>[];
 
   @override
   Stream<Chat> watchChat(String chatId) => super
@@ -538,16 +624,62 @@ class _Working extends FakeOrgChats {
           space: chat.space,
           pc: '',
           pcOn: true,
-          entries: chat.entries,
+          entries: [
+            ...chat.entries,
+            const WorkLine('w', work: 'm1', state: WorkState.running, steps: 1),
+          ],
         ),
       );
 
   @override
-  Future<void> stop(String chatId) async => stops += 1;
+  Future<void> stop(String chatId, String workId) async => stopped.add(workId);
 
   @override
   Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
       Stream.value(const [
         WorkStep(id: 's1', title: 'Read the log', state: StepStatus.done),
       ]);
+}
+
+class _Refusing extends FakeOrgChats {
+  final taken = <String>[];
+
+  @override
+  Stream<Chat> watchChat(String chatId) => super
+      .watchChat(chatId)
+      .map(
+        (chat) => Chat(
+          botName: chat.botName,
+          look: chat.look,
+          state: chat.state,
+          space: chat.space,
+          pc: '',
+          pcOn: true,
+          entries: const [
+            OwnerWords(
+              'r',
+              '긴 글',
+              delivery: Delivery.refused,
+              refusal: WordsRefusal.tooLong,
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Future<void> takeBack(String chatId, String wordsId) async =>
+      taken.add(wordsId);
+}
+
+class _Counting extends FakeOrgChats {
+  var watched = 0;
+
+  @override
+  Stream<OrgChatList> watchChats() {
+    final out = StreamController<OrgChatList>.broadcast(
+      onListen: () => watched++,
+      onCancel: () => watched--,
+    );
+    return out.stream;
+  }
 }

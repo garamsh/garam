@@ -37,6 +37,9 @@ class _Words {
   /// once.
   final request = newId();
   var failed = false;
+
+  /// Why garam will not take them however often they are sent.
+  WordsRefusal? refusal;
 }
 
 class _Listing {
@@ -104,6 +107,10 @@ class GaramOrgChats implements OrgChatsPort {
 
   final _bots = <String, _Bot>{};
   final _out = <String, List<_Words>>{};
+
+  /// The last post of each chat, which the next one follows, so that
+  /// garam keeps words in the order they were sent.
+  final _posting = <String, Future<void>>{};
   final _lists = <_Listing>{};
   final _open = <_Open>{};
   int? _held;
@@ -115,6 +122,7 @@ class GaramOrgChats implements OrgChatsPort {
       _held = now;
       _bots.clear();
       _out.clear();
+      _posting.clear();
       for (final list in _lists) {
         list.rows.clear();
       }
@@ -390,10 +398,14 @@ class GaramOrgChats implements OrgChatsPort {
     if (front()) {
       // The bot's own state moves more slowly than what is said.
       final every = listEvery.inMicroseconds ~/ chatEvery.inMicroseconds;
-      if (chat.ticks++ % every == 0) await _readBot(chat);
+      final bot = chat.ticks++ % every == 0 ? _readBot(chat) : null;
       await _readLatest(chat, session);
       await _readWorks(chat, session);
       await _readCards(chat, session);
+      if (bot != null) {
+        await bot;
+        if (turn == chat.turn) _show(chat);
+      }
     }
     if (turn != chat.turn && session == this.session()) return;
     if (!_open.contains(chat)) return;
@@ -551,24 +563,15 @@ class GaramOrgChats implements OrgChatsPort {
   }
 
   @override
-  Future<void> stop(String chatId) async {
+  Future<void> stop(String chatId, String workId) async {
     final session = _mine();
     for (final chat in _open.where((chat) => chat.id == chatId).toList()) {
-      final inHand = chat.works.entries.where((work) => _inHand(work.value));
-      // The one running; else the one that has waited longest.
-      final message =
-          inHand
-              .where((work) => work.value['state'] == 'running')
-              .firstOrNull
-              ?.key ??
-          inHand.lastOrNull?.key;
-      if (message == null) continue;
       var failed = false;
       try {
         await ask(
           _call,
           'POST',
-          apiPath(['orgs', _org(chatId), 'chat', 'works', message, 'stop']),
+          apiPath(['orgs', _org(chatId), 'chat', 'works', workId, 'stop']),
         );
       } on Exception catch (error) {
         debugPrint('work not stopped: ${error.runtimeType}');
@@ -657,9 +660,12 @@ class GaramOrgChats implements OrgChatsPort {
               OwnerWords(
                 words.request,
                 words.text,
-                delivery: words.failed
+                delivery: words.refusal != null
+                    ? Delivery.refused
+                    : words.failed
                     ? Delivery.notDelivered
                     : Delivery.posting,
+                refusal: words.refusal,
               ),
         ],
       ),
@@ -748,22 +754,42 @@ class GaramOrgChats implements OrgChatsPort {
     final words = _Words(text);
     (_out[chatId] ??= []).add(words);
     _showChat(chatId);
-    unawaited(_post(chatId, words, session));
+    _queue(chatId, words, session);
   }
 
   @override
   Future<void> sendAgain(String chatId, String wordsId) async {
     final session = _mine();
     final words = _out[chatId]
-        ?.where((words) => words.request == wordsId && words.failed)
+        ?.where(
+          (words) =>
+              words.request == wordsId && words.failed && words.refusal == null,
+        )
         .firstOrNull;
     if (words == null) return;
     words.failed = false;
     _showChat(chatId);
-    unawaited(_post(chatId, words, session));
+    _queue(chatId, words, session);
+  }
+
+  void _queue(String chatId, _Words words, int session) {
+    _posting[chatId] = (_posting[chatId] ?? Future<void>.value()).then(
+      (_) => _post(chatId, words, session),
+    );
+  }
+
+  static WordsRefusal _refusal(String text) {
+    if (utf8.encode(text).length > 32 * 1024) return WordsRefusal.tooLong;
+    final control = text.runes.any(
+      (r) => r < 0x20 && r != 0x09 && r != 0x0a && r != 0x0d || r == 0x7f,
+    );
+    return control ? WordsRefusal.control : WordsRefusal.other;
   }
 
   Future<void> _post(String chatId, _Words words, int session) async {
+    // Words that waited for the ones before them may outlast their
+    // session.
+    if (session != this.session()) return;
     Map<String, Object?>? kept;
     try {
       kept = await ask(
@@ -772,6 +798,11 @@ class GaramOrgChats implements OrgChatsPort {
         apiPath(['orgs', _org(chatId), 'chat', 'messages']),
         {'to': _grn(chatId), 'body': words.text, 'requestId': words.request},
       );
+    } on ApiRefused catch (refused) {
+      debugPrint('chat not sent: ${refused.runtimeType}');
+      if (refused.status == 400 || refused.status == 413) {
+        words.refusal = _refusal(words.text);
+      }
     } on Exception catch (error) {
       debugPrint('chat not sent: ${error.runtimeType}');
     }
@@ -818,39 +849,48 @@ class GaramOrgChats implements OrgChatsPort {
   @override
   Stream<List<WorkStep>> watchSteps(String chatId, String workId) {
     final session = _mine();
-    Timer? timer;
-    late final StreamController<List<WorkStep>> out;
-    Future<void> read() async {
-      var ended = false;
-      if (front()) {
-        try {
-          final body = await ask(
-            _call,
-            'GET',
-            apiPath(['orgs', _org(chatId), 'chat', 'works', workId]),
-          );
-          if (session != this.session() || !out.hasListener) return;
-          out.add([for (final step in objects(body['steps'])) ?_step(step)]);
-          final work = body['work'];
-          ended = work is Map<String, Object?> && !_inHand(work);
-        } on ApiRefused {
-          // Nothing of it may be read.
-          if (out.hasListener) out.add(const []);
-          ended = true;
-        } on ApiUnanswered catch (unanswered) {
-          // Said, and asked again; what was read stands.
-          if (out.hasListener) out.addError(unanswered);
+    // Listened to again once the lock opens, so each listener reads for
+    // itself and ends for itself.
+    return Stream.multi((out) {
+      Timer? timer;
+      var watched = true;
+      Future<void> read() async {
+        var ended = false;
+        if (front()) {
+          try {
+            final body = await ask(
+              _call,
+              'GET',
+              apiPath(['orgs', _org(chatId), 'chat', 'works', workId]),
+            );
+            if (session != this.session() || !watched) return;
+            out.add([for (final step in objects(body['steps'])) ?_step(step)]);
+            final work = body['work'];
+            ended = work is Map<String, Object?> && !_inHand(work);
+          } on ApiRefused catch (refused) {
+            if (!watched) return;
+            if (const [401, 403, 404].contains(refused.status)) {
+              // Nothing of it may be read.
+              out.add(const []);
+              ended = true;
+            } else {
+              out.addError(refused);
+            }
+          } on ApiUnanswered catch (unanswered) {
+            // Said, and asked again; what was read stands.
+            if (watched) out.addError(unanswered);
+          }
         }
+        if (ended || session != this.session() || !watched) return;
+        timer = Timer(chatEvery, () => unawaited(read()));
       }
-      if (ended || session != this.session() || !out.hasListener) return;
-      timer = Timer(chatEvery, () => unawaited(read()));
-    }
 
-    out = StreamController(
-      onListen: () => unawaited(read()),
-      onCancel: () => timer?.cancel(),
-    );
-    return out.stream;
+      out.onCancel = () {
+        watched = false;
+        timer?.cancel();
+      };
+      unawaited(read());
+    });
   }
 
   static WorkStep? _step(Map<String, Object?> step) {

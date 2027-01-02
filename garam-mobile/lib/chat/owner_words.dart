@@ -14,6 +14,7 @@ class OwnerWordsView extends StatelessWidget {
     super.key,
     required this.onTakeBack,
     required this.onSendAgain,
+    required this.onEdit,
     this.gapBelow = true,
   });
 
@@ -23,6 +24,9 @@ class OwnerWordsView extends StatelessWidget {
   final OwnerWords words;
   final VoidCallback onTakeBack;
   final VoidCallback onSendAgain;
+
+  /// Moves refused words back to where they are written.
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +38,15 @@ class OwnerWordsView extends StatelessWidget {
       Delivery.held => (said.held, said.takeBack, onTakeBack),
       Delivery.notDelivered => (said.notDelivered, said.sendAgain, onSendAgain),
       Delivery.takenBack => (said.takenBack, null, null),
+      Delivery.refused => (
+        switch (words.refusal) {
+          WordsRefusal.tooLong => said.wordsTooLong,
+          WordsRefusal.control => said.wordsControl,
+          _ => said.wordsRefused,
+        },
+        said.commentEdit,
+        onEdit,
+      ),
       Delivery.received => (null, null, null),
     };
     return Column(

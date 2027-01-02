@@ -56,6 +56,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late final _chat = widget.host.watchChat(widget.chatId);
+  final _composer = GlobalKey<ComposerState>();
   late final _home = switch (widget.host) {
     final HostPort host => host.watchHome(),
     _ => null,
@@ -98,6 +99,23 @@ class _ChatScreenState extends State<ChatScreen> {
                                 widget.host.takeBack(widget.chatId, id),
                             onSendAgain: (id) =>
                                 widget.host.sendAgain(widget.chatId, id),
+                            onEdit: (words) {
+                              _composer.currentState?.put(words.text);
+                              widget.host.takeBack(widget.chatId, words.id);
+                            },
+                            onStop: switch (widget.host) {
+                              final StopsTurn host => (work) => unawaited(
+                                stopTurn(
+                                  context,
+                                  botName: chat.botName,
+                                  // A bot on a cluster has no workers of a
+                                  // chat.
+                                  hasWorkers: false,
+                                  stop: () => host.stop(widget.chatId, work),
+                                ),
+                              ),
+                              _ => null,
+                            },
                             onOlder: () => widget.host.loadOlder(widget.chatId),
                             onRest: (id) =>
                                 widget.host.loadRest(widget.chatId, id),
@@ -158,25 +176,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (chat == null) return const SizedBox.shrink();
     if (chat.pcLost) return Notice(Words.of(context).pcLostHow);
     final composer = Composer(
+      key: _composer,
       botName: chat.botName,
       draft: widget.drafts?[widget.chatId],
       onDraft: (words) => words.isEmpty
           ? widget.drafts?.remove(widget.chatId)
           : widget.drafts?[widget.chatId] = words,
       onSend: (text) => widget.host.send(widget.chatId, text),
-      onStop: switch (widget.host) {
-        final StopsTurn host when chat.state == BotState.working =>
-          () => unawaited(
-            stopTurn(
-              context,
-              botName: chat.botName,
-              // A bot on a cluster has no workers of a chat.
-              hasWorkers: false,
-              stop: () => host.stop(widget.chatId),
-            ),
-          ),
-        _ => null,
-      },
     );
     final note = chat.note;
     if (note == null) return _column([composer]);

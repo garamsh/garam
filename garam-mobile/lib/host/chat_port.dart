@@ -31,9 +31,9 @@ abstract interface class ChatPort {
   Future<void> sendAgain(String chatId, String wordsId);
 }
 
-/// A chat whose turn in hand can be stopped from here.
+/// A chat whose works can be stopped from here.
 abstract interface class StopsTurn {
-  /// Stops what the bot is doing for the chat; what waits behind it
-  /// goes on. Where it could not be stopped the chat says so.
-  Future<void> stop(String chatId);
+  /// Stops the work [workId] of the chat; the others go on. Where it
+  /// could not be stopped the chat says so.
+  Future<void> stop(String chatId, String workId);
 }

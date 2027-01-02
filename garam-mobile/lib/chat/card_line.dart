@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
+import '../home/hidden_marks.dart';
 import '../host/host_port.dart';
 
 /// A bot's question in its chat, as plain words: a press opens the
@@ -25,7 +26,7 @@ class CardLineView extends StatelessWidget {
         button: onOpen != null,
         onTap: onOpen,
         excludeSemantics: true,
-        label: line.text,
+        label: seen(line.text),
         child: InkWell(
           onTap: onOpen,
           child: ConstrainedBox(
@@ -43,7 +44,7 @@ class CardLineView extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    line.text,
+                    seen(line.text),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: SendLineMeasures.text.style(

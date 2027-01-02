@@ -422,7 +422,7 @@ void main() {
         server.api.answer('POST /v1/orgs/acme/chat/works/m1/stop', {}, 204);
         final open = _open(server, time);
 
-        server.chats.stop(_id);
+        server.chats.stop(_id, 'm1');
         _settle(time);
 
         expect(server.asked('POST /v1/orgs/acme/chat/works/m1/stop'), 1);
@@ -437,7 +437,7 @@ void main() {
         server.api.answer('POST /v1/orgs/acme/chat/works/m1/stop', {}, 503);
         final open = _open(server, time);
 
-        server.chats.stop(_id);
+        server.chats.stop(_id, 'm1');
         _settle(time);
 
         expect(open.seen.last.note, ChatNote.stopFailed);
@@ -480,6 +480,114 @@ void main() {
         final asked = server.asked('GET /v1/orgs/acme/chat/works/m1');
         time.elapse(const Duration(minutes: 1));
         expect(server.asked('GET /v1/orgs/acme/chat/works/m1'), asked);
+      });
+    });
+  });
+
+  group('after the review', () {
+    Map<String, Object?> running() => {
+      'work': {'message': 'm1', 'state': 'running'},
+      'steps': [
+        {'id': 's1', 'state': 'running', 'title': 'Read the log'},
+      ],
+    };
+
+    test('steps are read again once the lock opens', () {
+      fakeAsync((time) {
+        final server = _Server();
+        server.api.answer('GET /v1/orgs/acme/chat/works/m1', running());
+        final steps = server.chats.watchSteps(_id, 'm1');
+        final first = steps.listen((_) {});
+        _settle(time);
+        first.cancel();
+        _settle(time);
+        final seen = <List<WorkStep>>[];
+        final again = steps.listen(seen.add);
+        _settle(time);
+        expect(seen, isNotEmpty);
+        again.cancel();
+        final asked = server.asked('GET /v1/orgs/acme/chat/works/m1');
+        time.elapse(const Duration(minutes: 1));
+        expect(server.asked('GET /v1/orgs/acme/chat/works/m1'), asked);
+      });
+    });
+
+    test('a passing refusal of the steps is asked again', () {
+      fakeAsync((time) {
+        final server = _Server();
+        server.api.answer('GET /v1/orgs/acme/chat/works/m1', {}, 429);
+        final seen = <List<WorkStep>>[];
+        var failed = 0;
+        final sub = server.chats
+            .watchSteps(_id, 'm1')
+            .listen(seen.add, onError: (Object _) => failed++);
+        _settle(time);
+        server.api.answer('GET /v1/orgs/acme/chat/works/m1', running());
+        time.elapse(const Duration(seconds: 2));
+        expect((failed, seen.single.length), (1, 1));
+        sub.cancel();
+      });
+    });
+
+    test('words garam refuses say why, and are not sent again', () {
+      for (final (words, why) in [
+        ('a' * (32 * 1024 + 1), WordsRefusal.tooLong),
+        ('a\u0007b', WordsRefusal.control),
+        ('plain', WordsRefusal.other),
+      ]) {
+        fakeAsync((time) {
+          final server = _Server();
+          server.api.answer('POST $_messages', {}, 400);
+          final open = _open(server, time);
+
+          server.chats.send(_id, words);
+          _settle(time);
+
+          final refused = open.seen.last.entries.last as OwnerWords;
+          expect((refused.delivery, refused.refusal), (Delivery.refused, why));
+          server.chats.sendAgain(_id, refused.id);
+          _settle(time);
+          expect(server.asked('POST $_messages'), 1);
+          server.chats.takeBack(_id, refused.id);
+          _settle(time);
+          expect(_texts(open.seen.last), ['Hello']);
+        });
+      }
+    });
+
+    test('words are posted one after another', () {
+      fakeAsync((time) {
+        final server = _Server();
+        final posted = <Object?>[];
+        final answers = <Completer<void>>[];
+        final chats = GaramOrgChats(
+          (method, path, [body]) async {
+            if (method == 'POST' && path.endsWith('/chat/messages')) {
+              posted.add((body! as Map)['body']);
+              final answer = Completer<void>();
+              answers.add(answer);
+              await answer.future;
+            }
+            return server.api.call(method, path, body);
+          },
+          orgs: () async => server.orgs,
+          session: () => server.session,
+        );
+
+        chats.send(_id, 'one');
+        chats.send(_id, 'two');
+        _settle(time);
+        expect(posted, ['one']);
+        answers.first.complete();
+        _settle(time);
+        expect(posted, ['one', 'two']);
+        // Words still waiting for those before them go with no other
+        // session.
+        chats.send(_id, 'three');
+        server.session++;
+        answers.last.complete();
+        _settle(time);
+        expect(posted, ['one', 'two']);
       });
     });
   });

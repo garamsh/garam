@@ -12,7 +12,6 @@ class Composer extends StatefulWidget {
     super.key,
     required this.botName,
     required this.onSend,
-    this.onStop,
     this.draft,
     this.onDraft,
   });
@@ -20,19 +19,15 @@ class Composer extends StatefulWidget {
   final String botName;
   final Future<void> Function(String text) onSend;
 
-  /// Set while a turn runs that can be stopped from here. An empty
-  /// field then offers the stop in the place of the send.
-  final VoidCallback? onStop;
-
   /// What the field opens with, and each change to it.
   final String? draft;
   final void Function(String words)? onDraft;
 
   @override
-  State<Composer> createState() => _ComposerState();
+  State<Composer> createState() => ComposerState();
 }
 
-class _ComposerState extends State<Composer> {
+class ComposerState extends State<Composer> {
   late final _draft = TextEditingController(text: widget.draft);
 
   @override
@@ -46,6 +41,10 @@ class _ComposerState extends State<Composer> {
     _draft.dispose();
     super.dispose();
   }
+
+  /// Puts [words] in the field, under what is written there.
+  void put(String words) =>
+      _draft.text = _draft.text.isEmpty ? words : '${_draft.text}\n$words';
 
   /// Words the phone could not take stay in the field.
   Future<void> _send() async {
@@ -123,7 +122,6 @@ class _ComposerState extends State<Composer> {
               valueListenable: _draft,
               builder: (context, draft, _) {
                 final ready = draft.text.trim().isNotEmpty;
-                if (!ready && widget.onStop != null) return _stop(context);
                 return _button(
                   context,
                   label: words.sendMessage,
@@ -145,27 +143,8 @@ class _ComposerState extends State<Composer> {
     );
   }
 
-  Widget _stop(BuildContext context) {
-    final palette = paletteOf(context);
-    return _button(
-      context,
-      label: Words.of(context).stopBot,
-      onTap: widget.onStop,
-      fill: palette.primary,
-      mark: Container(
-        width: ComposerMeasures.stopSquare,
-        height: ComposerMeasures.stopSquare,
-        decoration: BoxDecoration(
-          color: palette.primaryForeground,
-          borderRadius: BorderRadius.circular(ComposerMeasures.stopRadius),
-        ),
-      ),
-    );
-  }
-
-  /// Send or stop: it shows that it is pressed, and takes a finger over
-  /// the platform's least target, which on Android is wider than it
-  /// looks.
+  /// The send shows that it is pressed, and takes a finger over the
+  /// platform's least target, which on Android is wider than it looks.
   Widget _button(
     BuildContext context, {
     required String label,

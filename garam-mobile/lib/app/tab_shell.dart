@@ -111,9 +111,9 @@ class _TabShellState extends State<TabShell> {
       .watchChats()
       .asBroadcastStream();
   ChatList? _latest;
-  late final Stream<OrgChatList>? _orgChats = widget.orgChats
-      ?.watchChats()
-      .asBroadcastStream();
+  // The port's own stream: its reads end with the last that watches,
+  // as the session's shell goes.
+  late final Stream<OrgChatList>? _orgChats = widget.orgChats?.watchChats();
   OrgChatList? _orgChatList;
 
   /// Unsent words by chat; gone with the session's shell.

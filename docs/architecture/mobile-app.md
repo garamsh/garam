@@ -39,13 +39,15 @@ again. It links to no PC, and says so on Home and Chat.
   row or a message of one is never taken from another's answer. Their
   rows stand under the PC's, so that a late one moves no row. The list
   is read again every 30 seconds and the open chat every 2, only while
-  the app is in front, and nothing is marked read behind it. The app lock
-  drops an open chat's content. A chat the person may no longer read
+  the app is in front, and nothing is marked read behind it. Behind the
+  app lock an open chat is neither drawn nor read. A chat the person may no longer read
   keeps nothing on screen. Words are sent under one `requestId`, sent
-  again under the same. The bot's latest 50 works stand under their
+  again under the same, one post of a chat after another. Words garam
+  refuses for what they hold say why and go back to the composer to be
+  changed. The bot's latest 50 works stand under their
   messages, read with the open chat and not from `chat/work-stream`, and
-  their steps while the sheet is open. The composer stops the one
-  running, else the one that has waited longest. Its latest 50 cards
+  their steps while the sheet is open. A work running or waiting is
+  stopped on its own line; the composer only sends. Its latest 50 cards
   stand under the message whose turn asked, and open on the screen an
   Inbox card does, which offers an answer only where the phone may give
   one. The phone does not yet rename, archive or delete such a chat.

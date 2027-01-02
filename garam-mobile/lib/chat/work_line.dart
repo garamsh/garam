@@ -23,6 +23,7 @@ class WorkLineView extends StatefulWidget {
     super.key,
     required this.now,
     required this.onOpen,
+    this.onStop,
   });
 
   final WorkLine work;
@@ -30,6 +31,9 @@ class WorkLineView extends StatefulWidget {
 
   /// Null where the steps cannot be read.
   final VoidCallback? onOpen;
+
+  /// Set while the work is in hand and can be stopped from here.
+  final VoidCallback? onStop;
 
   @override
   State<WorkLineView> createState() => _WorkLineViewState();
@@ -101,45 +105,87 @@ class _WorkLineViewState extends State<WorkLineView> {
       ),
       _ => null,
     };
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        container: true,
-        button: widget.onOpen != null,
+    final line = Semantics(
+      container: true,
+      button: widget.onOpen != null,
+      onTap: widget.onOpen,
+      excludeSemantics: true,
+      label: [said, ?time].join(', '),
+      child: InkWell(
         onTap: widget.onOpen,
-        excludeSemantics: true,
-        label: [said, ?time].join(', '),
-        child: InkWell(
-          onTap: widget.onOpen,
-          // Taller to press than the line is to see: the room above it
-          // is the gap the words before it leave.
-          child: Padding(
-            padding: const EdgeInsets.only(
-              top: ConversationMeasures.gap,
-              bottom: WorkMeasures.reachBelow,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: WorkMeasures.height),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: WorkMeasures.gap,
-                children: [
-                  if (icon != null)
-                    Line(icon, size: WorkMeasures.icon, color: muted),
-                  Flexible(child: Text(said, style: style)),
-                  if (time != null) Text(time, style: style),
-                  if (widget.onOpen != null)
-                    Line(
-                      LineIcon.chevronForward,
-                      size: WorkMeasures.chevron,
-                      color: muted,
-                    ),
-                ],
-              ),
+        // Taller to press than the line is to see: the room above it
+        // is the gap the words before it leave.
+        child: Padding(
+          padding: const EdgeInsets.only(
+            top: ConversationMeasures.gap,
+            bottom: WorkMeasures.reachBelow,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: WorkMeasures.height),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: WorkMeasures.gap,
+              children: [
+                if (icon != null)
+                  Line(icon, size: WorkMeasures.icon, color: muted),
+                Flexible(child: Text(said, style: style)),
+                if (time != null) Text(time, style: style),
+                if (widget.onOpen != null)
+                  Line(
+                    LineIcon.chevronForward,
+                    size: WorkMeasures.chevron,
+                    color: muted,
+                  ),
+              ],
             ),
           ),
         ),
       ),
+    );
+    final stop = widget.onStop;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: stop == null
+          ? line
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: line),
+                // As tall to press as the line beside it.
+                Semantics(
+                  container: true,
+                  button: true,
+                  label: words.stopBot,
+                  onTap: stop,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: stop,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: ConversationMeasures.gap,
+                        bottom: WorkMeasures.reachBelow,
+                      ),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: kMinInteractiveDimension,
+                          minHeight: WorkMeasures.height,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: WorkMeasures.gap,
+                        ),
+                        child: Text(
+                          words.stopBot,
+                          textAlign: TextAlign.center,
+                          style: WorkMeasures.text.style(
+                            paletteOf(context).foreground,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

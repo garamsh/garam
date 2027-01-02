@@ -22,17 +22,24 @@ class Conversation extends StatefulWidget {
     required this.now,
     required this.onTakeBack,
     required this.onSendAgain,
+    required this.onEdit,
     required this.onOlder,
     required this.onRest,
     required this.onSteps,
     required this.onAllow,
     this.onCard,
+    this.onStop,
   });
 
   final Chat chat;
   final DateTime Function() now;
   final void Function(String wordsId) onTakeBack;
   final void Function(String wordsId) onSendAgain;
+  final void Function(OwnerWords words) onEdit;
+
+  /// Stops the work of a line; null where none can be stopped from
+  /// here.
+  final void Function(String workId)? onStop;
   final VoidCallback onOlder;
   final void Function(String entryId) onRest;
   final void Function(String workId) onSteps;
@@ -136,6 +143,7 @@ class _ConversationState extends State<Conversation> {
                 gapBelow: !_isLine(next),
                 onTakeBack: () => widget.onTakeBack(entry.id),
                 onSendAgain: () => widget.onSendAgain(entry.id),
+                onEdit: () => widget.onEdit(entry),
               ),
             ),
             StaysOnHost() || AutomationBegan() => Padding(
@@ -168,6 +176,11 @@ class _ConversationState extends State<Conversation> {
               child: WorkLineView(
                 entry,
                 now: widget.now,
+                onStop: switch ((widget.onStop, entry.state)) {
+                  (final stop?, WorkState.running || WorkState.waiting) =>
+                    () => stop(entry.work),
+                  _ => null,
+                },
                 onOpen: widget.chat.pcOn && entry.steps > 0
                     ? () => widget.onSteps(entry.work)
                     : null,

@@ -1110,6 +1110,9 @@
   "deleteChat": "Delete",
   "chatWorking": "Working",
   "chatYours": "Waiting for your answer",
+  "wordsTooLong": "Too long to send",
+  "wordsControl": "It holds a character that cannot be sent",
+  "wordsRefused": "garam does not take these words",
   "stopBot": "Stop",
   "stopAsk": "Stop {name}?",
   "@stopAsk": {

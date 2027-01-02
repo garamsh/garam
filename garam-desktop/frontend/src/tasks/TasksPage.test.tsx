@@ -528,6 +528,37 @@ test("draws what the bot doing a task asks, and sends the answer", async () => {
   await waitFor(() => expect(takeBack).toHaveBeenCalledWith("acme", "a"));
 });
 
+test("says where each task came from, by the page's name or as a chat", async () => {
+  const from = (id: string, over: object) => ({ ...task(id, "acme"), ...over });
+  const list = vi.fn(async (done: boolean) => ({
+    tasks: done
+      ? []
+      : [
+          from("a", { madeIn: "p1" }),
+          from("b", { origin: "comment/p1/c1" }),
+          from("c", { origin: "chat/m1" }),
+          from("d", { origin: "page/unlisted" }),
+        ],
+    orgs: [],
+  }));
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls({ list } as unknown as Partial<WorkTaskCalls>),
+    async () => [],
+    async () => [],
+    "Personal",
+    async () => [{ id: "p1", name: "Plans" }],
+  );
+
+  expect((await port.list()).tasks.map((one) => one.source)).toEqual([
+    { kind: "page", title: "Plans" },
+    { kind: "page", title: "Plans" },
+    { kind: "chat" },
+    undefined,
+  ]);
+});
+
 test("reads a page's tasks and those named, and is told of this app's changes", async () => {
   const ofPage = vi.fn(async (..._: unknown[]) => [task("a", "acme")]);
   const byIds = vi.fn(async (..._: unknown[]) => null);

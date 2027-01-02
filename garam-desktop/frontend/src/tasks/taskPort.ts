@@ -16,6 +16,15 @@ import type { WorkTaskCalls } from "../core/workTasks";
 import { TASK_CHANGED } from "../core/tasks";
 import { call } from "../cowork/coworkRefusal";
 
+// How a task's status reads to one who is not in it (ADR-0521).
+const STAGE_OF: Record<string, TaskSummary["stage"]> = {
+  planned: "delivered",
+  doing: "doing",
+  waiting: "waiting",
+  review: "waiting",
+  done: "done",
+};
+
 // How often the tasks are read again.
 const EVERY = 15_000;
 
@@ -33,6 +42,9 @@ export function taskPort(
   ownPeople: () => Promise<Person[]>,
   // What the person's own tasks are called where they are not read.
   ownName: string,
+  // The organization's pages, for a screen that says where each task
+  // came from.
+  pages?: () => Promise<readonly { id: string; name: string }[]>,
 ): TaskPort &
   PageTaskPort & {
     // A task as it was last read, for what this app alone draws of it.
@@ -76,6 +88,23 @@ export function taskPort(
     const said = id === here?.id && there ? there : { id, name };
     return { id: said.id, name: said.name, bot, look: looks.get(id) };
   };
+  // Whether the person is the one named, on whichever side.
+  const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
+  // The titles of the organization's pages, as last listed.
+  let titles = new Map<string, string>();
+  // The page a task was made in, or from, else the chat it was given in.
+  // A page the person is not listed has no name to say.
+  const sourceOf = (task: worktask.Task): TaskSummary["source"] => {
+    const page =
+      task.madeIn || /^(?:page|comment)\/([^/]+)/.exec(task.origin ?? "")?.[1];
+    const title = page && titles.get(page);
+    if (title) return { kind: "page", title };
+    return task.origin?.startsWith("chat/") ? { kind: "chat" } : undefined;
+  };
+  const holder = (one: worktask.Person) => ({
+    ...sender(one),
+    you: isMe(one.id),
+  });
   const summary = (task: worktask.Task): TaskSummary => {
     read.set(task.id, { over: task.last.id, version: task.version });
     spaces.set(task.id, task.org);
@@ -84,7 +113,9 @@ export function taskPort(
       personal: !task.org,
       title: task.title,
       stage: task.stage as TaskSummary["stage"],
-      assignee: sender(task.assignee),
+      assignee: holder(task.assignee),
+      helpers: task.helpers?.map(holder),
+      source: sourceOf(task),
       requestedBy: sender(task.requestedBy),
       due: task.due || undefined,
       changed: task.last.at,
@@ -123,8 +154,6 @@ export function taskPort(
       };
     return withdrawnAt ? { at: withdrawnAt, takenBack: true } : undefined;
   };
-  // Whether the person is the one named, on whichever side.
-  const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
   // What taking an open question of theirs back would do.
   const withdrawal = (task: worktask.Task, question: worktask.Question) => {
     if (question.answer || question.withdrawnAt || !isMe(question.by.id))
@@ -195,6 +224,11 @@ export function taskPort(
       // Read first, so the person is named as one on both sides.
       everyone().catch(() => []),
       mine().catch(() => []),
+      pages?.().then(
+        (all) =>
+          (titles = new Map(all.map((one) => [one.id, one.name] as const))),
+        () => {},
+      ),
     ]);
     const both = [open, done];
     const unread: TaskRead["unread"][number][] = [];
@@ -234,6 +268,23 @@ export function taskPort(
   return {
     ofPage: (page) => some(calls.ofPage(org, page)),
     byIds: (ids) => some(calls.byIds(org, [...ids])),
+    // A person's own pages keep no lines.
+    lines: org
+      ? async (page) => {
+          const [got] = await Promise.all([
+            call(calls.pageLines(org, page)),
+            (seen ??= everyone().catch(() => [])),
+          ]);
+          return (got ?? []).map((line) => ({
+            id: line.id,
+            title: line.title,
+            stage: STAGE_OF[line.status] ?? "waiting",
+            assignee: holder(line.assignee),
+            helpers: line.helpers?.map(holder),
+            due: line.due || undefined,
+          }));
+        }
+      : undefined,
     beside: org ? orgName : undefined,
     // Nothing tells this app of another's change, so it is read again.
     // What is changed in this app is told at once.
@@ -339,6 +390,8 @@ export function taskPort(
             assignee: draft.assignee,
             due: draft.due,
             links: [...draft.links],
+            madeIn: draft.madeIn,
+            helpers: draft.helpers && [...draft.helpers],
             // A question needs words of its own: a new task's are its
             // title.
             ask: draft.buttons.length

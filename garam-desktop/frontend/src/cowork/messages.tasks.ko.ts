@@ -3,7 +3,7 @@ import type { TaskWord } from "@garam/design/cowork/task/words";
 
 export const taskWordsKo: Record<TaskWord, string> = {
   "stage.yours": "내 차례",
-  "stage.delivered": "전달됨",
+  "stage.delivered": "시작 전",
   "stage.doing": "진행 중",
   "stage.waiting": "기다리는 중",
   "stage.done": "완료",

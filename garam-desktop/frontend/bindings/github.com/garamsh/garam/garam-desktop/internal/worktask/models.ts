@@ -89,6 +89,12 @@ export interface Draft {
      * on this PC.
      */
     "origin"?: string;
+
+    /**
+     * MadeIn and Helpers are of an organization's task (ADR-0521).
+     */
+    "madeIn"?: string;
+    "helpers"?: string[] | null;
 }
 
 /**
@@ -189,6 +195,19 @@ export interface OrgRead {
 }
 
 /**
+ * PageLine is all that a reader of a page is told of a task made in it
+ * (ADR-0521).
+ */
+export interface PageLine {
+    "id": string;
+    "title": string;
+    "status": string;
+    "assignee": Person;
+    "helpers"?: Person[] | null;
+    "due"?: string;
+}
+
+/**
  * Person is someone a task names.
  */
 export interface Person {
@@ -247,6 +266,16 @@ export interface Task {
     "status": string;
     "stage": string;
     "assignee": Person;
+
+    /**
+     * Helpers work on it beside the assignee (ADR-0521).
+     */
+    "helpers"?: Person[] | null;
+
+    /**
+     * MadeIn is the page it was made in, whose readers see its line.
+     */
+    "madeIn"?: string;
 
     /**
      * Mine says the person is the assignee.

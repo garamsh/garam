@@ -26,6 +26,9 @@ export function TasksPage({
   seen,
   calls = workTaskCalls,
   leftOut,
+  board,
+  write,
+  written,
 }: {
   core: CoworkCore;
   org: string;
@@ -38,6 +41,10 @@ export function TasksPage({
   calls?: WorkTaskCalls;
   // This PC has a bot of an engine no task of an organization goes to.
   leftOut?: boolean;
+  // Drawn as a tab of the Cowork screen, and asked there for a new task.
+  board?: boolean;
+  write?: boolean;
+  written?: () => void;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
@@ -52,8 +59,9 @@ export function TasksPage({
         () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
+        board && org ? () => cowork.tree() : undefined,
       ),
-    [org, name, calls, cowork, own, ownName],
+    [org, name, calls, cowork, own, ownName, board],
   );
   const [open, choose] = useHeld({ org, screen: "tasks" }, "");
   useEffect(() => {
@@ -92,6 +100,9 @@ export function TasksPage({
         port={port}
         task={open || undefined}
         choose={(id) => choose(id ?? "")}
+        board={board}
+        write={write}
+        written={written}
       />
       {picker}
     </TaskPagesProvider>

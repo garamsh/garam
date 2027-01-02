@@ -1121,15 +1121,18 @@ The browser listener's contract is versioned by its paths
   `/v1/orgs/{org}/tasks` and what is under it carry a task that is no
   page, `/v1/me/inbox` one list of rows of one shape,
   `/v1/orgs/{org}/links/preview` what a reader may see of a linked page,
-  and `/v1/orgs/{org}/services` whether the organization has Cowork on;
-  with it off every Cowork operation there answers 403 `service.off`,
-  but those of an errand under `/v1/me/errands` and of a bot's memory.
+  and `PUT /v1/orgs/{org}/tasks/{task}/helpers` who helps with a task
+  beside its assignee, and `/v1/orgs/{org}/page-tasks` the lines of the
+  tasks made in a page, for whoever reads it. `/v1/orgs/{org}/services`, the refusal
+  `service.off` and a preview's `off` are to leave the specification,
+  since every organization has Cowork
+  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)).
   Anyone who is not in a task gets 404 from every operation that names
   it. What a task, a row or a preview leads to is one `ResourceLink`.
   Once an organization's tasks are moved the old operations answer 410
   `app.update_needed` for ninety days and then leave the specification.
   The decision names each. The new operations are those tagged `task`
-  and `inbox`, and the two on an organization's services; they stand
+  and `inbox`; they stand
   beside the old ones, and garam-server serves none until it pins the
   revision that carries them.
 - **The seats for members' bots are specified and not served**

@@ -133,6 +133,14 @@ export function OwnName(): $CancellablePromise<string> {
 }
 
 /**
+ * PageLines answers the lines of the tasks made in an organization's
+ * page. A person's own page has none (ADR-0521).
+ */
+export function PageLines(org: string, page: string): $CancellablePromise<worktask$0.PageLine[] | null> {
+    return $Call.ByID(1198678889, org, page);
+}
+
+/**
  * SetDue sets the day a task is due, over the version of it the person
  * read. An empty due takes it off.
  */

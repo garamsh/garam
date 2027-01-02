@@ -1,0 +1,119 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
+import { App } from "../App";
+import type { Core } from "../core/place";
+import { stubCore } from "../testing/stubCore";
+import { organizationsOf } from "../testing/stubOrganization";
+
+// A build's frame stays the old one; the tests of the new turn it on.
+vi.mock("./flag", () => ({ NEW_FRAME: true }));
+
+stubLocalStorage();
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+const orgs = [{ id: "o1", name: "Acme" }];
+
+async function show(core: Core) {
+  render(<App core={core} />);
+  await screen.findByRole("button", { name: "Account" });
+  await act(async () => {});
+}
+
+const menu = () => screen.getByRole("navigation", { name: "Menu" });
+const rows = () =>
+  within(menu())
+    .getAllByRole("button")
+    .filter((one) => one.hasAttribute("data-row"))
+    .map((one) => one.textContent);
+const row = (name: string) =>
+  within(menu())
+    .getAllByRole("button", { name })
+    .find((one) => one.hasAttribute("data-row"))!;
+const pickTab = (name: string) =>
+  fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+// The tab chosen of the head, which is the first row of tabs.
+const chosenTab = () =>
+  within(screen.getAllByRole("tablist")[0]!).getByRole("tab", {
+    selected: true,
+  }).textContent;
+
+test("shows four menus, with the search and the settings, in an organization", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  await waitFor(() =>
+    expect(rows()).toEqual(["Inbox", "Chat", "Teams", "Cowork"]),
+  );
+  expect(screen.getByRole("button", { name: "Search" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeDefined();
+});
+
+test("keeps the console in Settings, not in the menu", async () => {
+  const openLink = vi.fn(async () => {});
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      web: async () => "https://garam.test",
+      openLink,
+    }),
+  );
+  expect(screen.queryByRole("button", { name: "Garam Console" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Garam Console" }));
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith("https://garam.test/console/orgs/o1"),
+  );
+});
+
+test("reaches an organization's documents and tasks from Cowork's tabs", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  fireEvent.click(row("Cowork"));
+  expect(chosenTab()).toBe("Recent");
+  pickTab("Tasks");
+
+  await waitFor(() => expect(chosenTab()).toBe("Tasks"));
+  expect(row("Cowork").getAttribute("aria-current")).toBe("page");
+  pickTab("Documents");
+  await waitFor(() => expect(chosenTab()).toBe("Documents"));
+  expect(row("Cowork").getAttribute("aria-current")).toBe("page");
+});
+
+test("keeps people and skills under Teams", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  fireEvent.click(row("Teams"));
+
+  expect(chosenTab()).toBe("People and bots");
+  expect(row("Teams").getAttribute("aria-current")).toBe("page");
+});
+
+test("opens a person of no organization on their own bots and documents", async () => {
+  await show(stubCore());
+
+  await waitFor(() =>
+    expect(rows()).toEqual(["Inbox", "Chat", "Teams", "Cowork"]),
+  );
+  fireEvent.click(row("Teams"));
+  expect(row("Teams").getAttribute("aria-current")).toBe("page");
+  fireEvent.click(row("Cowork"));
+  expect(chosenTab()).toBe("Documents");
+  expect(screen.queryByRole("tab", { name: "Recent" })).toBeNull();
+});

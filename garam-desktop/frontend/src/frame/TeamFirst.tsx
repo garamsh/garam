@@ -11,6 +11,7 @@ import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
 import { usePolled } from "../lib/usePolled";
 import { inHand } from "../lib/inHand";
+import { namedHere } from "../lib/registeredIds";
 import type { Head } from "./Head";
 
 // The states a bot takes work in.
@@ -70,8 +71,15 @@ export function TeamFirst({
       [core.tasks],
     ),
   );
+  const registrations = usePolled(
+    useCallback(() => core.registrations(), [core]),
+  );
+  const here = namedHere(registrations.data ?? []);
   const doing = inHand(
-    tasks.data ?? [],
+    (tasks.data ?? []).map((task) => ({
+      ...task,
+      assignee: { ...task.assignee, id: here(task.assignee.id) },
+    })),
     (task) => task.assignee.bot,
     (title, count) => t("frame.doingMore", { title, count: String(count) }),
   );

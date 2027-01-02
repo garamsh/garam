@@ -35,7 +35,7 @@ const nari = {
   activity: {},
 } as unknown as Bot;
 
-async function openTeams() {
+async function openTeams(assignee = "nari") {
   vi.spyOn(workTaskCalls, "list").mockImplementation((async (
     done: boolean,
   ) => ({
@@ -46,7 +46,7 @@ async function openTeams() {
             org: "",
             title: "Send the quote",
             stage: "doing",
-            assignee: { id: "nari", name: "nari", bot: true },
+            assignee: { id: assignee, name: "nari", bot: true },
             requestedBy: { id: "you", name: "You", bot: false },
             id: "t1",
             version: 1,
@@ -58,6 +58,15 @@ async function openTeams() {
     <App
       core={stubCore({
         tasks: {} as never,
+        // nari holds a seat in the organization.
+        registrations: async () => [
+          {
+            bot: "nari",
+            organization: "o1",
+            slug: "nari-seat",
+            state: "active",
+          } as never,
+        ],
         ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
         listBots: async () => ({
           state: ListingState.ListingRead,
@@ -128,4 +137,17 @@ test("opens a bot's own page with three tabs and its menu at the head", async ()
   expect(
     screen.getAllByRole("button", { name: /nari/ }).length,
   ).toBeGreaterThan(0);
+});
+
+test("shows an organization's task that names a registered bot by its GRN", async () => {
+  const own = await openTeams("grn:o1/iam/bot/nari-seat");
+
+  fireEvent.click(
+    await within(own).findByRole("button", { name: /Send the quote/ }),
+  );
+
+  const held = await screen.findByRole("region", { name: "Tasks" });
+  expect(
+    await within(held).findByRole("button", { name: /Send the quote/ }),
+  ).toBeDefined();
 });

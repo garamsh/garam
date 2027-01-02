@@ -105,3 +105,56 @@ func TestCall_ATransferOfACancelledCallIsStopped(t *testing.T) {
 	assert.True(t, (<-cancelled).Failed)
 	assert.ErrorIs(t, github.ended(t), context.Canceled)
 }
+
+func TestCall_TheEndOfATurnStopsItsTransfers(t *testing.T) {
+	for name, asked := range map[string]bottool.Call{
+		"a fetch": call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`),
+		"a push":  call(bottool.PushBranch, `{"repository":"o/r","folder":"r","branch":"h","commit":"c"}`),
+	} {
+		for how, end := range map[string]func(bottool.Service){
+			"the turn over": func(s bottool.Service) { s.EndTransfers("t1") },
+			"garam closing": bottool.Service.Close,
+		} {
+			t.Run(name+", "+how, func(t *testing.T) {
+				s, github := slowService()
+				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+				defer cancel()
+				require.True(t, s.Call(ctx, asked).Failed)
+				s.EndTransfers("another turn")
+				require.Empty(t, github.ran, "another turn's end stops nothing")
+
+				end(s)
+
+				// It came back before the end of the turn did.
+				require.Len(t, github.ran, 1)
+				assert.ErrorIs(t, github.ended(t), context.Canceled)
+				assert.Empty(t, github.made)
+			})
+		}
+	}
+}
+
+func TestCall_NoTransferBeginsForATurnAskedToStop(t *testing.T) {
+	github := &slowly{release: make(chan struct{}), ran: make(chan error, 4)}
+	close(github.release)
+	kept := &messages{handles: ownersWords(), given: map[string][]string{"mira": {"github"}}, stopAsked: true}
+	s := writingService(kept, &writing{}, bottool.WithGitHubWrites(github))
+
+	answer := s.Call(t.Context(), call(bottool.PushBranch, `{"repository":"o/r","folder":"r","branch":"h","commit":"c"}`))
+
+	assert.True(t, answer.Failed)
+	assert.Contains(t, answer.Text, "being stopped")
+	assert.Empty(t, github.made)
+}
+
+func TestCall_NoTransferBeginsOnceClosed(t *testing.T) {
+	s, github := slowService()
+	close(github.release)
+	s.Close()
+
+	answer := s.Call(t.Context(), call(bottool.PushBranch, `{"repository":"o/r","folder":"r","branch":"h","commit":"c"}`))
+
+	assert.True(t, answer.Failed)
+	assert.Contains(t, answer.Text, "garam is closing")
+	assert.Empty(t, github.made)
+}

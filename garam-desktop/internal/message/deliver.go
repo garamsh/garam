@@ -216,7 +216,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		}
 	}
 	// The result is kept before it is taken, so none is lost.
-	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+	if err := s.ended(ctx, id); err != nil {
 		return nil, err
 	}
 	kept, err := s.repository.Finish(ctx, id, state, result.Reason, reply)
@@ -491,7 +491,7 @@ func (s *service) keyWaits(ctx context.Context, bot string) (bool, error) {
 
 // notRun ends the task id, which was given to nobody, for reason.
 func (s *service) notRun(ctx context.Context, id, reason string) error {
-	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+	if err := s.ended(ctx, id); err != nil {
 		return err
 	}
 	_, err := s.repository.Finish(ctx, id, TaskFailed, reason, nil)
@@ -592,7 +592,7 @@ func whyFailed(reason string) string {
 // fail ends a task the daemon will not run, keeping the word of a
 // Refused, and answers its reason, so that it is reported.
 func (s *service) fail(ctx context.Context, id string, reason error) error {
-	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+	if err := s.ended(ctx, id); err != nil {
 		return errors.Join(reason, err)
 	}
 	if _, err := s.repository.Finish(ctx, id, TaskFailed, reasonOf(reason), nil); err != nil {

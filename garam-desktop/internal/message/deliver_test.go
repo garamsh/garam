@@ -41,6 +41,8 @@ type hub struct {
 	signedIn string
 	// stopped are the works told of as stopped.
 	stopped []string
+	// over are the turns told of as ended or asked to stop.
+	over []string
 	// later is how far the clock has been moved on.
 	later time.Duration
 	// applications are what the owner sent at a bot's ask.
@@ -277,6 +279,7 @@ func (h *hub) start(t *testing.T) {
 			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
 		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, h.options(message.WithRegistrar(&h.applications),
+		message.WithOver(func(id string) { h.over = append(h.over, id) }),
 		message.WithRuns(h.runs),
 		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
 		message.WithWorkers(h),

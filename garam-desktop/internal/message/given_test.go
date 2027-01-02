@@ -432,4 +432,10 @@ func TestSend_GivenWorkSentAgainIsStillOfGivenWork(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, following.OfGiven, "a card's press too")
 	}
+
+	h.deliver(t)
+	stands, err := h.TurnStands(t.Context(), "mira", again.ID)
+	require.NoError(t, err)
+	assert.True(t, stands.OfGiven)
+	assert.Equal(t, message.Beginner{}, stands.Beginner, "no worker or wait of it is the owner's")
 }

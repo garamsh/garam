@@ -307,6 +307,7 @@ func main() {
 		},
 		LetGo: func() {
 			endWork()
+			hub.EndTransfers()
 			parts.handOver(partsWait)
 			// It writes to the database until it ends.
 			if err := personalBots.ServiceShutdown(); err != nil {
@@ -589,6 +590,7 @@ func main() {
 		})
 	}
 	err = wails.Run()
+	hub.EndTransfers()
 	end()
 	if err != nil {
 		log.Fatal(err)

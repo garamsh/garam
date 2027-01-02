@@ -2397,8 +2397,7 @@ ADRs:
   or edit; an organization's page is published at a public link; a
   shared personal page keeps a copy on the platform that the PC keeps
   in step, merging a recipient's edits; any page exports to Markdown,
-  HTML or PDF (printed); extends 0287 and 0290; accepted (#2888);
-  superseded in part by 0522
+  HTML or PDF (printed); extends 0287 and 0290; accepted (#2888)
 - [0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
   — an organization's documents and folders become Cowork pages,
   canvases and drawers in migration 000130 and the PC's at the app's
@@ -2846,8 +2845,7 @@ ADRs:
   — a personal space keeps its Cowork on this PC as `lib/cowork` pages
   sealed under a key in the keychain, in files named by ID; the old
   tree is reshaped at the first start and nothing is written without a
-  keychain; supersedes 0290; accepted; decision 4 superseded by 0385;
-  superseded in part by 0522
+  keychain; supersedes 0290; accepted; decision 4 superseded by 0385
 
 - [0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
   — the desktop's broker exchanges a bot assertion the session's key
@@ -3199,8 +3197,7 @@ ADRs:
   kept on their PC and given to personal bots; a public one is garam's
   copy of a licensed text, unchecked and said to be, pinned to the
   version a person added; a member may turn an organization's skill on
-  for a bot of theirs; adds to 0429; accepted, not built; superseded in
-  part by 0522
+  for a bot of theirs; adds to 0429; accepted, not built
 - [0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
   — a bot asks with one tool and one card of five kinds, in the terms of
   MCP's elicitation; garam looks up what a press does; the press is the
@@ -3423,8 +3420,8 @@ ADRs:
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
   0398, 0432 and 0450 in part; superseded in part by 0486, 0496,
-  0497, 0499 and 0522; amended by 0481 and 0482, qualified by
-  0490; accepted, not built
+  0497 and 0499; amended by 0481 and 0482, qualified by 0490;
+  accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3636,10 +3633,3 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
-- [0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
-  — a person's own documents, tasks and skills are kept at garam under a
-  key of theirs and are the same on their devices, which merge by
-  `lib/space` and ask where both changed one place; no organization is
-  told of them; a bot works on its own PC alone; a shared page is the
-  item itself; supersedes 0299, 0371, 0431 and 0475 in part; amends
-  0504; accepted, not built

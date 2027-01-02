@@ -305,6 +305,7 @@ const pressed =
  */
 export function ChatOverview({
   labels,
+  workers,
   made,
   time,
   openPage,
@@ -314,6 +315,8 @@ export function ChatOverview({
   bot,
 }: {
   labels: { made: string; bot: string; settings: string };
+  // The chat's workers, over everything else.
+  workers?: ReactNode;
   made: readonly Made[];
   // A time as the screen says one.
   time: (at: string) => string;
@@ -330,6 +333,7 @@ export function ChatOverview({
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 max-md:px-2 max-md:py-4">
+      {workers && <div className="mb-6 empty:hidden">{workers}</div>}
       {(made.length > 0 || older) && (
         <Section title={labels.made}>
           <ul className="flex flex-col">

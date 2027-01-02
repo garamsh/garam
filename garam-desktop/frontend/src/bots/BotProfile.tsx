@@ -187,7 +187,7 @@ function ListedSection({
 }) {
   return (
     <section aria-label={title} className="border-b py-3">
-      <h2 className="px-4 pb-2 text-lg font-bold">{title}</h2>
+      <h2 className="px-4 pb-2 text-name font-bold">{title}</h2>
       {children}
     </section>
   );

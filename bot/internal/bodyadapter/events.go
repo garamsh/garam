@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"strings"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
-	commandv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/command/v1beta1"
-	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1beta1"
-	filesv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/files/v1beta1"
-	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1beta1"
-	toolsv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/tools/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
+	commandv1 "github.com/garamsh/adam/sdk/go/contract/adam/command/v1beta2"
+	corev1 "github.com/garamsh/adam/sdk/go/contract/adam/core/v1beta1"
+	filesv1 "github.com/garamsh/adam/sdk/go/contract/adam/files/v1beta2"
+	textv1 "github.com/garamsh/adam/sdk/go/contract/adam/text/v1beta1"
+	toolsv1 "github.com/garamsh/adam/sdk/go/contract/adam/tools/v1alpha2"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"

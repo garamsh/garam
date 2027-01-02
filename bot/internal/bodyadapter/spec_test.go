@@ -19,11 +19,12 @@ func TestAdapter_ConfiguresTheBrainWithTheBotsInstructionsAndModel(t *testing.T)
 
 	configured := r.configured()
 
-	settings := configured.GetPlugins()[0].GetBrain().GetSettings()
-	assert.Equal(t, "You are a careful bot.\n\nAnswer briefly.", settings.GetInstructions())
-	require.Len(t, settings.GetModels(), 2)
-	assert.Equal(t, "the-model", settings.GetModels()[0].GetName())
-	assert.Equal(t, "another-model", settings.GetModels()[1].GetName())
+	settings := configured.GetPlugins()[0].GetSettings().GetFields()
+	assert.Equal(t, "You are a careful bot.\n\nAnswer briefly.", settings["instructions"].GetStringValue())
+	models := settings["models"].GetListValue().GetValues()
+	require.Len(t, models, 2)
+	assert.Equal(t, "the-model", models[0].GetStructValue().GetFields()["name"].GetStringValue())
+	assert.Equal(t, "another-model", models[1].GetStructValue().GetFields()["name"].GetStringValue())
 }
 
 func TestAdapter_RefusesASessionThatAsksForWhatABodyHasNot(t *testing.T) {
@@ -47,7 +48,7 @@ func TestAdapter_RefusesASessionThatAsksForWhatABodyHasNot(t *testing.T) {
 func TestReadSpec_RefusesWhatIsNoSpecOfABody(t *testing.T) {
 	for name, text := range map[string]string{
 		"no JSON":  "name: example",
-		"no brain": `{"name":"example","plugins":[{"name":"desk","connection":{}}]}`,
+		"no brain": `{"name":"example","plugins":[{"name":"desk"}]}`,
 	} {
 		_, err := bodyadapter.ReadSpec(text)
 		assert.Error(t, err, name)

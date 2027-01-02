@@ -26,7 +26,9 @@ const (
 	containerAdapter  = "adapter"
 	containerBrain    = "brain"
 	containerComputer = "computer"
-	toolsPrefix       = "tools-"
+	// containerAnswers has Adam's part for the host, by which the brain says its answer.
+	containerAnswers = "answers"
+	toolsPrefix      = "tools-"
 )
 
 func toolsContainer(i int) string { return toolsPrefix + strconv.Itoa(i) }
@@ -38,6 +40,7 @@ const (
 	userOurs     int64 = 65532
 	userBrain    int64 = 60001
 	userComputer int64 = 60002
+	userAnswers  int64 = 60003
 	userTools    int64 = 60010
 )
 
@@ -137,6 +140,7 @@ func (p *Provider) podOf(name v1alpha1.Name, body Body) (*corev1.Pod, error) {
 	plugins := []corev1.Container{
 		pluginContainer(containerBrain, p.cfg.AdamImage, userBrain, "512Mi"),
 		pluginContainer(containerComputer, p.cfg.AdamImage, userComputer, "256Mi"),
+		answersContainer(p.cfg.AdamImage),
 	}
 	plugins[0].VolumeMounts = append(plugins[0].VolumeMounts,
 		corev1.VolumeMount{Name: volumeKey, MountPath: "/run/adam/keys", ReadOnly: true})
@@ -153,8 +157,10 @@ func (p *Provider) podOf(name v1alpha1.Name, body Body) (*corev1.Pod, error) {
 		pod.Spec.Volumes = append(pod.Spec.Volumes,
 			corev1.Volume{Name: plugin.Name + "-wrapper", VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: ptr.To(resource.MustParse("1Mi"))}}},
-			memoryVolume(plugin.Name+"-tmp", "128Mi"),
-			doorVolume(plugin.Name, policy))
+			memoryVolume(plugin.Name+"-tmp", "128Mi"))
+		if plugin.Name != containerAnswers {
+			pod.Spec.Volumes = append(pod.Spec.Volumes, doorVolume(plugin.Name, policy))
+		}
 	}
 	pod.Spec.Containers = append([]corev1.Container{core, launcher, adapter}, plugins...)
 	form, err := json.Marshal(pod)
@@ -212,6 +218,19 @@ func pluginContainer(name, image string, user int64, limit string) corev1.Contai
 		{Name: name + "-tmp", MountPath: "/tmp"},
 		doorMount(name),
 	}
+
+	return c
+}
+
+// answersContainer is the container of the part for the host. It reaches no address, so it has no door,
+// which Adam's wrapper refuses where the box of a part names no host.
+func answersContainer(image string) corev1.Container {
+	c := pluginContainer(containerAnswers, image, userAnswers, "64Mi")
+	c.Resources.Requests = corev1.ResourceList{
+		corev1.ResourceCPU: resource.MustParse("10m"), corev1.ResourceMemory: resource.MustParse("16Mi"),
+	}
+	c.Command = c.Command[:3]
+	c.VolumeMounts = c.VolumeMounts[:2]
 
 	return c
 }

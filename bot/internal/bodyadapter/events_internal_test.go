@@ -3,8 +3,8 @@ package bodyadapter
 import (
 	"testing"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
-	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
+	textv1 "github.com/garamsh/adam/sdk/go/contract/adam/text/v1beta1"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"

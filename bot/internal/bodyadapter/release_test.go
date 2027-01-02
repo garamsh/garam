@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The adapter speaks the Body contract of the module it is built with, so the fake core CI tests it
-// against is of that release.
+// The adapter speaks the Body contract of the module it is built with, so the programs CI tests
+// it against are of that release.
 func TestRelease_TheCoresOfCIAreOfTheModulesRelease(t *testing.T) {
 	first := func(path, pattern string) string {
 		content, err := os.ReadFile(path)

@@ -203,15 +203,15 @@ jobs:
           sudo loginctl enable-linger "$USER"
           sudo systemctl start "user@$(id -u).service"
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
-      # The body adapter's tests run against Adam's fake core, the
-      # program of the release bot/go.mod requires: a test holds the two
-      # versions equal, so what moves the module moves this too. With
+      # The body adapter's tests run Adam's real core without a box, by the
+      # conformance program of the release bot/go.mod requires: a test holds
+      # the two versions equal, so what moves the module moves this too. With
       # GARAM_BOT_REQUIRE_ADAM they fail rather than skip without it.
-      - name: Fetch Adam's fake core
+      - name: Fetch Adam's conformance program
         if: needs.changes.outputs.adapter == 'true'
         env:
-          ADAM_VERSION: v0.1.0
-          ADAM_SHA256: a6c7ef48dd31d40f4ee5c79f66e79487a9396e860473f8077d7ae8ff3d706679
+          ADAM_VERSION: v0.2.0-dev.1
+          ADAM_SHA256: 43bcf9bc401f55f2ab881569ee4c1a783001e56973a6b60ccf7f8ee94ae57c92
         run: |
           name="adam-conformance-$ADAM_VERSION-linux-amd64"
           archive="$RUNNER_TEMP/$name.tar.gz"
@@ -221,11 +221,11 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "ADAM_CONFORMANCE=$RUNNER_TEMP/$name/adam-conformance" >>"$GITHUB_ENV"
           echo "GARAM_BOT_REQUIRE_ADAM=1" >>"$GITHUB_ENV"
-      # The real core, out of the release's image by digest, which checks a body's spec as the
-      # fake one does not. Its name and version are the k3s test's. The registry answers its
+      # The core, the launcher it starts the parts by, and the host and sandbox parts, out of the
+      # release's image by digest. Its name and version are the k3s test's. The registry answers its
       # root with a challenge that Docker's own store takes to ask for a login, and containerd's
       # store pulls from it with none, as on the k3s test's machine.
-      - name: Fetch Adam's real core
+      - name: Fetch Adam's core and parts
         if: needs.changes.outputs.adapter == 'true'
         run: |
           . operator/test/k3s/versions.env
@@ -235,8 +235,14 @@ jobs:
           sudo systemctl restart docker
           container=$(docker create "$ADAM_IMAGE")
           docker cp --follow-link "$container:/usr/libexec/adam/adam-core" "$RUNNER_TEMP/adam-core"
+          docker cp --follow-link "$container:/usr/libexec/adam/adam-launcher" "$RUNNER_TEMP/adam-launcher"
+          docker cp --follow-link "$container:/usr/libexec/adam/adam-host" "$RUNNER_TEMP/adam-host"
+          docker cp --follow-link "$container:/usr/libexec/adam/adam-sandbox" "$RUNNER_TEMP/adam-sandbox"
           docker rm "$container" >/dev/null
           echo "ADAM_CORE=$RUNNER_TEMP/adam-core" >>"$GITHUB_ENV"
+          echo "ADAM_LAUNCHER=$RUNNER_TEMP/adam-launcher" >>"$GITHUB_ENV"
+          echo "ADAM_HOST=$RUNNER_TEMP/adam-host" >>"$GITHUB_ENV"
+          echo "ADAM_SANDBOX=$RUNNER_TEMP/adam-sandbox" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the

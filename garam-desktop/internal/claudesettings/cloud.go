@@ -24,11 +24,11 @@ type Reason string
 
 // The reasons.
 const (
-	// OtherSignIn is a setting that has Claude Code sign in by a way the
-	// app does not take, which it does not pass over for another.
+	// OtherSignIn is a setting that has Claude Code sign in by a way
+	// the app does not take, which it does not pass over for another.
 	OtherSignIn Reason = "sign_in"
-	// OtherAddress is a setting that has Claude Code ask somewhere other
-	// than the cloud.
+	// OtherAddress is a setting that has Claude Code ask somewhere
+	// other than the cloud.
 	OtherAddress Reason = "address"
 	// SeveralClouds is settings that switch more than one cloud on.
 	SeveralClouds Reason = "several"
@@ -36,11 +36,12 @@ const (
 	NoRegion Reason = "region"
 	// NoProject is no project of Vertex AI, or one that is none.
 	NoProject Reason = "project"
-	// UnsupportedRegion is a region of a part of AWS whose addresses the
-	// app does not know yet.
+	// UnsupportedRegion is a region of a part of AWS whose addresses
+	// the app does not know yet.
 	UnsupportedRegion Reason = "region_unsupported"
-	// OtherCredentials is a file of Google credentials that is of a kind
-	// the app does not take, or has it ask an address that is not Google's.
+	// OtherCredentials is a file of Google credentials that is of a
+	// kind the app does not take, or has it ask an address that is not
+	// Google's.
 	OtherCredentials Reason = "credentials"
 	// NoModel is settings that name no model the gateway can be given.
 	NoModel Reason = "model"
@@ -100,8 +101,8 @@ var (
 // amazonaws.com.
 var otherPartitions = []string{"cn-", "us-iso", "eu-iso"}
 
-// awsSignIns are the settings that sign Claude Code in to AWS by another
-// way than a profile of the owner's files.
+// awsSignIns are the settings that sign Claude Code in to AWS by
+// another way than a profile of the owner's files.
 var awsSignIns = []string{
 	"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
 	"AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_DEFAULT_PROFILE",
@@ -109,8 +110,8 @@ var awsSignIns = []string{
 	"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
 }
 
-// ReadCloud answers the Bedrock or Vertex AI the settings in home switch
-// on, and nil where they switch neither on.
+// ReadCloud answers the Bedrock or Vertex AI the settings in home
+// switch on, and nil where they switch neither on.
 func ReadCloud(home string) (*Cloud, error) {
 	set, err := settings(home)
 	if err != nil {
@@ -218,8 +219,9 @@ func (f file) vertex() (Cloud, *Unusable) {
 	return c, why
 }
 
-// address says which setting sends Claude Code elsewhere than the cloud:
-// skip, which leaves the sign-in to a gateway, or one of addresses.
+// address says which setting sends Claude Code elsewhere than the
+// cloud: skip, which leaves the sign-in to a gateway, or one of
+// addresses.
 func (f file) address(skip string, addresses ...string) *Unusable {
 	if f.on(skip) {
 		return &Unusable{Reason: OtherAddress, Setting: skip}

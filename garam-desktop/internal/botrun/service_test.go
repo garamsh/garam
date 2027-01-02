@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,6 +31,8 @@ var (
 
 // garam keeps the runs it began by their request, as garam does.
 type garam struct {
+	// mu holds its records, which two lanes may ask of at once.
+	mu sync.Mutex
 	// slow, where set, holds back the answer to begin until it is closed.
 	slow chan struct{}
 	// asks counts what was asked of it to begin.
@@ -64,6 +67,8 @@ func (g *garam) BeginRun(_ context.Context, r botrun.Run) (botrun.Held, error) {
 	if g.slow != nil {
 		<-g.slow
 	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.asks++
 	if g.down != nil {
 		return botrun.Held{}, g.down
@@ -83,6 +88,9 @@ func (g *garam) BeginRun(_ context.Context, r botrun.Run) (botrun.Held, error) {
 	id := g.begun[i].ID
 	if len(g.begun[i].Rows) > 0 {
 		return botrun.Held{ID: id, Kind: cmp.Or(g.kind, botrun.KindGiven), Stop: g.stops[id], Rows: g.takes}, nil
+	}
+	if g.begun[i].SplitFrom != "" {
+		return botrun.Held{ID: id, Kind: cmp.Or(g.kind, botrun.KindGiven), Stop: g.stops[id]}, nil
 	}
 	return botrun.Held{ID: id, Kind: botrun.KindOwner, Stop: g.stops[id]}, nil
 }

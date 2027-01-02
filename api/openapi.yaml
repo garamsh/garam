@@ -12782,6 +12782,11 @@ paths:
         was suspended or deleted its account, with `canSend` false.
 
 
+        A caller who is no member of `org`, or is suspended in it, is
+        refused 403 and reads nothing (ADR-0366 decision 2 of
+        garam-server).
+
+
         A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -12805,6 +12810,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'

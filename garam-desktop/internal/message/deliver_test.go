@@ -35,6 +35,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// newChats says the hub begins further chats.
+	newChats bool
 	// signedIn is the nickname the owner is signed in under.
 	signedIn string
 	// stopped are the works told of as stopped.
@@ -165,14 +167,14 @@ func (h *hub) Ended(_ context.Context, _, turn string) (message.EndedWorker, err
 }
 
 // Lead answers the one worker of each bot the tests name.
-func (h *hub) Lead(_ context.Context, worker string) (bot, name string, err error) {
+func (h *hub) Lead(_ context.Context, worker string) (bot, chat, name string, err error) {
 	switch worker {
 	case "w-mira":
-		return "mira", "docs", nil
+		return "mira", "mira", "docs", nil
 	case "w-noor":
-		return "noor", "code", nil
+		return "noor", "noor", "code", nil
 	}
-	return "", "", errorx.New(errorx.KindNotFound, "no such worker")
+	return "", "", "", errorx.New(errorx.KindNotFound, "no such worker")
 }
 
 func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKey, nil }
@@ -271,7 +273,7 @@ func (h *hub) start(t *testing.T) {
 			askers, err := kept.Askers(ctx, bot)
 			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
 		}))
-	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, h.options(message.WithRegistrar(&h.applications),
 		message.WithRuns(h.runs),
 		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
 		message.WithWorkers(h),
@@ -314,13 +316,21 @@ func (h *hub) start(t *testing.T) {
 		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }), message.WithStopped(func(_ context.Context, id string) error {
 			h.stopped = append(h.stopped, id)
 			return nil
-		}))
+		}))...)
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
+}
+
+// options are those of the service, with new chats where h makes them.
+func (h *hub) options(all ...message.Option) []message.Option {
+	if h.newChats {
+		all = append(all, message.WithNewChats())
+	}
+	return all
 }
 
 // settings is the store whose read of a suggestion setting h fails.

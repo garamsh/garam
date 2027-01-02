@@ -83,7 +83,23 @@ func (c *Client) CheckRemoval(ctx context.Context, name string, permanent bool) 
 	if permanent {
 		return c.requires(ctx, foldersSince)
 	}
-	return c.folders(ctx, http.MethodPost, objectPath(v1alpha1.KindBot, name)+"/folders/check", nil, nil)
+	check := func(name string) error {
+		return c.folders(ctx, http.MethodPost, objectPath(v1alpha1.KindBot, name)+"/folders/check", nil, nil)
+	}
+	if err := check(name); err != nil {
+		return err
+	}
+	// Its workers' folders go with its own.
+	workers, err := c.workers(ctx, name)
+	if err != nil {
+		return err
+	}
+	for _, w := range workers {
+		if err := check(w); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // BotFolders lists the folders that hold the data of the Bot name

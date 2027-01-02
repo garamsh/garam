@@ -76,6 +76,12 @@ export enum Why {
     WhyBotGone = "bot_gone",
 
     /**
+     * WhyRefused is a turn garam refuses to begin or stops: its run, or
+     * the lead's it is split from, is over or may not be.
+     */
+    WhyRefused = "refused",
+
+    /**
      * Who ended a worker's work or the worker.
      */
     WhyByPerson = "person",

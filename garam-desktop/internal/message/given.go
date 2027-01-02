@@ -186,6 +186,10 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
 			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
 		}
+		if work.Owners {
+			// The answer is a turn of the chat that asked for it.
+			m.Chat = asked.Chat
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err
@@ -207,6 +211,15 @@ func (s *service) GivenWork(ctx context.Context, bot, task string) (bool, error)
 		return err == nil && m.given() != nil, err
 	}
 	return err == nil && running.Message.given() != nil, err
+}
+
+// GivenApart implements Service.
+func (s *service) GivenApart(ctx context.Context, turn string) (bool, error) {
+	m, err := s.repository.Message(ctx, turn)
+	if errors.Is(err, ErrUnknown) {
+		return false, nil
+	}
+	return err == nil && m.givenApart(), err
 }
 
 // givenLine is all that a turn of given work is told. It counts what

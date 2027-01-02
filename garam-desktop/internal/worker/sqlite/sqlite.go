@@ -24,7 +24,7 @@ const (
 	// asStarted are the columns a new worker is kept with, and columns
 	// those it is read by.
 	asStarted = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
-		"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
+		"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, split_from, kept_bytes, lead_identity"
 	columns = asStarted + ", kept_unknown, files_seen_at, removing, idle_from, dismissal_untold"
 )
 
@@ -94,8 +94,8 @@ func scanWorker(s scanner) (worker.Worker, error) {
 		kept                          sql.NullInt64
 	)
 	err := s.Scan(&w.ID, &w.Bot, &w.Chat, &w.SideBot, &w.Name, &w.Work, &w.Model, &w.State, &w.Why, &until, &since, &w.Marks,
-		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &kept,
-		&w.Unread, &seen, &w.Removing, &idle, &w.Untold)
+		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &w.SplitFrom, &kept,
+		&w.LeadIdentity, &w.Unread, &seen, &w.Removing, &idle, &w.Untold)
 	if err != nil {
 		return worker.Worker{}, err
 	}
@@ -151,9 +151,10 @@ func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.T
 		if taken {
 			return worker.ErrNameTaken
 		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)",
 			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
-			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created))
+			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created),
+			w.SplitFrom, w.LeadIdentity)
 		if err != nil {
 			return err
 		}
@@ -357,6 +358,74 @@ func (r *Repository) Unmade(ctx context.Context) ([]string, error) {
 	return all, errorx.Wrap(err, "list the side Bots being made")
 }
 
+// Leaving implements worker.Repository.
+func (r *Repository) Leaving(ctx context.Context, bot string) error {
+	_, err := r.db.ExecContext(ctx, "INSERT OR IGNORE INTO worker_leaving (bot) VALUES (?)", bot)
+	return errorx.Wrap(err, "keep that a lead is being deleted")
+}
+
+// Departing implements worker.Repository.
+func (r *Repository) Departing(ctx context.Context) ([]string, error) {
+	all, err := list(ctx, r.db, func(s scanner) (bot string, err error) { return bot, s.Scan(&bot) },
+		"SELECT bot FROM worker_leaving ORDER BY bot")
+	return all, errorx.Wrap(err, "list the leads being deleted")
+}
+
+// Stayed implements worker.Repository.
+func (r *Repository) Stayed(ctx context.Context, bot string) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM worker_leaving WHERE bot = ?", bot)
+	return errorx.Wrap(err, "keep that a lead was not deleted")
+}
+
+// Leads implements worker.Repository.
+func (r *Repository) Leads(ctx context.Context) ([]worker.LeadRecord, error) {
+	all, err := list(ctx, r.db, func(s scanner) (l worker.LeadRecord, err error) { return l, s.Scan(&l.Bot, &l.Identity) },
+		"SELECT DISTINCT bot, lead_identity FROM workers ORDER BY bot, lead_identity")
+	return all, errorx.Wrap(err, "list the leads workers were started for")
+}
+
+// ForgetOthers implements worker.Repository. What was to be told a lead
+// of the name goes too: it is of the bot before.
+func (r *Repository) ForgetOthers(ctx context.Context, bot, identity string) error {
+	return r.in(ctx, "remove the workers of a bot made again", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM workers WHERE bot = ? AND lead_identity NOT IN ('', ?)", bot, identity); err != nil {
+			return err
+		}
+		for _, q := range []string{
+			"DELETE FROM worker_told WHERE bot = ?",
+			"DELETE FROM worker_wakes WHERE bot = ?",
+			"DELETE FROM worker_leaving WHERE bot = ?",
+		} {
+			if _, err := tx.ExecContext(ctx, q, bot); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Forget implements worker.Repository. What hangs off a worker goes with
+// its row.
+func (r *Repository) Forget(ctx context.Context, bot string) (err error) {
+	defer func() { err = errorx.Wrap(err, "remove a deleted lead's workers") }()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range []string{
+		"DELETE FROM workers WHERE bot = ?",
+		"DELETE FROM worker_told WHERE bot = ?",
+		"DELETE FROM worker_wakes WHERE bot = ?",
+		"DELETE FROM worker_leaving WHERE bot = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, q, bot); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func keepClone(ctx context.Context, q queryer, id string, c worker.Clone) error {
 	_, err := q.ExecContext(ctx, "INSERT INTO worker_clones (worker, folder, name, branch, base, taken) VALUES (?, ?, ?, ?, ?, ?) "+
 		"ON CONFLICT (worker, name) DO UPDATE SET folder = excluded.folder, branch = excluded.branch, "+
@@ -497,6 +566,18 @@ func scanTurn(s scanner) (worker.Turn, error) {
 	}
 	t.Queued, t.Began, t.Ended = instant(queued), instant(began), instant(ended)
 	return t, nil
+}
+
+// Turn implements worker.Repository.
+func (r *Repository) Turn(ctx context.Context, id string) (worker.Turn, bool, error) {
+	t, err := scanTurn(r.db.QueryRowContext(ctx, "SELECT "+turnColumns+" FROM worker_turns WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return worker.Turn{}, false, nil
+	}
+	if err != nil {
+		return worker.Turn{}, false, errorx.Wrap(err, "read a worker's turn")
+	}
+	return t, true, nil
 }
 
 // Turns implements worker.Repository.

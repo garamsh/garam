@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -86,7 +87,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 	}
 	m := running.Message
 	stands := TurnStands{
-		Chat: bot, Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
+		Chat: cmp.Or(m.Chat, bot), Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {
@@ -123,6 +124,9 @@ type WokeWorkers struct {
 	TheirMark bool `json:"theirMark,omitempty"`
 	// From is the turn whose conversation it goes on in.
 	From string `json:"from"`
+	// SplitFrom is the run of given work its workers' runs are split
+	// from, which its own is split from too.
+	SplitFrom string `json:"splitFrom,omitempty"`
 }
 
 // WokeWorker is one worker of such a wake, by its ID and its name as it
@@ -222,7 +226,8 @@ func (s *service) GivenTasks(ctx context.Context) (int, error) {
 }
 
 // TaskBot implements Service.
-func (s *service) TaskBot(ctx context.Context, id string) (string, error) {
+func (s *service) TaskBot(ctx context.Context, id string) (string, string, error) {
 	task, err := s.repository.Task(ctx, id)
-	return task.Bot, err
+	// The first chat's ID is the bot's, which a task in no chat counts as.
+	return task.Bot, cmp.Or(task.Message.Chat, task.Bot), err
 }

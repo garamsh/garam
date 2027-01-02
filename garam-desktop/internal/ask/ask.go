@@ -44,6 +44,8 @@ type Card struct {
 	// Unread is set on an open card whose asked text could not be read
 	// just now, so what it points at is listed where it waits too.
 	Unread bool `json:"unread"`
+	// Chat is the ID of the chat of the bot that the card is in.
+	Chat string `json:"chat,omitempty"`
 	// Device names the other device of the owner's that the card was
 	// answered on, empty for this PC.
 	Device string `json:"device,omitempty"`
@@ -115,8 +117,10 @@ type Repository interface {
 	Withdraw(ctx context.Context, id string, at time.Time) error
 	// Commit makes w, or answers false where the card is not open.
 	Commit(ctx context.Context, w Writes) (bool, error)
-	// Delete drops bot's cards, but for those deferred.
+	// Delete drops bot's cards, but for those deferred, and DeleteChat
+	// those of the chat chat alone.
 	Delete(ctx context.Context, bot string) error
+	DeleteChat(ctx context.Context, chat string) error
 	// Defer keeps the card id as one whose target is still to be
 	// refused. Of and Open answer it no more.
 	Defer(ctx context.Context, id string) error

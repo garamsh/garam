@@ -41,7 +41,38 @@ func (p RegisteredBots) Tasks(acting Acting) bottool.Tasks {
 
 // As implements bottool.Tasks.
 func (b BotTasks) As(bot, chat string) tasktool.Tasks {
-	return botTasks{BotTasks: b, bot: bot, forOwner: chat != ""}
+	return botTasks{BotTasks: b, bot: bot, forOwner: chat != "", said: &said{}}
+}
+
+// words are the words of a's organization as its bot is given them.
+func (b BotTasks) words(ctx context.Context, a registeredbot.Acting) *taskWords {
+	return &taskWords{organization: a.Organization, members: func() map[string]string {
+		return b.Client.memberNames(ctx, a.Organization)
+	}}
+}
+
+// said keeps whether outside words may be in what the calls answered,
+// and whether it named what a link leads to.
+type said struct{ outside, titled bool }
+
+// Outside implements bottool.OutsideWords.
+func (b botTasks) Outside() bool { return b.said == nil || b.said.outside }
+
+// Titled implements bottool.OutsideWords.
+func (b botTasks) Titled() bool { return b.said == nil || b.said.titled }
+
+// answered is t as the bot is given it.
+func (b botTasks) answered(ctx context.Context, a registeredbot.Acting, t platformsdk.Task) tasktool.Task {
+	w := b.words(ctx, a)
+	out := w.task(t)
+	b.keep(w)
+	return out
+}
+
+func (b botTasks) keep(w *taskWords) {
+	if b.said != nil {
+		b.said.outside, b.said.titled = b.said.outside || w.outside, b.said.titled || w.titled
+	}
 }
 
 // Questions implements bottool.Tasks.
@@ -50,7 +81,7 @@ func (b BotTasks) Questions(ctx context.Context, bot, id string) ([]tasktool.Que
 	if err != nil {
 		return nil, err
 	}
-	return questionsOf(ctx, api, a.Organization, id)
+	return questionsOf(ctx, api, a.Organization, id, b.words(ctx, a))
 }
 
 // Found implements bottool.Tasks.
@@ -63,8 +94,11 @@ func (b BotTasks) Found(ctx context.Context, bot, id string) (bottool.Found, err
 	if err != nil {
 		return bottool.Found{}, err
 	}
-	return bottool.Found{Seen: seen(t), Over: t.Last.Id, Parties: bottool.Parties(taskOf(t))}, nil
+	return bottool.Found{Seen: seen(t), Over: t.Last.Id, Parties: partiesOf(t)}, nil
 }
+
+// partiesOf are the GRNs of whom t names, which hold no words.
+func partiesOf(t platformsdk.Task) []string { return bottool.Parties(new(taskWords).task(t)) }
 
 func seen(t platformsdk.Task) document.TaskSeen {
 	return document.TaskSeen{Version: t.Version, Title: t.Title, Body: text(t.Text)}
@@ -166,6 +200,7 @@ type botTasks struct {
 	BotTasks
 	bot      string
 	forOwner bool
+	said     *said
 	// key is the ID a new task or comment takes, drawn where it is zero.
 	key uuid.UUID
 }
@@ -266,62 +301,6 @@ func (b BotTasks) as(ctx context.Context, bot string, scope ...string) (*platfor
 	return api, a, taskRefused(err)
 }
 
-// taskPerson is a member or a bot of the organization the task is in.
-func taskPerson(p platformsdk.TaskPerson) tasktool.Person {
-	return tasktool.Person{ID: p.Id, Name: p.Name, Bot: p.Bot, Standing: tasktool.StandingInOrg}
-}
-
-func taskOptional(p *platformsdk.TaskPerson) *tasktool.Person {
-	if p == nil {
-		return nil
-	}
-	out := taskPerson(*p)
-	return &out
-}
-
-func taskMoveOf(m platformsdk.TaskMove) tasktool.Move {
-	out := tasktool.Move{
-		ID: m.Id, Move: string(m.Move), At: m.At, Status: string(m.Status),
-		To: taskOptional(m.To), Note: text(m.Note), Question: text(m.Question),
-	}
-	// garam's own moves name nobody.
-	if m.By != nil {
-		out.By = taskPerson(*m.By)
-	}
-	return out
-}
-
-func taskOf(t platformsdk.Task) tasktool.Task {
-	out := tasktool.Task{
-		ID: t.Id, Title: t.Title, Status: string(t.Status), Stage: string(t.Stage),
-		Assignee: taskPerson(t.Assignee), RequestedBy: taskPerson(t.RequestedBy),
-		Accountable: taskOptional(t.Accountable), Next: taskOptional(t.Next), Due: text(t.Due),
-		Last: taskMoveOf(t.Last), OpenQuestions: t.Questions, Comments: t.Comments,
-	}
-	for _, m := range t.Moves {
-		out.Moves = append(out.Moves, string(m))
-	}
-	if t.Unshared != nil {
-		for _, u := range *t.Unshared {
-			out.Unshared = append(out.Unshared, u.Link)
-		}
-	}
-	return out
-}
-
-func taskQuestionOf(q platformsdk.TaskQuestion) tasktool.Question {
-	out := tasktool.Question{
-		ID: q.Id, Text: q.Text, By: taskPerson(q.By), At: q.At, Yours: q.Yours, Withdrawn: q.WithdrawnAt != nil,
-	}
-	for _, b := range q.Buttons {
-		out.Buttons = append(out.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: text(b.Note)})
-	}
-	if a := q.Answer; a != nil {
-		out.Answer = &tasktool.Answer{Button: a.Button, Label: text(a.Label), Words: text(a.Words), By: taskPerson(a.By), At: a.At}
-	}
-	return out
-}
-
 // taskAskOf is a question as the task routes take it.
 func taskAskOf(a *tasktool.Ask) *platformsdk.TaskQuestionDraft {
 	if a == nil {
@@ -336,7 +315,7 @@ func taskAskOf(a *tasktool.Ask) *platformsdk.TaskQuestionDraft {
 	return &platformsdk.TaskQuestionDraft{Text: a.Text, Buttons: &buttons}
 }
 
-func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) ([]tasktool.Question, error) {
+func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, w *taskWords) ([]tasktool.Question, error) {
 	size := platformsdk.PageSize(recordsRead)
 	params := &platformsdk.ListTaskQuestionsParams{PageSize: &size}
 	var out []tasktool.Question
@@ -349,7 +328,7 @@ func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org,
 			return nil, taskRouteRefused(resp.HTTPResponse, resp.Body)
 		}
 		for _, q := range resp.JSON200.Questions {
-			out = append(out, taskQuestionOf(q))
+			out = append(out, w.question(q))
 		}
 		// Every page is read: the open question is often the latest.
 		if resp.JSON200.NextPageToken == nil {
@@ -407,10 +386,12 @@ func (b botTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
 	if resp.JSON200 == nil {
 		return tasktool.List{}, taskRouteRefused(resp.HTTPResponse, resp.Body)
 	}
+	w := b.words(ctx, a)
 	out := tasktool.List{More: resp.JSON200.NextPageToken != nil}
 	for _, t := range resp.JSON200.Tasks {
-		out.Tasks = append(out.Tasks, taskOf(t))
+		out.Tasks = append(out.Tasks, w.task(t))
 	}
+	b.keep(w)
 	return out, nil
 }
 
@@ -427,18 +408,20 @@ func (b botTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) 
 	if err != nil {
 		return tasktool.Detail{}, err
 	}
-	out, err := taskDetail(ctx, api, org, t)
+	w := b.words(ctx, a)
+	out, err := taskDetail(ctx, api, org, t, w)
 	if err != nil {
 		return tasktool.Detail{}, err
 	}
-	out.Links = b.previews(ctx, t.Links)
+	out.Links = b.previews(ctx, t.Links, w)
+	b.keep(w)
 	return out, nil
 }
 
 // taskDetail is t with its latest moves, its questions and comments, and
 // without what its links lead to.
 func taskDetail(
-	ctx context.Context, api *platformsdk.ClientWithResponses, org string, t platformsdk.Task,
+	ctx context.Context, api *platformsdk.ClientWithResponses, org string, t platformsdk.Task, w *taskWords,
 ) (tasktool.Detail, error) {
 	size := platformsdk.PageSize(movesRead)
 	moves, err := api.ListTaskMovesWithResponse(ctx, org, t.Id, &platformsdk.ListTaskMovesParams{PageSize: &size})
@@ -449,18 +432,13 @@ func taskDetail(
 		return tasktool.Detail{}, taskRouteRefused(moves.HTTPResponse, moves.Body)
 	}
 	out := tasktool.Detail{
-		Task: taskOf(t), Text: text(t.Text), Unreadable: t.Unreadable != nil && *t.Unreadable,
-		More: moves.JSON200.NextPageToken != nil,
+		Task: w.task(t), Text: text(t.Text), Unreadable: t.Unreadable != nil && *t.Unreadable,
+		Moves: w.moves(t, moves.JSON200.Moves), More: moves.JSON200.NextPageToken != nil,
 	}
-	for _, m := range moves.JSON200.Moves {
-		out.Moves = append(out.Moves, taskMoveOf(m))
-	}
-	// garam answers the latest first.
-	slices.Reverse(out.Moves)
-	if out.Questions, err = questionsOf(ctx, api, org, t.Id); err != nil {
+	if out.Questions, err = questionsOf(ctx, api, org, t.Id, w); err != nil {
 		return tasktool.Detail{}, err
 	}
-	if out.Comments, out.MoreComments, err = commentsOf(ctx, api, org, t.Id); err != nil {
+	if out.Comments, out.MoreComments, err = commentsOf(ctx, api, org, t.Id, w); err != nil {
 		return tasktool.Detail{}, err
 	}
 	return out, nil
@@ -469,7 +447,7 @@ func taskDetail(
 // commentsOf reads the task's comments, the first first, and says
 // whether it left later ones unread.
 func commentsOf(
-	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string,
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, w *taskWords,
 ) ([]tasktool.Comment, bool, error) {
 	var out []tasktool.Comment
 	size := platformsdk.PageSize(recordsRead)
@@ -483,9 +461,7 @@ func commentsOf(
 			return nil, false, taskRouteRefused(resp.HTTPResponse, resp.Body)
 		}
 		for _, c := range resp.JSON200.Comments {
-			out = append(out, tasktool.Comment{
-				ID: c.Id, By: taskPerson(c.By), Body: c.Body, At: c.At, Edited: c.EditedAt != nil,
-			})
+			out = append(out, w.comment(c))
 		}
 		if resp.JSON200.NextPageToken == nil {
 			return out, false, nil
@@ -499,7 +475,7 @@ func commentsOf(
 // is answered to a token that reads pages too; where the previews cannot
 // be had the links are answered as unavailable, as a task reads without
 // them.
-func (b botTasks) previews(ctx context.Context, links []string) []tasktool.Link {
+func (b botTasks) previews(ctx context.Context, links []string, w *taskWords) []tasktool.Link {
 	if len(links) == 0 {
 		return nil
 	}
@@ -511,7 +487,7 @@ func (b botTasks) previews(ctx context.Context, links []string) []tasktool.Link 
 	if err != nil || resp.JSON200 == nil {
 		return unavailable(links)
 	}
-	return linksOf(resp.JSON200.Previews)
+	return w.links(resp.JSON200.Previews)
 }
 
 // unavailable is links that have no preview.
@@ -519,15 +495,6 @@ func unavailable(links []string) []tasktool.Link {
 	var out []tasktool.Link
 	for _, l := range links {
 		out = append(out, tasktool.Link{ID: l, State: "unavailable"})
-	}
-	return out
-}
-
-// linksOf is links as their previews tell of them.
-func linksOf(previews []platformsdk.LinkPreview) []tasktool.Link {
-	var out []tasktool.Link
-	for _, p := range previews {
-		out = append(out, tasktool.Link{ID: p.Link, State: string(p.State), Kind: text(p.Kind), Title: text(p.Title)})
 	}
 	return out
 }
@@ -579,7 +546,7 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 	if resp.JSON201 == nil {
 		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
-	return taskOf(*resp.JSON201), nil
+	return b.answered(ctx, a, *resp.JSON201), nil
 }
 
 // asking answers the scope of a question to d.To, whom the task is read
@@ -596,7 +563,7 @@ func (b botTasks) asking(ctx context.Context, id string, d tasktool.MoveDraft) (
 	if t.Last.Id != d.Over {
 		return nil, errorx.Wrap(tasktool.ErrMoved, "ask about the task", errorx.KindFailedPrecondition)
 	}
-	if slices.Contains(bottool.Parties(taskOf(t)), d.To) {
+	if slices.Contains(partiesOf(t), d.To) {
 		return []string{actionTaskWrite}, nil
 	}
 	return b.reaching(ctx, actionTaskWrite, d.To)
@@ -619,12 +586,15 @@ func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (ta
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return routeMove(ctx, api, a.Organization, id, d)
+	w := b.words(ctx, a)
+	moved, err := routeMove(ctx, api, a.Organization, id, d, w)
+	b.keep(w)
+	return moved, err
 }
 
 // routeMove makes the move d on a task by the task routes.
 func routeMove(
-	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, d tasktool.MoveDraft,
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, d tasktool.MoveDraft, w *taskWords,
 ) (tasktool.Task, error) {
 	resp, err := api.MoveTaskWithResponse(ctx, org, id, platformsdk.TaskMoveDraft{
 		Move: platformsdk.TaskMoveKind(d.Move), Over: d.Over, To: optional(d.To), Note: optional(d.Note),
@@ -636,7 +606,7 @@ func routeMove(
 	if resp.JSON200 == nil {
 		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
-	return taskOf(*resp.JSON200), nil
+	return w.task(*resp.JSON200), nil
 }
 
 // Answer implements tasktool.Tasks. The platform's route takes no move
@@ -663,7 +633,7 @@ func (b botTasks) Answer(ctx context.Context, id, question string, d tasktool.An
 	if resp.JSON200 == nil {
 		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
-	return taskOf(*resp.JSON200), nil
+	return b.answered(ctx, a, *resp.JSON200), nil
 }
 
 // mentionRefs finds whom a comment's Markdown mentions, as garam's
@@ -685,7 +655,7 @@ func (b botTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, 
 	if err != nil {
 		return tasktool.Task{}, errorx.Wrap(err, "the comment was kept, but the task could not be read after it", errorx.KindUnavailable)
 	}
-	return taskOf(t), nil
+	return b.answered(ctx, a, t), nil
 }
 
 // comment writes the comment.
@@ -700,7 +670,7 @@ func (b botTasks) comment(ctx context.Context, id, body string) error {
 		if err != nil {
 			return err
 		}
-		named := bottool.Parties(taskOf(t))
+		named := partiesOf(t)
 		var others []string
 		for _, one := range found {
 			if !slices.Contains(named, one[1]) {

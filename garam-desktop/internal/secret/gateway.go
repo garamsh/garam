@@ -137,6 +137,26 @@ type LLM struct {
 	// Runs are the models the bot's engine is to run, the first where the
 	// bot's own is none of them, and nil where it runs the bot's own.
 	Runs []string
+	// Direct is set for a cloud whose engine asks it in the cloud's own
+	// form, which the gateway's LLM listener does not speak. The
+	// gateway puts such a key in the bot's requests to the cloud's
+	// host, as an HTTP secret, and holds them to no list of models and
+	// to no limit.
+	Direct *Direct
+}
+
+// Direct is how a bot's engine asks a cloud itself.
+type Direct struct {
+	// API is ProviderBedrock or ProviderVertex, whose form the engine
+	// speaks.
+	API Provider
+	// BaseURL is where the engine's requests go, and PathPrefix the
+	// path below which alone the key is put in.
+	BaseURL    string
+	PathPrefix string
+	Region     string
+	// Project is empty for Bedrock.
+	Project string
 }
 
 // ErrNoModels is a model key kept from before a key had to name its
@@ -265,9 +285,9 @@ type gathered struct {
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
-	// foundry are the settings a Foundry key was gathered by, nil where none
-	// was or they name its resource no longer.
-	foundry *FoundrySettings
+	// cloud are the settings a cloud's key was gathered by, nil where
+	// none was or they name that cloud no longer.
+	cloud *CloudSettings
 	// denied says that a check did not allow a bot a secret given it, or
 	// has not answered yet, so that a later one may.
 	denied bool
@@ -287,24 +307,24 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 	}
 	lent, odd := s.lendable(ctx)
 	all := gathered{left: LeftOut{}, odd: odd, leads: map[string]string{}}
-	// own are the bots given a key of their own of the API the Foundry key
-	// speaks. They run on that or wait for it.
+	// own are the bots given a key of their own of the API a cloud's
+	// key speaks. They run on that or wait for it.
 	own := map[string]bool{}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
 			continue
 		}
-		k, foundry := s.live(k)
-		if foundry != nil {
-			all.foundry = foundry
+		k, cloud := s.live(k)
+		if cloud != nil {
+			all.cloud = cloud
 		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
 			return gathered{}, err
 		}
-		if k.Provider == ProviderFoundry {
+		if k.Provider.cloud() {
 			bots = slices.DeleteFunc(bots, func(bot string) bool { return own[bot] })
-		} else if k.Provider == ProviderFoundry.API() {
+		} else if k.Provider == ProviderAnthropic {
 			for _, bot := range bots {
 				own[bot] = true
 			}
@@ -317,7 +337,7 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			all.copies = append(all.copies, missing(k, bots, MissingRefused)...)
 			continue
 		}
-		value, err := s.valueOf(ctx, k, foundry)
+		value, err := s.valueOf(ctx, k, cloud)
 		if errors.Is(err, ErrValueGone) {
 			all.copies = append(all.copies, missing(k, bots, MissingValue)...)
 			continue
@@ -338,6 +358,9 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 				continue
 			}
 			c := copyFor(k, bot, value)
+			if cloud != nil {
+				c.LLM.Runs, c.LLM.Direct = slices.Clone(k.AllowedModels), cloud.direct()
+			}
 			c.SpentUntil = s.spent[use{bot: bot, secret: k.ID}]
 			all.copies = append(all.copies, c)
 			if k.Kind != KindHTTP {
@@ -374,9 +397,6 @@ func copyFor(k Secret, bot string, value Value) Copy {
 	if k.Kind == KindModel {
 		c.Binding.Model = k.Provider.API()
 		c.LLM = &LLM{Provider: k.Provider.API(), AllowedModels: slices.Clone(k.AllowedModels), BasePath: k.Provider.basePath()}
-		if k.Provider == ProviderFoundry {
-			c.LLM.Runs = slices.Clone(k.AllowedModels)
-		}
 	}
 	return c
 }
@@ -701,7 +721,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
-	s.foundryRead = all.foundry
+	s.cloudRead = all.cloud
 	s.leads = all.leads
 	clear(s.given)
 	for _, c := range all.copies {

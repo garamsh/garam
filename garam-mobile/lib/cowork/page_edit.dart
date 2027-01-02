@@ -74,6 +74,10 @@ class PageEdit extends ChangeNotifier {
   PageDraft _draft;
   var _state = EditState.saved;
   var _replaced = 0;
+
+  /// What was sent over [_base] and got no answer, the latest last: garam
+  /// may have taken any of it.
+  final _unanswered = <({String title, String body})>[];
   ({_Kept base, CoworkPage theirs})? _clashed;
   Future<bool>? _saving;
   var _disposed = false;
@@ -160,6 +164,10 @@ class PageEdit extends ChangeNotifier {
         if (!_join(sent, page)) return false;
         stale = 0;
       } on CoworkRefused catch (refused) {
+        if (refused.why == CoworkWhy.offline ||
+            refused.why == CoworkWhy.failed) {
+          _unanswered.add((title: sent.title, body: sent.body));
+        }
         if (refused.why != CoworkWhy.changed || ++stale > staleTries) {
           return _stop(refused.why);
         }
@@ -170,11 +178,26 @@ class PageEdit extends ChangeNotifier {
           return _stop(unread.why);
         }
         if (!theirs.canEdit) return _stop(CoworkWhy.denied);
-        if (!_join(_base, theirs)) return false;
+        if (!_join(_landed(theirs) ?? _base, theirs)) return false;
       }
     }
     _say(EditState.saved);
     return true;
+  }
+
+  /// The latest unanswered send that [theirs] holds, as what is written
+  /// over from here: what differs from it is not another's writing over
+  /// the person's own.
+  _Kept? _landed(CoworkPage theirs) {
+    for (final sent in _unanswered.reversed) {
+      final held = BodyMerge(_base.body, sent.body, theirs.body);
+      if ((sent.title == _base.title || sent.title == theirs.entry.title) &&
+          !held.clashes &&
+          held.take(mine: true) == theirs.body) {
+        return (title: sent.title, body: sent.body, version: theirs.version);
+      }
+    }
+    return null;
   }
 
   /// Puts [theirs] under what is written here, which was written over
@@ -201,6 +224,7 @@ class PageEdit extends ChangeNotifier {
 
   void _take(CoworkPage theirs, String title, String body) {
     _base = _keptOf(theirs);
+    _unanswered.clear();
     if (title == _title && body == _draft.write()) return;
     _title = title;
     _draft = PageDraft.read(body);

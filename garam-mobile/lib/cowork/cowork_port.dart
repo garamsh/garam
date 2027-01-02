@@ -123,8 +123,8 @@ enum CoworkWhy {
   /// The person is in no organization.
   noOrg,
 
-  /// Someone else changed the same place since the version a change was
-  /// written over.
+  /// The page is not as it was when a change was written over it, so it
+  /// is read again.
   changed,
 
   /// The person may no longer change the page.

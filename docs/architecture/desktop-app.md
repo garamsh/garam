@@ -232,8 +232,14 @@ finishes a deletion that failed; where an engine keeps a record the
 daemon cannot remove, the dialog says so. The chat of a deleted bot is
 read and takes nothing, and deleting a bot offers, chosen at first, to
 delete its chat before it, or else archives it.
-A cluster bot's chat is marked read
-on the platform, up to its latest message. The mark is what a cluster
+A message to a cluster
+bot goes under a request ID that the core keeps while the sending is
+unconfirmed, until the app closes or the bot has answered it, so the
+same words sent again are kept once. A cluster bot's chat is marked read
+on the platform, up to its latest message. The screen reads that chat's
+latest page, and the pages before it as the person scrolls to the top
+or asks for them; what was on the screen stays in place, and a message
+that has left the latest page stays. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on
 the row opens a dialog that finds a bot by name or place to start a
@@ -1322,6 +1328,10 @@ on a desktop connected to it, with no default cluster offered
 - The core keeps no record of where a bot lived. A placement made by an
   earlier release was the platform's, which deleted it with the routes,
   so nothing on this PC is moved back.
+- My bots also lists the bots garam holds a record of for the person's
+  other PCs, by name and PC, and deletes a record after asking. The core
+  refuses to delete this PC's that way. The bot and its files stay on
+  its PC, and a delete garam did not answer is said to be unknown.
 
 ## What it holds and what it must not
 

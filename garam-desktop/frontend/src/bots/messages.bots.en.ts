@@ -502,6 +502,17 @@ export const botsEn = {
   "personalBots.undeclared": "garam doesn’t hold these bots yet: {names}",
   "personalBots.undeleted":
     "garam still holds these deleted bots: {names}. It deletes them at the next sign-in.",
+  "otherPCs.title": "Bots of other PCs",
+  "otherPCs.unnamed": "A PC with no name",
+  "otherPCs.on": "On",
+  "otherPCs.delete": "Delete {name} on another PC",
+  "otherPCs.what":
+    "garam’s record of this bot of {pc}, registered {date}, is deleted. The bot can no longer sign in to garam.",
+  "otherPCs.onNow": "That PC is on now.",
+  "otherPCs.left":
+    "The bot and its files stay on that PC. When the app there starts again, it may register the bot again.",
+  "otherPCs.unknown":
+    "It isn’t known whether the bot was deleted. The list was read again.",
   "botSwitch.readFailed": "Couldn’t read the switch: {reason}",
   "botSwitch.failed": "Couldn’t switch it: {reason}",
   "settings.memoryPages": "Memory pages",

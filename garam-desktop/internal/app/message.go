@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
+	"github.com/google/uuid"
 )
 
 // MessageService is the owner's chat, mail, inbox and the sends and
@@ -37,7 +39,14 @@ type MessageService struct {
 	// chatsOpened holds the bots whose chats were opened, each with a
 	// line in its record, since the app started.
 	chatsOpened sync.Map
+	// unconfirmed holds, by clusterSend, the request ID of each message
+	// to a cluster bot whose sending failed, which the same words sent
+	// again go under.
+	unconfirmed sync.Map
 }
+
+// clusterSend is what is said to a bot on a cluster.
+type clusterSend struct{ org, bot, body, repliedTo string }
 
 // ClusterChat is the signed-in person's chat with the bots their
 // organizations placed on a cluster, kept by the platform (ADR-0303).
@@ -55,8 +64,9 @@ type ClusterChat interface {
 	// person may chat with.
 	ChatBots(ctx context.Context, org string) ([]account.ChatBot, error)
 	// PostChat says body to the bot to in org's chat, answering the
-	// message repliedTo where that is one.
-	PostChat(ctx context.Context, org, to, body, repliedTo string) (account.ChatMessage, error)
+	// message repliedTo where that is one, once however often it is said
+	// under requestID.
+	PostChat(ctx context.Context, org, to, body, repliedTo, requestID string) (account.ChatMessage, error)
 	// ChatMessages answers a page of the person's chat with the bot with
 	// in org, oldest first: the latest where pageToken is empty, and
 	// next, which reads the page before it, empty at the chat's start;
@@ -268,11 +278,33 @@ func (s *MessageService) sendCluster(
 	if s.cluster == nil {
 		return message.Message{}, organization.ErrSignedOut
 	}
-	sent, err := s.cluster.PostChat(ctx, org, bot, body, repliedTo)
+	key := clusterSend{org, bot, body, repliedTo}
+	held, _ := s.unconfirmed.LoadOrStore(key, uuid.NewString())
+	name := held.(string)
+	sent, err := s.cluster.PostChat(ctx, org, bot, body, repliedTo, name)
 	if err != nil {
-		return message.Message{}, err
+		// The answer may be all that was lost.
+		said, _, _, readErr := s.cluster.ChatMessages(ctx, org, bot, "")
+		at := slices.IndexFunc(said, func(m account.ChatMessage) bool { return m.RequestID == name })
+		if readErr != nil || at < 0 {
+			return message.Message{}, err
+		}
+		sent = said[at]
 	}
+	s.unconfirmed.CompareAndDelete(key, name)
 	return clusterMessage(sent, bot), nil
+}
+
+// forgetAnswered drops the request ID of each message in said that the
+// bot has answered since: the same words after that are a new message.
+func (s *MessageService) forgetAnswered(bot string, said []account.ChatMessage) {
+	s.unconfirmed.Range(func(key, name any) bool {
+		at := slices.IndexFunc(said, func(m account.ChatMessage) bool { return m.RequestID == name })
+		if at >= 0 && slices.ContainsFunc(said[at+1:], func(m account.ChatMessage) bool { return m.Sender == bot }) {
+			s.unconfirmed.CompareAndDelete(key, name)
+		}
+		return true
+	})
 }
 
 // clusterMessage is m of the owner's chat with bot as the hub words a
@@ -597,6 +629,7 @@ func (s *MessageService) clusterConversation(ctx context.Context, org, bot strin
 	if err != nil {
 		return nil, err
 	}
+	s.forgetAnswered(bot, said)
 	entries := make([]message.Entry, 0, len(said))
 	for _, m := range said {
 		entries = append(entries, clusterEntry(m, bot))

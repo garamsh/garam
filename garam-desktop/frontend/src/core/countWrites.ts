@@ -226,6 +226,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   // Asked every so often, and it only takes up what garam answers.
   refreshRegistrations: true,
   personalBotTrouble: true,
+  otherPCBots: true,
   botSwitch: true,
   workspaceKinds: true,
   workspaceDefault: true,

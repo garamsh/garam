@@ -2,6 +2,7 @@ import {
   PersonalBotService,
   RegisteredBotService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as registeredbot from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // The types of what the registered bots take and answer are generated
@@ -11,6 +12,7 @@ export type Registration = registeredbot.Registration;
 export type SeatView = registeredbot.SeatView;
 export type SeatChoice = registeredbot.Choice;
 export type Withheld = registeredbot.Given;
+export type OtherPCBot = app.OtherPCBot;
 export {
   GivenKind as WithheldKind,
   State as RegistrationState,
@@ -66,6 +68,11 @@ export const registeredBotCore = {
   // holds it.
   setBotOn: async (bot: string, on: boolean) =>
     await PersonalBotService.SetOn(bot, on),
+  // The bots garam holds for the owner's other PCs.
+  otherPCBots: async () => (await PersonalBotService.OtherPCs()) ?? [],
+  // Deletes garam's record of one. False where garam did not answer.
+  deleteOtherPCBot: async (grn: string) =>
+    await PersonalBotService.DeleteOtherPC(grn),
   // What garam's record of the personal bots is missing: bots it holds
   // none for, and deleted bots whose record it still holds.
   personalBotTrouble: async () => {

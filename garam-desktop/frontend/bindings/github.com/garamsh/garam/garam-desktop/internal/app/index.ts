@@ -189,6 +189,7 @@ export type {
     OrgKeys,
     OrgPreview,
     OrganizationDecisions,
+    OtherPCBot,
     OwnSkill,
     PersonalBotSwitch,
     PersonalBotTrouble,

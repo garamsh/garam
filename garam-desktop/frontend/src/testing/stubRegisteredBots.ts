@@ -35,6 +35,8 @@ export const stubRegisteredBots: Pick<
   | "botSwitch"
   | "setBotOn"
   | "personalBotTrouble"
+  | "otherPCBots"
+  | "deleteOtherPCBot"
   | "seats"
   | "acceptSeat"
   | "bringSeatBot"
@@ -56,4 +58,6 @@ export const stubRegisteredBots: Pick<
   botSwitch: async () => ({ declared: false, on: false }),
   setBotOn: async (_bot, on) => ({ declared: true, on }),
   personalBotTrouble: async () => ({ undeclared: [], undeleted: [] }),
+  otherPCBots: async () => [],
+  deleteOtherPCBot: async () => true,
 };

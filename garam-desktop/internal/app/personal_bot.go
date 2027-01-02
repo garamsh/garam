@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"os"
@@ -79,6 +81,48 @@ func (s *PersonalBotService) whileOpen(ctx context.Context) (context.Context, co
 	ctx, stop := context.WithCancel(ctx)
 	kept := context.AfterFunc(s.over, stop)
 	return ctx, func() { kept(); stop() }
+}
+
+// OtherPCBot is a bot garam holds for another of the person's PCs.
+type OtherPCBot struct {
+	GRN string `json:"grn"`
+	// Name is what people read as the bot's name.
+	Name string `json:"name"`
+	// PC is what its PC is called, empty where garam has no name.
+	PC string `json:"pc"`
+	// On says that PC last told garam the bot was there.
+	On         bool      `json:"on"`
+	Registered time.Time `json:"registered"`
+}
+
+// OtherPCs answers the bots of the person's other PCs, none while
+// nobody is signed in.
+func (s *PersonalBotService) OtherPCs(ctx context.Context) ([]OtherPCBot, error) {
+	records, err := s.personal.account.OtherPCBots(ctx)
+	if errorx.IsKind(err, errorx.KindUnauthenticated) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	bots := make([]OtherPCBot, 0, len(records))
+	for _, r := range records {
+		bots = append(bots, OtherPCBot{
+			GRN: r.GRN, Name: cmp.Or(r.DisplayName, r.Name), PC: r.PCName, On: r.On, Registered: r.Registered,
+		})
+	}
+	return bots, nil
+}
+
+// DeleteOtherPC has garam delete its record of another PC's bot. It
+// answers false where garam did not answer, so that whether the record
+// is deleted is not known. The bot's folders stay on that PC.
+func (s *PersonalBotService) DeleteOtherPC(ctx context.Context, grn string) (bool, error) {
+	err := s.personal.account.DeleteOtherPCBot(ctx, grn)
+	if errors.Is(err, account.ErrDeletionUnknown) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // PersonalBotSwitch is whether garam answers for a personal bot.

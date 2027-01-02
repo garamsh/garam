@@ -10,6 +10,7 @@ import { declaredAI, useAIWords } from "./botAI";
 import { BotSeatAsk } from "./BotSeatAsk";
 import { BotProfile } from "./BotProfile";
 import { type BotSkillsSource, SkillsOfBot } from "../skills/botSkills";
+import { OtherPCBots } from "./OtherPCBots";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
@@ -119,6 +120,7 @@ export function BotList({
               )
             }
           />
+          <OtherPCBots core={core} />
         </div>
       </>
     );
@@ -216,6 +218,7 @@ export function BotList({
         chat={chat}
         title={t("menu.mybots")}
         above={above}
+        below={<OtherPCBots core={core} />}
         rows={rows}
         chosen={selected}
         choose={open}

@@ -95,6 +95,7 @@ func (n hubNames) List(context.Context) ([]participant.Participant, error) {
 
 // identity is garam's record of the personal bots, by name.
 type identity struct {
+	otherPCs []account.PersonalBot
 	held     map[string]string
 	declared []string
 	// off holds the GRNs switched off and removed the GRNs deleted.
@@ -193,6 +194,12 @@ func (i *identity) PersonalBotRecords(ctx context.Context) ([]account.PersonalBo
 	bots, err := i.PersonalBots(ctx)
 	return append(bots, i.second...), err
 }
+
+func (i *identity) OtherPCBots(context.Context) ([]account.PersonalBot, error) {
+	return i.otherPCs, i.down
+}
+
+func (i *identity) DeleteOtherPCBot(context.Context, string) error { return i.down }
 
 func (i *identity) ReadsNoPC() bool { return i.readsNoPC }
 

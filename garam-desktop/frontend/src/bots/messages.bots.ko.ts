@@ -500,6 +500,16 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "personalBots.undeclared": "garam이 아직 갖고 있지 않은 봇: {names}",
   "personalBots.undeleted":
     "삭제한 봇을 garam이 아직 갖고 있습니다: {names}. 다음 로그인에 지웁니다.",
+  "otherPCs.title": "다른 PC의 봇",
+  "otherPCs.unnamed": "이름 없는 PC",
+  "otherPCs.on": "켜져 있음",
+  "otherPCs.delete": "다른 PC의 {name} 삭제",
+  "otherPCs.what":
+    "{pc}의 이 봇({date} 등록)에 대한 garam의 기록을 지웁니다. 봇은 더는 garam에 로그인할 수 없습니다.",
+  "otherPCs.onNow": "그 PC가 지금 켜져 있습니다.",
+  "otherPCs.left":
+    "봇과 봇의 파일은 그 PC에 남습니다. 그 PC의 앱이 다시 켜지면 봇이 다시 등록될 수 있습니다.",
+  "otherPCs.unknown": "지워졌는지 알 수 없습니다. 목록을 다시 읽었습니다.",
   "botSwitch.readFailed": "스위치를 읽지 못했습니다: {reason}",
   "botSwitch.failed": "바꾸지 못했습니다: {reason}",
   "settings.memoryPages": "기억 페이지",

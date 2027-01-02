@@ -868,6 +868,9 @@ func TestBefore_ARunOfAnEarlierVersionReachesItsProxyAtTheFixedPort(t *testing.T
 	p := newTestProvider(t, own)
 	running(t, p, "one", unisolatedSpec(openBot))
 
+	// An address is held as GitHub is, which takes a task's turn.
+	require.NoError(t, p.BeginTurn(t.Context(), openBot, "task", false))
+
 	_, out := run(t, p, "one", "bash", "-c", `printf %s "$HTTPS_PROXY"`)
 	code, said := run(t, p, "one", guestHelperPath, "egress-connect", netip.AddrPortFrom(publicAddr, 443).String())
 

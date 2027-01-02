@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
@@ -49,7 +51,7 @@ func TestWorkerActs_LeftSaysWhatCouldNotBeLookedAt(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			acts := NewWorkerActs(&leftRuns{unsaved: test.unsaved, read: test.read}, nil, func() {})
+			acts := NewWorkerActs(&leftRuns{unsaved: test.unsaved, read: test.read}, nil, nil, func() {})
 			left, err := acts.Left(t.Context(), "w1")
 			require.NoError(t, err)
 			assert.Equal(t, test.unknown, left.Unknown)
@@ -59,14 +61,14 @@ func TestWorkerActs_LeftSaysWhatCouldNotBeLookedAt(t *testing.T) {
 }
 
 func TestWorkerActs_LeftOfAWorkerWithNoFilesIsRefused(t *testing.T) {
-	acts := NewWorkerActs(&leftRuns{read: worker.ErrState}, nil, func() {})
+	acts := NewWorkerActs(&leftRuns{read: worker.ErrState}, nil, nil, func() {})
 	_, err := acts.Left(t.Context(), "w1")
 	assert.ErrorIs(t, err, worker.ErrState)
 }
 
 func TestWorkerActs_DeleteFilesGoesByWhatWasSeen(t *testing.T) {
 	runs := &leftRuns{}
-	acts := NewWorkerActs(runs, nil, func() {})
+	acts := NewWorkerActs(runs, nil, nil, func() {})
 	require.NoError(t, acts.DeleteFiles(t.Context(), "w1", "seen"))
 	require.NoError(t, acts.DeleteFiles(t.Context(), "w1", ""))
 	assert.Equal(t, []string{"checked seen", "unread"}, runs.did)
@@ -75,4 +77,42 @@ func TestWorkerActs_DeleteFilesGoesByWhatWasSeen(t *testing.T) {
 		runs.refused = refused
 		assert.ErrorIs(t, acts.DeleteFiles(t.Context(), "w1", "seen"), ErrFilesChanged)
 	}
+}
+
+// stepsOf is the steps of a side Bot's messages, by message.
+type stepsOf map[string][]message.Step
+
+func (s stepsOf) Steps(_ context.Context, _, id string, _ int64) (message.StepChanges, error) {
+	steps, ok := s[id]
+	if !ok {
+		return message.StepChanges{}, message.ErrGone
+	}
+	return message.StepChanges{Steps: steps}, nil
+}
+
+type readRuns struct {
+	WorkerRuns
+	detail worker.Detail
+}
+
+func (r readRuns) Read(context.Context, string) (worker.Detail, error) { return r.detail, nil }
+
+func TestWorkerActs_StepsAreThoseOfTheTurnsThatRan(t *testing.T) {
+	began := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	runs := readRuns{detail: worker.Detail{Turns: []worker.Turn{
+		{ID: "t1", Began: began}, {ID: "t2", Began: began}, {ID: "t3"},
+	}}}
+	steps := stepsOf{
+		"t1": {{ID: "a"}}, "t2": {{ID: "a"}, {ID: "b", Parent: "a"}}, "t3": {{ID: "never"}},
+	}
+	acts := NewWorkerActs(runs, &MessageService{}, steps, func() {})
+
+	got, err := acts.Steps(t.Context(), "w1")
+	require.NoError(t, err)
+	assert.Equal(t, []message.Step{{ID: "t1/a"}, {ID: "t2/a"}, {ID: "t2/b", Parent: "t2/a"}}, got)
+
+	delete(steps, "t1")
+	got, err = acts.Steps(t.Context(), "w1")
+	require.NoError(t, err)
+	assert.Empty(t, got, "a bot that is gone holds none")
 }

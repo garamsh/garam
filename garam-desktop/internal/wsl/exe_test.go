@@ -1,8 +1,10 @@
-//go:build linux
+//go:build unix
 
 package wsl_test
 
 import (
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,11 +13,16 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
-func TestExe_HandsNoVariableOfThePersonsIntoADistribution(t *testing.T) {
-	t.Setenv("WSLENV", "PATH/l")
+func TestExe_KeepsTheStartOfWhatAStreamSaysOfItsEnd(t *testing.T) {
+	var said strings.Builder
+	exe := wsl.Exe{Path: "/bin/sh", Said: &said}
 
-	out, err := wsl.Exe{Path: "/bin/sh"}.Run(t.Context(), nil, "-c", "echo [$WSLENV] $WSL_UTF8")
-
+	c, err := exe.Stream("-c", "echo why >&2; head -c 20000 /dev/zero >&2")
 	require.NoError(t, err)
-	assert.Equal(t, "[] 1\n", string(out))
+	_, err = io.ReadAll(c)
+	require.NoError(t, err)
+	require.NoError(t, c.Close())
+
+	assert.True(t, strings.HasPrefix(said.String(), "why\n"))
+	assert.Equal(t, 8<<10, said.Len())
 }

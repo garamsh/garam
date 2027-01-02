@@ -47,7 +47,7 @@ type Distributed struct {
 	Room     func() (int64, error)
 	FullMark string
 
-	answerWithin, lookRoom time.Duration
+	answerWithin, lookRoom, startAgain time.Duration
 }
 
 // Run makes the distribution where there is none and holds it with the
@@ -154,22 +154,44 @@ func (d *Distributed) held(ctx context.Context) error {
 		other, gaveUp, kept = *image.Own, nil, true
 	}
 	if !kept {
-		_, err := d.once(ctx, name, snapshot, image, update.LinuxImage{}, nil, false)
+		_, err := d.start(ctx, name, snapshot, image, update.LinuxImage{}, nil, false, false)
 		return err
 	}
-	answered, err := d.once(ctx, name, snapshot, image, other, nil, true)
+	answered, err := d.start(ctx, name, snapshot, image, other, nil, false, true)
 	if err == nil || answered || ctx.Err() != nil || errors.Is(err, bridge.ErrRuns) || errors.Is(err, ErrNotStopped) {
 		return err
 	}
 	d.Holder.Log.Warn("garam's Linux did not start, and is started with the other programs", "error", err)
-	_, err = d.once(ctx, name, snapshot, other, image, gaveUp, false)
+	// One that ended by itself, as by WSL being shut down, says nothing of
+	// its programs, which a distribution would not try again before the
+	// app's next release.
+	_, err = d.start(ctx, name, snapshot, other, image, gaveUp, !errors.Is(err, ErrStopped), false)
 	return err
+}
+
+// start is once, and once more where the Linux did not start, which WSL
+// may do for a while, as when it is being updated.
+func (d *Distributed) start(ctx context.Context, name, snapshot string, image, beside update.LinuxImage, failed *update.LinuxImage, keep, back bool) (answered bool, err error) {
+	answered, err = d.once(ctx, name, snapshot, image, beside, failed, keep, back)
+	if answered || ctx.Err() != nil || !errors.Is(err, ErrNotStarted) {
+		return answered, err
+	}
+	d.Holder.Log.Warn("garam's Linux did not start, and is started once more", "error", err)
+	select {
+	case <-ctx.Done():
+		return false, err
+	case <-time.After(cmp.Or(d.startAgain, startAgain)):
+	}
+	return d.once(ctx, name, snapshot, image, beside, failed, keep, back)
 }
 
 // once holds one machine with image, and says whether its daemon answered.
 // back has a daemon that does not answer end the Linux, for another try,
-// and failed is what was gone back from.
-func (d *Distributed) once(ctx context.Context, name, snapshot string, image, beside update.LinuxImage, failed *update.LinuxImage, back bool) (answered bool, err error) {
+// and failed is what was gone back from, which keep has kept as not to be
+// tried again.
+func (d *Distributed) once(ctx context.Context, name, snapshot string, image, beside update.LinuxImage, failed *update.LinuxImage, keep, back bool) (answered bool, err error) {
+	// What was gone back to is from before the app's programs.
+	older := failed != nil || image.Passed != nil
 	leave, err := d.Programs.Runs(image)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrNotStarted, err)
@@ -183,7 +205,7 @@ func (d *Distributed) once(ctx context.Context, name, snapshot string, image, be
 	switch {
 	case back:
 		h.within = cmp.Or(d.answerWithin, answerWithin)
-	case failed != nil || image.Passed != nil:
+	case older:
 		h.within, h.patient = cmp.Or(d.answerWithin, answerWithin), true
 	}
 	keeping, stop := context.WithCancel(ctx)
@@ -192,20 +214,49 @@ func (d *Distributed) once(ctx context.Context, name, snapshot string, image, be
 	h.answered = func() {
 		answered = true
 		// The app says that what runs is from before it.
-		if failed != nil || image.Passed != nil {
+		if older {
 			if err := os.WriteFile(d.OlderMark, nil, 0o600); err != nil {
 				h.Log.Warn("it is not kept that older programs of garam's Linux run", "error", err)
 			}
 		}
-		if failed != nil {
+		if failed != nil && keep {
 			if err := d.Programs.Failed(*failed, snapshot); err != nil {
 				h.Log.Warn("the programs of garam's Linux that did not start are tried again", "error", err)
 			}
 		}
 		kept.Go(func() { d.keeps(keeping, image) })
 	}
-	err = h.Run(ctx, d.Machine(name, image, beside))
+	m := &seen{Machine: d.Machine(name, image, beside), folder: of.Folder}
+	err = h.Run(ctx, m)
+	// A distribution's disk does not say whether it runs, so it is said to
+	// be off only once it was ended.
+	if m.ended != nil {
+		// Done is closed by a hold that was lost, whether or not the
+		// ending that followed it was carried out.
+		if stop := m.Stop(); stop != nil {
+			err = errors.Join(err, fmt.Errorf("%w: %w", ErrNotStopped, stop))
+		} else {
+			err = errors.Join(err, m.ended())
+		}
+	}
 	return answered, err
+}
+
+// seen is a Machine of which folder says that it may run from its start.
+type seen struct {
+	Machine
+	folder bridge.Folder
+	ended  func() error
+}
+
+// Start implements Machine.
+func (s *seen) Start(ctx context.Context) error {
+	ended, err := s.folder.Unended()
+	if err != nil {
+		return err
+	}
+	s.ended = ended
+	return s.Machine.Start(ctx)
 }
 
 // keeps has it kept that image answered, which another that brings one

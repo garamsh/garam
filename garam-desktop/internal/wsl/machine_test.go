@@ -293,3 +293,38 @@ func TestMachine_StartsNothingWhereTheImageIsNeitherKeptNorAtHand(t *testing.T) 
 
 	assert.NotContains(t, h.done(), "units")
 }
+
+// A run in a distribution that ended would start it again.
+func TestMachine_RunsNothingInADistributionThatIsNoLongerHeld(t *testing.T) {
+	m, h := machine(t)
+	require.NoError(t, m.Start(t.Context()))
+	h.ends <- struct{}{}
+	<-m.Done()
+
+	_, err := m.Connect(t.Context(), bridge.Port)
+	require.Error(t, err)
+	require.NoError(t, m.TurnOff())
+	require.NoError(t, m.Stop())
+
+	assert.NotContains(t, h.done(), "poweroff")
+	assert.Empty(t, h.ran)
+}
+
+func TestMachine_EndsAfterAnAskingThatIsInFlight(t *testing.T) {
+	m, h := machine(t)
+	require.NoError(t, m.Start(t.Context()))
+	require.NoError(t, m.TurnOff())
+	eventually(t, h, "poweroff")
+	stopped := make(chan error, 1)
+	go func() { stopped <- m.Stop() }()
+
+	select {
+	case <-stopped:
+		t.Fatal("it was said to be stopped while an asking could still start it")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(h.ask)
+
+	require.NoError(t, <-stopped)
+	assert.Equal(t, "terminate "+m.Name, h.done()[len(h.done())-1])
+}

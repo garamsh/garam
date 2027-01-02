@@ -219,3 +219,111 @@ func TestDistributed_TriesNoOtherProgramsWhereAnotherRunsTheLinux(t *testing.T) 
 
 	assert.Len(t, d.starts(), 1)
 }
+
+type failsToStart struct{ Machine }
+
+func (failsToStart) Start(context.Context) error { return errors.New("WSL is being updated") }
+
+func TestDistributed_TriesAStartThatFailedOnceMore(t *testing.T) {
+	d := distributedOf(t, func(string, *linux) {})
+	d.of.older = true
+	d.startAgain = time.Millisecond
+	machine, first := d.Distributed.Machine, true
+	d.Distributed.Machine = func(name string, image, before update.LinuxImage) Machine {
+		m := machine(name, image, before)
+		if first {
+			first = false
+			return failsToStart{m}
+		}
+		return m
+	}
+
+	d.answers(t)
+
+	answered, failed := d.of.said()
+	assert.Equal(t, []string{"app"}, answered)
+	assert.Empty(t, failed)
+}
+
+type endsByItself struct{ Machine }
+
+func (endsByItself) Done() <-chan struct{} {
+	ended := make(chan struct{})
+	close(ended)
+	return ended
+}
+
+// As where WSL was shut down while it started.
+func TestDistributed_KeepsNoProgramsAsFailedForALinuxThatEndedByItself(t *testing.T) {
+	d := distributedOf(t, func(string, *linux) {})
+	d.of.older = true
+	machine, first := d.Distributed.Machine, true
+	d.Distributed.Machine = func(name string, image, before update.LinuxImage) Machine {
+		m := machine(name, image, before)
+		if first {
+			first = false
+			return endsByItself{m}
+		}
+		return m
+	}
+
+	d.answers(t)
+
+	answered, failed := d.of.said()
+	assert.Equal(t, []string{"last"}, answered)
+	assert.Empty(t, failed)
+	assert.FileExists(t, d.OlderMark)
+}
+
+// The disk of a distribution does not say that one runs.
+func TestDistributed_IsNotSaidToBeOffWhereItsLinuxWasNotSeenToEnd(t *testing.T) {
+	d := distributedOf(t, func(string, *linux) {})
+	d.answers(t)
+	require.True(t, d.Holder.Folder.Off(), "one that ended")
+
+	// A holder that was killed.
+	ended, err := d.Holder.Folder.Unended()
+	require.NoError(t, err)
+	assert.False(t, d.Holder.Folder.Off())
+	require.NoError(t, ended())
+
+	d = distributedOf(t, func(_ string, m *linux) { m.unstoppable = true })
+	d.Holder.offLimit, d.Holder.pressAgain = time.Millisecond, time.Millisecond
+	d.startAgain = time.Millisecond
+	machine := d.Distributed.Machine
+	d.Distributed.Machine = func(name string, image, before update.LinuxImage) Machine {
+		return cannotStop{machine(name, image, before)}
+	}
+	ctx, end := context.WithCancel(t.Context())
+	over := make(chan error, 1)
+	go func() { over <- d.Run(ctx) }()
+	require.Eventually(t, func() bool { answered, _ := d.of.said(); return len(answered) > 0 }, soon, time.Millisecond)
+	end()
+
+	require.ErrorIs(t, <-over, ErrNotStopped)
+	assert.False(t, d.Holder.Folder.Off(), "it was said to be off")
+}
+
+// cannotStop is a machine that ends in order and then fails to say that
+// nothing of it runs.
+type cannotStop struct{ Machine }
+
+func (cannotStop) Stop() error { return errors.New("exit 1") }
+
+func TestLook_LeavesAMarkThatAnotherReadsForTheNextLook(t *testing.T) {
+	was := busy
+	t.Cleanup(func() { busy = was })
+	// A mark that cannot be removed.
+	mark := filepath.Join(t.TempDir(), "full")
+	require.NoError(t, os.MkdirAll(filepath.Join(mark, "held"), 0o700))
+	p := &Program{FullMark: mark}
+
+	busy = func(error) bool { return false }
+	_, err := p.look(KeptFree + 1)
+	require.Error(t, err)
+
+	busy = func(error) bool { return true }
+	off, err := p.look(KeptFree + 1)
+	require.NoError(t, err)
+	assert.False(t, off)
+}

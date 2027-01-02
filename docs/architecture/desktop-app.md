@@ -1826,7 +1826,6 @@ developer-mode on|off` under a polkit action of its own, which asks
   that the start was handed no way to run a program of Windows and that
   nothing is mounted but what garam's Linux has under WSL 2. A
   distribution that does not read so, or is not read, is not started.
-  Not built: the start that asks.
 - **On Windows the bridge is held to the account** (ADR-0477). The
   bridge's folder is refused where another account owns it or, for a
   folder that is to be closed, may open it; the system and its
@@ -1844,12 +1843,20 @@ developer-mode on|off` under a polkit action of its own, which asks
   turned off by `systemctl poweroff` and stopped by `wsl --terminate`.
   A start ends a distribution that still runs, as after a holder that
   was killed, and one that garam did not make is read for its mark and
-  neither ended nor given anything of garam's to run. Its disk does not say whether it runs, for WSL keeps that
-  attached while its virtual machine runs.
+  neither ended nor given anything of garam's to run. Once the hold is
+  over no further run is started, as one would start it again. Its disk
+  does not say whether it runs, for WSL keeps that attached while its
+  virtual machine runs, so the holder writes in the bridge's folder that
+  one was started, and takes that away once it has ended it: until then
+  the Linux is not said to be off. An import writes a last file that
+  says it is whole; one without it is not run and is imported anew. A
+  distribution whose disk is in garam's folder and whose mark is of
+  another setup stops the holder, which makes none beside it.
 - **What holds it makes it and goes back** (`internal/holder`). The
   newest distribution that garam made runs, and one is imported from the
   brought system where there is none; none is made beside one that cannot
-  be read. A start that finds the image of the app's programs not kept
+  be read. A start that failed is tried once more, and programs whose
+  Linux ended by itself are not kept as failed. A start that finds the image of the app's programs not kept
   there puts it in. Where the daemon does not answer, the programs give
   way to those that answered last, and the disk's room is watched as on a
   Mac. The holder's lock names a file of its own, for a distribution's
@@ -1861,8 +1868,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   the app's data, and the rest in it, each folder closed to other
   accounts. It is told to end by an event of the person's session, and
   every run it starts ends with it, so a holder that is killed holds no
-  Linux. Not built: the app's start of it and its start at sign-in,
-  following the PC's sleep, and removing all of it.
+  Linux. **Not built,** and each needed before a bot is started on a
+  Windows PC: the app's start of it and its start at sign-in, removing
+  all of it, following the PC's sleep and setting the Linux's clock
+  after it, using the notice of a sign-out or a shutdown, being told to
+  end from another session of the account, and a time limit on WSL's
+  listing, reading and importing.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1961,7 +1972,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   program writes it from its check to the end of its import. The image
   of garam's programs (ADR-0507) is kept by root in the distribution
   and mounted at each start where root finds it whole. **Not built:**
-  the program that holds it, and the app's use of any of it.
+  the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

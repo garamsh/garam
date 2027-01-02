@@ -1,6 +1,7 @@
 package wsl
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -133,7 +134,18 @@ func (d Distributions) Import(ctx context.Context, snapshot string, system io.Re
 		return "", err
 	}
 	if slices.Contains(names, name) {
-		return "", fmt.Errorf("%w: %s", ErrExists, name)
+		// One that an import of this setup did not come to the end of, as
+		// where its holder was killed, holds nothing of the person's.
+		m, whole, err := d.read(ctx, name)
+		if err != nil {
+			return "", err
+		}
+		if whole || m != d.mineBy(id) {
+			return "", fmt.Errorf("%w: %s", ErrExists, name)
+		}
+		if err := d.unregister(ctx, name); err != nil {
+			return "", err
+		}
 	}
 	tarred, err := marked(system, mark{Product: markProduct, Form: markForm, Build: d.build(), Setup: id})
 	if err != nil {
@@ -169,25 +181,59 @@ func (d Distributions) clean(ctx context.Context, name, dir string) error {
 	return os.RemoveAll(dir)
 }
 
-// made says whether name holds the mark of this build on this setup, in a
-// file that root alone writes. It starts the distribution.
-func (d Distributions) made(ctx context.Context, name, id string) (bool, error) {
+// read is the mark of name, in a file that root alone writes, and whether
+// the import that wrote it came to its end. A distribution with no such file
+// has the zero mark. It starts the distribution.
+func (d Distributions) read(ctx context.Context, name string) (m mark, whole bool, err error) {
 	// No quotation mark, which wsl.exe would read for itself.
-	const file = "/" + markFile
+	const file, last = "/" + markFile, "/" + wholeFile
 	out, err := d.WSL.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c",
-		"if test -f "+file+" && test ! -L "+file+" && test $(stat -c %u:%a "+file+") = 0:644; then cat "+file+"; fi")
+		"if test -f "+file+" && test ! -L "+file+" && test $(stat -c %u:%a "+file+") = 0:644; then cat "+file+"; if test -f "+last+"; then echo; echo "+wholeSaid+"; fi; fi")
 	if err != nil {
-		return false, fmt.Errorf("read the mark of %s: %w", name, err)
+		return mark{}, false, fmt.Errorf("read the mark of %s: %w", name, err)
 	}
-	var m mark
-	if json.Unmarshal(out, &m) != nil {
-		return false, nil
+	said, whole := bytes.CutSuffix(out, []byte("\n"+wholeSaid+"\n"))
+	if json.Unmarshal(said, &m) != nil {
+		return mark{}, false, nil
 	}
-	return m == mark{Product: markProduct, Form: markForm, Build: d.build(), Setup: id}, nil
+	return m, whole, nil
 }
 
-// Made answers the names of the distributions that garam made here. With an
-// error it answers those it could read.
+// mineBy is the mark of this build on the setup of id.
+func (d Distributions) mineBy(id string) mark {
+	return mark{Product: markProduct, Form: markForm, Build: d.build(), Setup: id}
+}
+
+// made says whether name holds the mark of this build on this setup, whether
+// or not it was imported to the end: garam made it either way.
+func (d Distributions) made(ctx context.Context, name, id string) (bool, error) {
+	m, _, err := d.read(ctx, name)
+	return err == nil && m == d.mineBy(id), err
+}
+
+// ErrOtherSetup is a distribution in the folder of the disks whose mark is of
+// another setup, as after the file of the setup's identity was lost.
+var ErrOtherSetup = errors.New("a Linux of garam's is of another setup")
+
+// ofAnotherSetup says whether name, with the mark m, is a distribution of
+// this build whose disk is here and that another identity of this setup
+// marked.
+func (d Distributions) ofAnotherSetup(name, id string, m mark) (bool, error) {
+	other := d.mineBy(m.Setup)
+	if d.Locations == nil || m != other || m.Setup == id {
+		return false, nil
+	}
+	at, err := d.Locations(name)
+	if err != nil {
+		return false, fmt.Errorf("find where %s is registered: %w", name, err)
+	}
+	return len(at) == 1 && d.holds(name, at[0]), nil
+}
+
+// Made answers the names of the distributions that garam made here and
+// imported to the end. With an error it answers those it could read. One of
+// another setup with its disk here is an error: it may hold the work, and
+// another made beside it would take its place.
 func (d Distributions) Made(ctx context.Context) ([]string, error) {
 	id, err := d.folder()
 	if err != nil {
@@ -203,10 +249,20 @@ func (d Distributions) Made(ctx context.Context) ([]string, error) {
 		if !d.ours(name) {
 			continue
 		}
-		ok, err := d.made(ctx, name, id)
+		m, whole, err := d.read(ctx, name)
 		failed = errors.Join(failed, err)
-		if ok {
-			made = append(made, name)
+		switch {
+		case err != nil:
+		case m == d.mineBy(id):
+			if whole {
+				made = append(made, name)
+			}
+		default:
+			other, err := d.ofAnotherSetup(name, id, m)
+			failed = errors.Join(failed, err)
+			if other {
+				failed = errors.Join(failed, fmt.Errorf("%w: %s", ErrOtherSetup, name))
+			}
 		}
 	}
 	return made, failed

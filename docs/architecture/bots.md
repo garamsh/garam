@@ -36,7 +36,19 @@ How garam-server stores, wakes and judges these is garam-server's
   ([ADR-0445](./adr/0445-a-bots-engine-is-what-its-declaration-names-and-a-new-bots-default-is-the-servers-setting.md)):
   `claude-code` where it names none, for good. A new bot that names none
   is written with the server's default, which `listModelRoutes` answers
-  as `defaultEngine`. Engine names are open.
+  as `defaultEngine`, only where its cluster reports that it runs that
+  engine for the bot's account and model, and with `claude-code` where
+  not. The form and the bot's page say why, and nothing moves a bot
+  later but its own engine field
+  ([ADR-0526](./adr/0526-a-new-clusters-bot-takes-the-default-engine-only-where-its-cluster-runs-it-and-garam-says-which-engine-takes-skills.md)).
+  Engine names are open.
+- **Decided, not built: garam says of each declared bot whether it takes
+  skills**, `available`, `unavailable` with the reason, or `unknown`, and
+  the window that gives a skill greys the second alone (ADR-0526).
+- **Decided, not built: a turn carries the note of a card apart from
+  what the person wrote, and a bot reads once what was said before** in
+  the conversation of the turn in its hand, as where it was moved to
+  another engine (ADR-0526).
 - **Decided, not built: a bot manages other bots by switches on its
   profile**
   ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)):

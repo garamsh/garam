@@ -390,9 +390,10 @@ class HomeScreen extends StatelessWidget {
     return ListView.builder(
       controller: scroll,
       padding: EdgeInsets.only(
-        bottom: ios
-            ? HomeMeasures.listBottomIos
-            : HomeMeasures.listBottomAndroid,
+        // Clear of a menu that floats over the list.
+        bottom:
+            MediaQuery.paddingOf(context).bottom +
+            (ios ? HomeMeasures.listBottomIos : HomeMeasures.listBottomAndroid),
       ),
       itemCount: rows.length,
       itemBuilder: (context, index) => rows[index](),

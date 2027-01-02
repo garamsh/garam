@@ -241,8 +241,10 @@ class _CoworkScreenState extends State<CoworkScreen> {
               child: ListView.builder(
                 controller: widget.scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(
-                  bottom: ChatRowMeasures.listBottom,
+                padding: EdgeInsets.only(
+                  bottom:
+                      ChatRowMeasures.listBottom +
+                      MediaQuery.paddingOf(context).bottom,
                 ),
                 itemCount: rows.isEmpty ? 1 : rows.length,
                 itemBuilder: (context, index) =>

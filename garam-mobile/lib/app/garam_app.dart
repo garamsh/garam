@@ -36,6 +36,7 @@ class GaramApp extends StatelessWidget {
     this.messages,
     this.startTab = AppTab.home,
     required this.cowork,
+    this.newFrame = false,
     this.now = DateTime.now,
     this.locale,
     this.themeMode = ThemeMode.system,
@@ -71,6 +72,9 @@ class GaramApp extends StatelessWidget {
 
   /// Where Cowork is read from.
   final CoworkPort cowork;
+
+  /// See [TabShell.newFrame].
+  final bool newFrame;
   final DateTime Function() now;
 
   /// Null follows the phone.
@@ -108,6 +112,7 @@ class GaramApp extends StatelessWidget {
         messages: messages,
         startTab: startTab,
         cowork: cowork,
+        newFrame: newFrame,
         now: now,
       ),
     ),

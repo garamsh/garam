@@ -56,7 +56,21 @@ import '../sign_ins/change_notice.dart';
 import '../sign_ins/ways_port.dart';
 import '../sign_ins/ways_screen.dart';
 
-enum AppTab { home, chat, cowork }
+enum AppTab {
+  home,
+  chat,
+  team,
+  cowork;
+
+  /// The tabs of the menu in their order. The new frame's home is the
+  /// Inbox and has the team between chat and Cowork.
+  static List<AppTab> shown(bool newFrame) => [
+    home,
+    chat,
+    if (newFrame) team,
+    cowork,
+  ];
+}
 
 /// The screens of the bottom menu. Each keeps its place while
 /// another is shown; back leads home, then leaves the app.
@@ -69,6 +83,7 @@ class TabShell extends StatefulWidget {
     required this.startTab,
     required this.now,
     required this.cowork,
+    this.newFrame = false,
     this.link,
     this.devices,
     this.notices,
@@ -97,6 +112,10 @@ class TabShell extends StatefulWidget {
 
   /// Whether the menu has Cowork.
   final CoworkPort cowork;
+
+  /// The frame of the new drawings, on only where a test or a picture
+  /// asks: no build turns it on until its screens are all in.
+  final bool newFrame;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -735,6 +754,8 @@ class _TabShellState extends State<TabShell> {
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: overlay,
             child: Scaffold(
+              // The new menu floats, so the screens run under it.
+              extendBody: widget.newFrame,
               body: SafeArea(
                 bottom: false,
                 child: _Below(
@@ -818,6 +839,8 @@ class _TabShellState extends State<TabShell> {
                         onRelink: _relink,
                         linkPrompt: _linkPrompt,
                       ),
+                      // The team's screens are not built yet.
+                      const SizedBox.shrink(),
                       CoworkScreen(
                         port: widget.cowork,
                         now: widget.now,
@@ -831,10 +854,16 @@ class _TabShellState extends State<TabShell> {
               ),
               bottomNavigationBar: BottomMenu(
                 labels: {
-                  AppTab.home: words.tabHome,
-                  AppTab.chat: words.tabChat,
-                  AppTab.cowork: words.tabCowork,
+                  for (final tab in AppTab.shown(widget.newFrame))
+                    tab: switch (tab) {
+                      AppTab.home when widget.newFrame => words.tabInbox,
+                      AppTab.home => words.tabHome,
+                      AppTab.chat => words.tabChat,
+                      AppTab.team => words.tabTeam,
+                      AppTab.cowork => words.tabCowork,
+                    },
                 },
+                floating: widget.newFrame,
                 selected: _tab,
                 onChoose: _choose,
                 inset: _inset(context),

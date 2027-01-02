@@ -45,3 +45,7 @@ func private(folder string) error {
 	}
 	return nil
 }
+
+// Private has folder, and what is made in it, be the account's, the
+// system's and the administrators' alone, whatever the folder above allows.
+func Private(folder string) error { return private(folder) }

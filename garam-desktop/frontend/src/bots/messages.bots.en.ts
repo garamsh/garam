@@ -83,6 +83,9 @@ export const botsEn = {
   "botSecrets.failed": "Couldn’t change it: {reason}",
   "botConnectors.title": "Connectors",
   "botConnectors.none": "No connectors yet.",
+  "botConnectors.organization": "Organization connections",
+  "botConnectors.organizationUnread":
+    "Couldn’t read the organization’s connections: {reason}",
   "botConnectors.takeBackNamed": "Take back {name}",
   "botConnectors.giveFailed": "Couldn’t give it: {reason}",
   "botConnectors.takeBackFailed": "Couldn’t take it back: {reason}",

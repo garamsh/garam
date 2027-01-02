@@ -131,6 +131,10 @@ export const stubHub: HubCore = {
   }),
   giveConnector: async () => {},
   takeBackConnector: async () => {},
+  setConnectorForWorkers: async () => {},
+  workerConnections: async () => [],
+  connectionsKeptFromWorkers: async () => [],
+  setConnectionForWorkers: async () => {},
   startConnectorSignIn: async () => {
     throw new Error("no hub");
   },
@@ -146,6 +150,19 @@ export const stubHub: HubCore = {
     throw new Error("no such worker");
   },
   onWorkersChanged: () => () => {},
+  stopWorker: async () => {},
+  stopWorkers: async () => {},
+  sendAboutWorker: async () => {},
+  deleteWorkerFiles: async () => {},
+  workerLeft: async () => ({
+    unknown: false,
+    bytes: 0,
+    files: null,
+    moreFiles: false,
+    clones: null,
+    checked: "",
+  }),
+  workerSteps: async () => [],
   siteAddresses: async () => [],
   checkSites: async () => [],
   confirmSite: async () => {

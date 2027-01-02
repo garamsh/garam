@@ -409,6 +409,16 @@ again. It links to no PC, and says so on Home and Chat.
   the approved drawings, which `lib/design`'s scale does not hold, each
   named in `lib/design/measures.dart`.
   The font is Pretendard.
+- **A release tag takes the app to TestFlight and Play's internal
+  testing**
+  ([ADR-0524](./adr/0524-a-release-tag-takes-the-phone-app-to-testflight-and-play-internal-testing-signing-and-uploading-in-jobs-of-their-own.md)),
+  by `.github/workflows/mobile-store.yml`, which is not yet run: no
+  store's credential is set, and each store's repository variable
+  (`GARAM_STORE_IOS`, `GARAM_STORE_ANDROID`) is off until it is. It
+  builds as the test build does, signs in the environment
+  `mobile-testing`, and uploads in `mobile-store`, a job that builds
+  nothing and takes the signed app locked. It names no external group, no
+  other track, no review and no publishing.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
   reads its secrets from the environment `mobile-testing` and signs both
@@ -617,6 +627,6 @@ The list of what a viewer may do and what the phone shows are
 
 ## Open questions
 
-- How the iPhone app is signed, and how each is handed to its store.
+- How each app is handed to people outside the stores' internal testing.
 - Whether the cover alone is in time for the picture that Android 11 and
   12 keep of a recent app: not yet seen on a device.

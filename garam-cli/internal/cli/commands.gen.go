@@ -5051,7 +5051,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		Rows:    "tasks",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListTasksRequest(server, path[0], nil)
@@ -5072,10 +5072,11 @@ var apiOperations = []apiOperation{
 			{Name: "links", In: "body", Kind: "strings", Required: false, Help: ""},
 			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
 			{Name: "origin", In: "body", Kind: "string", Required: false, Help: "What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization."},
+			{Name: "madeIn", In: "body", Kind: "string", Required: false, Help: "The ID of the page it is made in, which the caller can write."},
 			{Name: "forOwner", In: "body", Kind: "boolean", Required: false, Help: "Set by a bot whose owner asked it, in their chat, to give the task: `requestedBy` is then the owner its token names."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateTaskRequestWithBody(server, path[0], contentType, body)
 		},
@@ -5084,7 +5085,7 @@ var apiOperations = []apiOperation{
 		ID: "getTask", Method: "GET", Path: "/v1/orgs/{org}/tasks/{task}",
 		Words: []string{"tasks"}, Verb: "get", Short: "Read a task. Requires `iam:task.read`.",
 		Args: []string{"task"}, FromOrg: true,
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetTaskRequest(server, path[0], path[1])
 		},
@@ -5101,7 +5102,7 @@ var apiOperations = []apiOperation{
 			{Name: "accountable", In: "body", Kind: "string", Required: false, Help: "Empty takes it off."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeTaskRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5122,7 +5123,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewConfirmTaskRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5153,7 +5154,7 @@ var apiOperations = []apiOperation{
 			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewMoveTaskRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5181,7 +5182,7 @@ var apiOperations = []apiOperation{
 			{Name: "words", In: "body", Kind: "string", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAnswerTaskQuestionRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -5190,7 +5191,7 @@ var apiOperations = []apiOperation{
 		ID: "withdrawTaskQuestion", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw",
 		Words: []string{"tasks", "questions"}, Verb: "withdraw", Short: "Take back a question nobody answered. Requires `iam:task.write`.",
 		Args: []string{"task", "question"}, FromOrg: true,
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewWithdrawTaskQuestionRequest(server, path[0], path[1], path[2])
 		},
@@ -5253,7 +5254,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewLinkTaskRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5266,7 +5267,7 @@ var apiOperations = []apiOperation{
 			{Name: "link", In: "query", Kind: "string", Required: true, Help: "The link to take off, as `Task.links` has it."},
 			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The task's version as the caller read it."},
 		},
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUnlinkTaskRequest(server, path[0], path[1], nil)
 		},
@@ -5280,7 +5281,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetTaskReadersRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5294,7 +5295,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetTaskHelpersRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5310,7 +5311,7 @@ var apiOperations = []apiOperation{
 			{Name: "replaces", In: "body", Kind: "string", Required: false, Help: "The ID of the live errand this one replaces; absent where the task has none."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGiveTaskToMyBotRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5345,7 +5346,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
+		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.madeIn", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
 		Rows:    "tasks",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListWorkWaitingRequest(server, path[0], nil)
@@ -5359,7 +5360,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
+		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.madeIn", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
 		Rows:    "tasks",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotFinishedTasksRequest(server, path[0], path[1], nil)
@@ -5378,7 +5379,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		Rows:    "tasks",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyTasksRequest(server, nil)
@@ -5393,7 +5394,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "madeIn", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		Rows:    "tasks",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotTasksRequest(server, path[0], path[1], nil)
@@ -5929,6 +5930,21 @@ var apiOperations = []apiOperation{
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewMarkBotInboxRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listPageTasks", Method: "GET", Path: "/v1/orgs/{org}/page-tasks",
+		Words: []string{"page-tasks"}, Verb: "list", Short: "Read the lines of the tasks made in a page. Requires reading the page.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "page", In: "query", Kind: "string", Required: true, Help: "The page's ID."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "title", "status", "assignee.id", "assignee.name", "assignee.bot", "due", "outside"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPageTasksRequest(server, path[0], nil)
 		},
 	},
 	{

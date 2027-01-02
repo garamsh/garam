@@ -1,8 +1,9 @@
-# ADR 0521: A task has up to five helpers who work on it and never finish it, and every organization has Cowork
+# ADR 0521: A task has up to five helpers who never finish it, a document's readers see the line of a task made in it, and every organization has Cowork
 
 > Status: accepted, not built; supersedes ADR-0475 in part (decision 16,
-> and the words "is on or off" wherever another of its decisions has
-> them)
+> the words "is on or off" wherever another of its decisions has them,
+> and "nobody else" of decision 5 for the line of a task made in a
+> page)
 > Date: 2027-01-02
 
 ## Context
@@ -20,11 +21,16 @@ document, teaching a bot from one and the screens drawn for them all
 assume documents, so every one of them would need a second shape for an
 organization without them. No organization in production has it off.
 
+A task is read by who is in it alone (ADR-0475 decision 5), so a
+document's line for another's task is empty, and a document cannot show
+who is doing what.
+
 ## Decision
 
 A task keeps its one assignee, who is responsible for it, and may have
 up to five helpers, people or bots, who work on it and decide nothing
-about it. Every organization has Cowork, with no switch.
+about it. Whoever reads a document sees the line of a task made in it
+and no more of the task. Every organization has Cowork, with no switch.
 
 ### Helpers
 
@@ -50,7 +56,9 @@ about it. Every organization has Cowork, with no switch.
    one task meet the limits that already end such a loop.
 6. **One turn runs for a task and a bot**, where one ran for a task.
    When the task is done, given on or deleted every turn of it stops,
-   and a helper taken off has theirs stopped at once.
+   and a helper taken off has theirs stopped at once. A task given on
+   starts no helper again by itself: a helper bot wakes again at a
+   comment or a question of the new assignee's.
 7. **The errand stays the assignee's.** A person's own bot does a task
    its owner is the assignee of (ADR-0398); a helper who is a person
    sends no bot to it.
@@ -63,12 +71,30 @@ about it. Every organization has Cowork, with no switch.
    who finishes it. It adds helpers where it makes or changes a task,
    and what it reads of a task says who is responsible and who helps.
 
+### The line of a task made in a document
+
+10. **A task is made in a page where its making says so**, by someone
+    who can write that page. It is written once: no later request sets,
+    changes or clears it, and neither a link nor what the task was made
+    from does what it does. So a task given in a chat is not widened by
+    linking a page.
+11. **Whoever reads the page sees the task's line**: its title, its
+    assignee and helpers, its status and its due date. Its text,
+    comments, questions, answers and progress stay with who is in the
+    task.
+12. **The page's rights are asked at every read.** A share that ends or
+    a page that is deleted takes the line away at once. A reader by the
+    public address, a caller who is not signed in and a copy of the page
+    have no line. A personal page's tasks are its owner's alone.
+13. **A bot is a reader too.** A line of a task that holds outside words
+    says so, and the turn that reads it is marked as by any other read.
+
 ### Cowork
 
-10. **The operations that read and set an organization's services are
+14. **The operations that read and set an organization's services are
     removed**, with the refusal `service.off`, the console's switch and
     the link preview's `off`.
-11. **What keeps tasks and documents apart stays**: the base knows no
+15. **What keeps tasks and documents apart stays**: the base knows no
     service, each keeps its own tables, and a service still declares
     what of its own is erased (ADR-0475 decisions 2 and 17).
 
@@ -81,6 +107,8 @@ about it. Every organization has Cowork, with no switch.
   task and the bot.
 - A helper that finishes its part can only say so; the assignee ends the
   work.
+- What a task is called is read by more people than the task, so who
+  makes one in a page is told that.
 - An organization cannot be given tasks without documents.
 - A task made before helpers has none, and nothing is moved.
 
@@ -92,3 +120,5 @@ about it. Every organization has Cowork, with no switch.
 - Tasks with helpers reach the limits on starts where tasks without
   them do not.
 - An organization asks for tasks and refuses documents.
+- Task titles made in pages are found to carry what only the task's
+  people should read.

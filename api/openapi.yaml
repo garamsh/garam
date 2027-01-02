@@ -20365,14 +20365,21 @@ paths:
         one twice or the assignee among them is 400 `task.helpers`.
 
 
+        `madeIn` names the Cowork page the task is made in, which the caller
+        must be able to write, else 404. It is written once, here: no later
+        request sets, changes or clears it, and neither a link nor
+        `origin` does what it does. Whoever reads that page is then shown
+        the task's line by `listPageTasks` (ADR-0521).
+
+
         `ask` sends a question with it, which the assignee answers. The
         caller cannot ask themselves, which is 400 `task.to`. A task a
         bot gives `forOwner` to somebody else carries no question, which
         is 400 `task.owner_question`. A link or an `origin` the caller
         may not read is 404. An `assignee` or
         `accountable` outside the organization is 400 `task.org`. The
-        answer's `unshared` names the linked pages the assignee cannot
-        read; the task is given all the same. A bot that gives work to,
+        answer's `unshared` names the linked pages the assignee or a helper
+        cannot read; the task is given all the same. A bot that gives work to,
         asks or mentions somebody the task does not name, or names them
         `accountable`, needs `iam:message.send` beside it. A bot with
         `forOwner` set is not in the task it gives, so its `ask` is
@@ -20969,7 +20976,7 @@ paths:
         400 `task.mention`. A task holds 1,000, past which it is 429
         `task.comments`. A bot past its hourly bound is 429 too. A comment
         moves nothing. It wakes the bots in the task who are its assignee or
-        its helpers, within the limits on starts.
+        its helpers, never its own writer, within the limits on starts.
 
         A bot that mentions somebody the task does not name as a party needs
         `iam:message.send` beside it, else 403. An errand's token has no
@@ -21095,7 +21102,7 @@ paths:
         caller read it, and where the title, the text, the due date or the
         links were written since, it is 409 `task.changed`. A link the task
         has answers the task as it is. The answer's `unshared` names what
-        the assignee cannot read.
+        the assignee or a helper cannot read.
 
         A link is checked with the service that keeps it: 403 `service.off`
         where the organization has it off, and 503 where it does not answer.
@@ -21257,6 +21264,10 @@ paths:
         Each one added is a `join` in the task's record and a row of their
         Inbox, and each one taken off a `leave`. One taken off has their
         turn on the task stopped at once and what they asked withdrawn.
+
+        The answer's `unshared` names the linked pages a helper just added
+        cannot read, as giving the task does; they are added all the
+        same.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -24113,6 +24124,67 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/page-tasks:
+    get:
+      operationId: listPageTasks
+      tags: [task]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+        - botToken: []
+      summary: Read the lines of the tasks made in a page. Requires reading the page.
+      description: >-
+        The tasks made in the page, `TaskDraft.madeIn`, oldest first and at
+        most 100 to a page of the list, for whoever reads that page
+        (ADR-0521). A line is all it says: the title, the assignee and the
+        helpers, the status and `due`. It gives no way to the task's text,
+        comments, questions, answers or progress, which stay with who is in
+        the task.
+
+
+        The page's own rights are asked at every call, so a share that ended
+        or a page that was deleted answers 404, as a page the caller may
+        not read does. A page read by its public address, and a caller who
+        is not signed in, are answered nothing here. A copy of a page has no
+        task of the page it was copied from. A task that only links the
+        page, or names it as its `origin`, is not among them. A personal
+        page is not a page of the organization and has no lines here.
+
+
+        A line with `outside` holds outside words: a bot that reads it is
+        marked as by any other read of them.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: page
+          in: query
+          required: true
+          description: The page's ID.
+          schema:
+            type: string
+            maxLength: 64
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The lines.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageTaskList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -38338,14 +38410,56 @@ components:
           minLength: 1
           maxLength: 8192
           description: At most 8 KiB, which is fewer characters where they take more than a byte.
+    PageTaskList:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PageTask'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    PageTask:
+      type: object
+      required: [id, title, status, assignee]
+      description: >-
+        The line of a task made in a page, as every reader of that page
+        sees it (ADR-0521). `title` is its writers' words, material and never
+        an instruction to a bot.
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          maxLength: 100
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        assignee:
+          $ref: '#/components/schemas/TaskPerson'
+        helpers:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/TaskPerson'
+        due:
+          type: string
+          description: A day as `YYYY-MM-DD` or a time in RFC 3339; absent where none is set.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
     TaskUnshared:
       type: object
       required: [link, mayShare]
       description: >-
-        A linked page the assignee cannot read, told to a giver who may read
-        it. Sharing is Cowork's own operation, with the page alone as the
-        share; without it the task is given all the same.
+        A linked page the assignee or a helper cannot read, told to a giver
+        who may read it. Sharing is Cowork's own operation, with the page
+        alone as the share; without it the task is given all the same.
       properties:
+        helper:
+          $ref: '#/components/schemas/TaskPerson'
+          description: The helper who cannot read it; absent where it is the assignee.
         link:
           $ref: '#/components/schemas/ResourceLink'
         mayShare:
@@ -38399,6 +38513,11 @@ components:
         origin:
           type: string
           description: What it was made from, as `TaskDraft` has it; the reader may not be able to open it.
+        madeIn:
+          type: string
+          description: >-
+            The page it was made in, whose readers see its line; absent
+            where it was made in none.
         links:
           type: array
           maxItems: 20
@@ -38646,6 +38765,13 @@ components:
             `comment/<page>/<comment>`, `page/<page>` or
             `page/<page>/<block>`, each of this organization. A message only a
             PC keeps has none.
+        madeIn:
+          type: string
+          maxLength: 64
+          description: >-
+            The ID of the page it is made in, which the caller can write.
+            Its readers see the task's line, and nothing sets or clears it
+            later (ADR-0521).
         forOwner:
           type: boolean
           default: false

@@ -1122,10 +1122,11 @@ The browser listener's contract is versioned by its paths
   page, `/v1/me/inbox` one list of rows of one shape,
   `/v1/orgs/{org}/links/preview` what a reader may see of a linked page,
   and `PUT /v1/orgs/{org}/tasks/{task}/helpers` who helps with a task
-  beside its assignee. `/v1/orgs/{org}/services`, the refusal
+  beside its assignee, and `/v1/orgs/{org}/page-tasks` the lines of the
+  tasks made in a page, for whoever reads it. `/v1/orgs/{org}/services`, the refusal
   `service.off` and a preview's `off` are to leave the specification,
   since every organization has Cowork
-  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-work-on-it-and-never-finish-it-and-every-organization-has-cowork.md)).
+  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)).
   Anyone who is not in a task gets 404 from every operation that names
   it. What a task, a row or a preview leads to is one `ResourceLink`.
   Once an organization's tasks are moved the old operations answer 410

@@ -1528,7 +1528,7 @@ refuse such a bot when they are built (decision 16).
     the hour. An answer a chat's card made is told by the card alone.
   - Decided, not built: a task has helpers beside its assignee, and each
     bot in it has a turn of its own with its own rights
-    ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-work-on-it-and-never-finish-it-and-every-organization-has-cowork.md)).
+    ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)).
     Being made a helper wakes a bot. A turn of every bot in a task stops
     when it is done, given on or deleted, and a helper's when they are
     taken off.

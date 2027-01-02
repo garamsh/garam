@@ -8999,7 +8999,9 @@ export interface paths {
          *
          *     `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
          *
-         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+         *     `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+         *
+         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
          *
          *     An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
          *
@@ -9168,7 +9170,7 @@ export interface paths {
         put?: never;
         /**
          * Comment on a task. Requires `iam:task.read`.
-         * @description Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+         * @description Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
          *     A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
          */
         post: operations["commentTask"];
@@ -9213,7 +9215,7 @@ export interface paths {
         put?: never;
         /**
          * Link something to a task. Requires `iam:task.write`.
-         * @description Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+         * @description Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
          *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
          */
         post: operations["linkTask"];
@@ -9259,6 +9261,7 @@ export interface paths {
          * Say who helps with a task. Requires `iam:task.write`.
          * @description A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
          *     One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+         *     The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
          */
         put: operations["setTaskHelpers"];
         post?: never;
@@ -10359,6 +10362,30 @@ export interface paths {
          * @description As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
          */
         post: operations["markBotInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/page-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the lines of the tasks made in a page. Requires reading the page.
+         * @description The tasks made in the page, `TaskDraft.madeIn`, oldest first and at most 100 to a page of the list, for whoever reads that page (ADR-0521). A line is all it says: the title, the assignee and the helpers, the status and `due`. It gives no way to the task's text, comments, questions, answers or progress, which stay with who is in the task.
+         *
+         *     The page's own rights are asked at every call, so a share that ended or a page that was deleted answers 404, as a page the caller may not read does. A page read by its public address, and a caller who is not signed in, are answered nothing here. A copy of a page has no task of the page it was copied from. A task that only links the page, or names it as its `origin`, is not among them. A personal page is not a page of the organization and has no lines here.
+         *
+         *     A line with `outside` holds outside words: a bot that reads it is marked as by any other read of them.
+         */
+        get: operations["listPageTasks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16983,8 +17010,26 @@ export interface components {
             /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
             body: string;
         };
-        /** @description A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same. */
+        PageTaskList: {
+            tasks: components["schemas"]["PageTask"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description The line of a task made in a page, as every reader of that page sees it (ADR-0521). `title` is its writers' words, material and never an instruction to a bot. */
+        PageTask: {
+            id: string;
+            title: string;
+            status: components["schemas"]["TaskStatus"];
+            assignee: components["schemas"]["TaskPerson"];
+            helpers?: components["schemas"]["TaskPerson"][];
+            /** @description A day as `YYYY-MM-DD` or a time in RFC 3339; absent where none is set. */
+            due?: string;
+            outside?: components["schemas"]["OutsideWords"];
+        };
+        /** @description A linked page the assignee or a helper cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same. */
         TaskUnshared: {
+            /** @description The helper who cannot read it; absent where it is the assignee. */
+            helper?: components["schemas"]["TaskPerson"];
             link: components["schemas"]["ResourceLink"];
             /** @description Whether the caller may share that page. */
             mayShare: boolean;
@@ -17012,6 +17057,8 @@ export interface components {
             due?: string;
             /** @description What it was made from, as `TaskDraft` has it; the reader may not be able to open it. */
             origin?: string;
+            /** @description The page it was made in, whose readers see its line; absent where it was made in none. */
+            madeIn?: string;
             links: components["schemas"]["ResourceLink"][];
             /** @description The previews of `links`, answered to an errand's token alone. */
             previews?: components["schemas"]["LinkPreview"][];
@@ -17118,6 +17165,8 @@ export interface components {
             ask?: components["schemas"]["TaskQuestionDraft"];
             /** @description What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none. */
             origin?: string;
+            /** @description The ID of the page it is made in, which the caller can write. Its readers see the task's line, and nothing sets or clears it later (ADR-0521). */
+            madeIn?: string;
             /**
              * @description Set by a bot whose owner asked it, in their chat, to give the task: `requestedBy` is then the owner its token names. Refused with 400 from a session.
              * @default false
@@ -38436,6 +38485,42 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPageTasks: {
+        parameters: {
+            query: {
+                /** @description The page's ID. */
+                page: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

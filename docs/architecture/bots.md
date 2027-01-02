@@ -460,7 +460,7 @@ How garam-server stores, wakes and judges these is garam-server's
   whether the bot's Cowork is on or off.
   Decided, not built: every organization has Cowork, and a task may
   have up to five helpers
-  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-work-on-it-and-never-finish-it-and-every-organization-has-cowork.md)),
+  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)),
   whom `give_task` and `update_task` name and `read_task` and
   `list_tasks` answer beside who is responsible.
 

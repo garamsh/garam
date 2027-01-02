@@ -13738,6 +13738,31 @@ type OwnershipTransfer struct {
 // PCID An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
 type PCID = string
 
+// PageTask The line of a task made in a page, as every reader of that page sees it (ADR-0521). `title` is its writers' words, material and never an instruction to a bot.
+type PageTask struct {
+	// Assignee A person, a bot, or the seat of a member's bot, as a task names one.
+	Assignee TaskPerson `json:"assignee"`
+
+	// Due A day as `YYYY-MM-DD` or a time in RFC 3339; absent where none is set.
+	Due     *string       `json:"due,omitempty"`
+	Helpers *[]TaskPerson `json:"helpers,omitempty"`
+	Id      string        `json:"id"`
+
+	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
+	Outside *OutsideWords `json:"outside,omitempty"`
+
+	// Status Where the work stands. `review` waits on a person and `waiting` on something outside.
+	Status TaskStatus `json:"status"`
+	Title  string     `json:"title"`
+}
+
+// PageTaskList defines model for PageTaskList.
+type PageTaskList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string    `json:"nextPageToken,omitempty"`
+	Tasks         []PageTask `json:"tasks"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	// CurrentPassword Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
@@ -15475,6 +15500,9 @@ type Task struct {
 	Last  TaskMove       `json:"last"`
 	Links []ResourceLink `json:"links"`
 
+	// MadeIn The page it was made in, whose readers see its line; absent where it was made in none.
+	MadeIn *string `json:"madeIn,omitempty"`
+
 	// MayErrand Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.
 	MayErrand *TaskMayErrand `json:"mayErrand,omitempty"`
 
@@ -15678,6 +15706,9 @@ type TaskDraft struct {
 	// Id Drawn by the maker, so that the same request sent again makes no second task.
 	Id    openapi_types.UUID `json:"id"`
 	Links *[]ResourceLink    `json:"links,omitempty"`
+
+	// MadeIn The ID of the page it is made in, which the caller can write. Its readers see the task's line, and nothing sets or clears it later (ADR-0521).
+	MadeIn *string `json:"madeIn,omitempty"`
 
 	// Origin What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none.
 	Origin *string `json:"origin,omitempty"`
@@ -16029,8 +16060,11 @@ type TaskStage string
 // TaskStatus Where the work stands. `review` waits on a person and `waiting` on something outside.
 type TaskStatus string
 
-// TaskUnshared A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
+// TaskUnshared A linked page the assignee or a helper cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
 type TaskUnshared struct {
+	// Helper The helper who cannot read it; absent where it is the assignee.
+	Helper *TaskPerson `json:"helper,omitempty"`
+
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
 	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
@@ -17670,6 +17704,18 @@ type GetOperatorDelegationParams struct {
 type WriteOperatorDelegationParams struct {
 	// ContractVersion Must be `operation-authority.v1` (ADR-0079); any other value is refused with 400 naming it.
 	ContractVersion ContractVersion `json:"Garam-Contract-Version"`
+}
+
+// ListPageTasksParams defines parameters for ListPageTasks.
+type ListPageTasksParams struct {
+	// Page The page's ID.
+	Page string `form:"page" json:"page"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ExplainPermissionParams defines parameters for ExplainPermission.
@@ -24277,6 +24323,17 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/operators/{operator}/manager (the `SetOperatorManager` operationId).
 	SetOperatorManager(ctx context.Context, org Org, operatorSlug OperatorSlug, body SetOperatorManagerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPageTasks Read the lines of the tasks made in a page. Requires reading the page.
+	//
+	// The tasks made in the page, `TaskDraft.madeIn`, oldest first and at most 100 to a page of the list, for whoever reads that page (ADR-0521). A line is all it says: the title, the assignee and the helpers, the status and `due`. It gives no way to the task's text, comments, questions, answers or progress, which stay with who is in the task.
+	//
+	// The page's own rights are asked at every call, so a share that ended or a page that was deleted answers 404, as a page the caller may not read does. A page read by its public address, and a caller who is not signed in, are answered nothing here. A copy of a page has no task of the page it was copied from. A task that only links the page, or names it as its `origin`, is not among them. A personal page is not a page of the organization and has no lines here.
+	//
+	// A line with `outside` holds outside words: a bot that reads it is marked as by any other read of them.
+	//
+	// Corresponds with GET /v1/orgs/{org}/page-tasks (the `ListPageTasks` operationId).
+	ListPageTasks(ctx context.Context, org Org, params *ListPageTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CheckPermissionsWithBody Ask whether the signed-in caller may take each of a list of actions. Requires membership.
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
@@ -26163,7 +26220,9 @@ type ClientInterface interface {
 	//
 	// `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+	//
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 	//
@@ -26182,7 +26241,9 @@ type ClientInterface interface {
 	//
 	// `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+	//
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 	//
@@ -26236,7 +26297,7 @@ type ClientInterface interface {
 
 	// CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes any type of body and a specified content type.
@@ -26246,7 +26307,7 @@ type ClientInterface interface {
 
 	// CommentTask Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes a body of the `application/json` content type.
@@ -26332,6 +26393,7 @@ type ClientInterface interface {
 	//
 	// A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 	// One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+	// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -26342,6 +26404,7 @@ type ClientInterface interface {
 	//
 	// A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 	// One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+	// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -26357,7 +26420,7 @@ type ClientInterface interface {
 
 	// LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes any type of body and a specified content type.
@@ -26367,7 +26430,7 @@ type ClientInterface interface {
 
 	// LinkTask Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -37815,6 +37878,27 @@ func (c *Client) SetOperatorManager(ctx context.Context, org Org, operatorSlug O
 	return c.Client.Do(req)
 }
 
+// ListPageTasks Read the lines of the tasks made in a page. Requires reading the page.
+//
+// The tasks made in the page, `TaskDraft.madeIn`, oldest first and at most 100 to a page of the list, for whoever reads that page (ADR-0521). A line is all it says: the title, the assignee and the helpers, the status and `due`. It gives no way to the task's text, comments, questions, answers or progress, which stay with who is in the task.
+//
+// The page's own rights are asked at every call, so a share that ended or a page that was deleted answers 404, as a page the caller may not read does. A page read by its public address, and a caller who is not signed in, are answered nothing here. A copy of a page has no task of the page it was copied from. A task that only links the page, or names it as its `origin`, is not among them. A personal page is not a page of the organization and has no lines here.
+//
+// A line with `outside` holds outside words: a bot that reads it is marked as by any other read of them.
+//
+// Corresponds with GET /v1/orgs/{org}/page-tasks (the `ListPageTasks` operationId).
+func (c *Client) ListPageTasks(ctx context.Context, org Org, params *ListPageTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPageTasksRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CheckPermissionsWithBody Ask whether the signed-in caller may take each of a list of actions. Requires membership.
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
@@ -41698,7 +41782,9 @@ func (c *Client) ListTasks(ctx context.Context, org Org, params *ListTasksParams
 //
 // `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 //
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+//
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 //
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 //
@@ -41727,7 +41813,9 @@ func (c *Client) CreateTaskWithBody(ctx context.Context, org Org, contentType st
 //
 // `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 //
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+//
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 //
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 //
@@ -41841,7 +41929,7 @@ func (c *Client) ListTaskComments(ctx context.Context, org Org, taskID TaskID, p
 
 // CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 // A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes any type of body and a specified content type.
@@ -41861,7 +41949,7 @@ func (c *Client) CommentTaskWithBody(ctx context.Context, org Org, taskID TaskID
 
 // CommentTask Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 // A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes a body of the `application/json` content type.
@@ -42037,6 +42125,7 @@ func (c *Client) GiveTaskToMyBot(ctx context.Context, org Org, taskID TaskID, bo
 //
 // A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 // One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 //
 // Takes any type of body and a specified content type.
 //
@@ -42057,6 +42146,7 @@ func (c *Client) SetTaskHelpersWithBody(ctx context.Context, org Org, taskID Tas
 //
 // A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 // One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -42092,7 +42182,7 @@ func (c *Client) UnlinkTask(ctx context.Context, org Org, taskID TaskID, params 
 
 // LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes any type of body and a specified content type.
@@ -42112,7 +42202,7 @@ func (c *Client) LinkTaskWithBody(ctx context.Context, org Org, taskID TaskID, c
 
 // LinkTask Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes a body of the `application/json` content type.
@@ -65212,6 +65302,87 @@ func NewSetOperatorManagerRequestWithBody(server string, org Org, operatorSlug O
 	return req, nil
 }
 
+// NewListPageTasksRequest constructs an http.Request for the ListPageTasks method
+func NewListPageTasksRequest(server string, org Org, params *ListPageTasksParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/page-tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCheckPermissionsRequest calls the generic CheckPermissions builder with application/json body
 func NewCheckPermissionsRequest(server string, org Org, body CheckPermissionsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -81252,6 +81423,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/operators/{operator}/manager (the `SetOperatorManager` operationId).
 	SetOperatorManagerWithResponse(ctx context.Context, org Org, operatorSlug OperatorSlug, body SetOperatorManagerJSONRequestBody, reqEditors ...RequestEditorFn) (*SetOperatorManagerResponse, error)
 
+	// ListPageTasksWithResponse Read the lines of the tasks made in a page. Requires reading the page.
+	//
+	// The tasks made in the page, `TaskDraft.madeIn`, oldest first and at most 100 to a page of the list, for whoever reads that page (ADR-0521). A line is all it says: the title, the assignee and the helpers, the status and `due`. It gives no way to the task's text, comments, questions, answers or progress, which stay with who is in the task.
+	//
+	// The page's own rights are asked at every call, so a share that ended or a page that was deleted answers 404, as a page the caller may not read does. A page read by its public address, and a caller who is not signed in, are answered nothing here. A copy of a page has no task of the page it was copied from. A task that only links the page, or names it as its `origin`, is not among them. A personal page is not a page of the organization and has no lines here.
+	//
+	// A line with `outside` holds outside words: a bot that reads it is marked as by any other read of them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/page-tasks (the `ListPageTasks` operationId).
+	ListPageTasksWithResponse(ctx context.Context, org Org, params *ListPageTasksParams, reqEditors ...RequestEditorFn) (*ListPageTasksResponse, error)
+
 	// CheckPermissionsWithBodyWithResponse Ask whether the signed-in caller may take each of a list of actions. Requires membership.
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
@@ -83286,7 +83470,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+	//
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 	//
@@ -83305,7 +83491,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+	//
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 	//
@@ -83365,7 +83553,7 @@ type ClientWithResponsesInterface interface {
 
 	// CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -83375,7 +83563,7 @@ type ClientWithResponsesInterface interface {
 
 	// CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -83465,6 +83653,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 	// One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+	// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -83475,6 +83664,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 	// One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+	// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -83492,7 +83682,7 @@ type ClientWithResponsesInterface interface {
 
 	// LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -83502,7 +83692,7 @@ type ClientWithResponsesInterface interface {
 
 	// LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -115213,6 +115403,89 @@ func (r SetOperatorManagerResponse) ContentType() string {
 	return ""
 }
 
+// ListPageTasksResponse200Headers the declared response headers of an HTTP 200 response for ListPageTasks
+type ListPageTasksResponse200Headers struct {
+	GaramOutsideLeftOut *int
+}
+
+type ListPageTasksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PageTaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListPageTasksResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPageTasksResponse) GetJSON200() *PageTaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListPageTasksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPageTasksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPageTasksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListPageTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPageTasksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPageTasksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPageTasksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPageTasksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPageTasksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CheckPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -138691,6 +138964,25 @@ func (c *ClientWithResponses) SetOperatorManagerWithResponse(ctx context.Context
 	return ParseSetOperatorManagerResponse(rsp)
 }
 
+// ListPageTasksWithResponse Read the lines of the tasks made in a page. Requires reading the page.
+//
+// The tasks made in the page, `TaskDraft.madeIn`, oldest first and at most 100 to a page of the list, for whoever reads that page (ADR-0521). A line is all it says: the title, the assignee and the helpers, the status and `due`. It gives no way to the task's text, comments, questions, answers or progress, which stay with who is in the task.
+//
+// The page's own rights are asked at every call, so a share that ended or a page that was deleted answers 404, as a page the caller may not read does. A page read by its public address, and a caller who is not signed in, are answered nothing here. A copy of a page has no task of the page it was copied from. A task that only links the page, or names it as its `origin`, is not among them. A personal page is not a page of the organization and has no lines here.
+//
+// A line with `outside` holds outside words: a bot that reads it is marked as by any other read of them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/page-tasks (the `ListPageTasks` operationId).
+func (c *ClientWithResponses) ListPageTasksWithResponse(ctx context.Context, org Org, params *ListPageTasksParams, reqEditors ...RequestEditorFn) (*ListPageTasksResponse, error) {
+	rsp, err := c.ListPageTasks(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPageTasksResponse(rsp)
+}
+
 // CheckPermissionsWithBodyWithResponse Ask whether the signed-in caller may take each of a list of actions. Requires membership.
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
@@ -141927,7 +142219,9 @@ func (c *ClientWithResponses) ListTasksWithResponse(ctx context.Context, org Org
 //
 // `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 //
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+//
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 //
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 //
@@ -141952,7 +142246,9 @@ func (c *ClientWithResponses) CreateTaskWithBodyWithResponse(ctx context.Context
 //
 // `helpers` names up to five who work on it beside the assignee (ADR-0521). Each is asked about as `assignee` is: one outside the organization is 400 `task.org`, a bot that names one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on it is decided for that bot by itself. More than five, one twice or the assignee among them is 400 `task.helpers`.
 //
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// `madeIn` names the Cowork page the task is made in, which the caller must be able to write, else 404. It is written once, here: no later request sets, changes or clears it, and neither a link nor `origin` does what it does. Whoever reads that page is then shown the task's line by `listPageTasks` (ADR-0521).
+//
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee or a helper cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 //
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
 //
@@ -142048,7 +142344,7 @@ func (c *ClientWithResponses) ListTaskCommentsWithResponse(ctx context.Context, 
 
 // CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 // A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -142064,7 +142360,7 @@ func (c *ClientWithResponses) CommentTaskWithBodyWithResponse(ctx context.Contex
 
 // CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, within the limits on starts.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing. It wakes the bots in the task who are its assignee or its helpers, never its own writer, within the limits on starts.
 // A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -142208,6 +142504,7 @@ func (c *ClientWithResponses) GiveTaskToMyBotWithResponse(ctx context.Context, o
 //
 // A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 // One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -142224,6 +142521,7 @@ func (c *ClientWithResponses) SetTaskHelpersWithBodyWithResponse(ctx context.Con
 //
 // A task has one assignee, who is responsible for it, and up to five helpers, people or bots (ADR-0521). Who may give the task on sets the list, and a helper may send the list without themselves and change nothing else; anyone else is 403 `task.party`. `version` is the task's as the caller read it, and where the helpers were written since, it is 409 `task.changed`. The list takes the place of the one there was: more than five, one twice or the assignee among them is 400 `task.helpers`, and one outside the organization 400 `task.org`.
 // One added is asked about as an assignee is: a bot adding one the task does not name needs `iam:message.send` beside it, and whether a bot among them starts on the task is decided for that bot by itself. Each one added is a `join` in the task's record and a row of their Inbox, and each one taken off a `leave`. One taken off has their turn on the task stopped at once and what they asked withdrawn.
+// The answer's `unshared` names the linked pages a helper just added cannot read, as giving the task does; they are added all the same.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -142253,7 +142551,7 @@ func (c *ClientWithResponses) UnlinkTaskWithResponse(ctx context.Context, org Or
 
 // LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -142269,7 +142567,7 @@ func (c *ClientWithResponses) LinkTaskWithBodyWithResponse(ctx context.Context, 
 
 // LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee or a helper cannot read.
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -168613,6 +168911,80 @@ func ParseSetOperatorManagerResponse(rsp *http.Response) (*SetOperatorManagerRes
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListPageTasksResponse parses an HTTP response from a ListPageTasksWithResponse call
+func ParseListPageTasksResponse(rsp *http.Response) (*ListPageTasksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPageTasksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PageTaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListPageTasksResponse200Headers
+		if values := rsp.Header.Values("Garam-Outside-Left-Out"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Outside-Left-Out", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.GaramOutsideLeftOut = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

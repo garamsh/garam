@@ -782,6 +782,7 @@ type EngineDownload struct {
 // Why the fetch of an engine failed.
 const (
 	EngineFailureNetwork    = "network"
+	EngineFailureRefused    = "refused"
 	EngineFailureNoSpace    = "noSpace"
 	EngineFailureUnverified = "unverified"
 	EngineFailureFailed     = "failed"

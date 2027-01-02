@@ -52,7 +52,7 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	if apart {
 		return s.converseGiven(ctx, task, given)
 	}
-	name, err := s.repository.ChatConversation(ctx, task.Bot, rand.Text())
+	name, err := s.repository.ChatConversation(ctx, task.Message.Chat, rand.Text())
 	if err != nil {
 		return err
 	}

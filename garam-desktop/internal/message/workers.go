@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -86,7 +87,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 	}
 	m := running.Message
 	stands := TurnStands{
-		Chat: bot, Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
+		Chat: cmp.Or(m.Chat, bot), Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {

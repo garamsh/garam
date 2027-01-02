@@ -32,6 +32,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
@@ -151,7 +152,8 @@ func main() {
 	}
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, app.HubParts{
+	clouds := cloudkey.New(os.UserHomeDir, time.Now)
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, clouds, app.HubParts{
 		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
 		EgressLinux: linuxEgress,
 	}, notices{
@@ -362,6 +364,12 @@ func main() {
 			linux: linux.follower}
 		keeper = linuxKept
 	}
+	// The bots of a Mac run in its Linux, whose daemon fetches the engines
+	// and says which it holds.
+	engines, fetcher := engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}), app.EngineFetcher(nil)
+	if linux != nil {
+		engines, fetcher = engine.NewFetchedService(app.HeldEngines(local)), local
+	}
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -383,14 +391,15 @@ func main() {
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
 			})),
-			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, local.RunsKeyModels, os.UserHomeDir)),
+			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, clouds, local)),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}))),
+			app.Bound(app.NewEngineService(engines)),
+			app.Bound(app.NewEngineFetchService(fetcher)),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
@@ -415,7 +424,7 @@ func main() {
 			})),
 			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets, hub.Addresses), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: keeper, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: keeper, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged, cloud: clouds}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
@@ -659,7 +668,7 @@ type notices struct {
 // operating system's user as the owner and the egress gateway in
 // egressDir, and opens the personal Cowork kept beside it. It answers
 // the folder the automations are kept in, beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, skills app.HubParts,
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, clouds *cloudkey.Keys, skills app.HubParts,
 	notify notices,
 ) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
@@ -700,7 +709,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	hub, err := app.NewHub(ctx, db, personName(runtime.GOOS, current), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Foundry: app.FoundryOf(os.UserHomeDir),
+		Cloud:   app.CloudOf(os.UserHomeDir, clouds),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, InboxMarks: inboxsqlite.New(db), HeldTasks: cowork, Comments: cowork, Automations: automations,

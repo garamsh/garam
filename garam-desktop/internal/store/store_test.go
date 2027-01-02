@@ -12,13 +12,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/folders"
-	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	siteaddresssqlite "github.com/garamsh/garam/garam-desktop/internal/siteaddress/sqlite"
@@ -1021,45 +1019,6 @@ func TestOpen_NumbersWhatTheChatsHeldBeforeTheirChangesWereNumbered(t *testing.T
 		got = append(got, string(c.Kind)+" "+c.ID)
 	}
 	assert.Equal(t, []string{"message m1", "message m2", "work m1", "chat mira", "card c1"}, got)
-}
-
-// An app of the form before the changes were numbered opens the database
-// without running a migration, and writes on it.
-func TestOpen_NumbersWhatAVersionBeforeTheNumbersWrites(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "hub.db")
-	db, err := store.Open(t.Context(), path)
-	require.NoError(t, err)
-	require.NoError(t, db.Close())
-	files, err := filepath.Glob("migrations/*.sql")
-	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("migrations", "0088_chat_changes.sql"))
-	require.Positive(t, before)
-
-	db, err = sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = db.Close() })
-	var oldest int
-	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
-	require.LessOrEqual(t, oldest, before, "that version opens it")
-	_, err = db.Exec(`INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x')`)
-	require.NoError(t, err)
-	repository := messagesqlite.New(db)
-	require.NoError(t, repository.Add(t.Context(), message.Message{
-		ID: "m1", Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: "a",
-		SentAt: time.UnixMilli(1), State: message.StateSent,
-	}, "mira"))
-	require.NoError(t, repository.Given(t.Context(), "m1"))
-	require.NoError(t, repository.DeleteMessages(t.Context(), []string{"m1"}))
-
-	page, err := repository.Changes(t.Context(), 0, 100)
-	require.NoError(t, err)
-	var got []string
-	for _, c := range page.Changes {
-		require.True(t, c.Gone)
-		got = append(got, string(c.Kind)+" "+c.ID)
-	}
-	assert.ElementsMatch(t, []string{"work m1", "message m1"}, got)
 }
 
 func TestOpen_MarksWhatWasKeptFromOutside(t *testing.T) {

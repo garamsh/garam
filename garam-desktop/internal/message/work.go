@@ -33,6 +33,8 @@ type Work struct {
 	// Message is the message the bot does it for.
 	Message string `json:"message"`
 	Bot     string `json:"bot"`
+	// Chat is the chat the message is in, empty for a message in none.
+	Chat string `json:"chat,omitempty"`
 	// Name is what the bot named it, empty for none, and Done and Total
 	// how many of its parts are done of how many, where the bot said.
 	Name      string     `json:"name"`

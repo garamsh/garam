@@ -648,6 +648,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   is used again, so a secret added later is not the one picked. It is lent
   no model key: as long as it is there it reaches its bot's model by its
   bot's LLM socket, as an errand does, and its use counts as the bot's.
+  Where that bot's key is Bedrock's or Vertex AI's, it is given a copy of
+  that key instead, as an errand's Bot is.
   **Not built:** what runs a worker's turns, so the hub is told of none
   and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
@@ -849,19 +851,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot writes its stand-in where the site reads it (sluice ADR 0036). A
   gateway in garam's Linux of another release than the app's is given no
   such word, which one before it would refuse the table for, and no
-  secret of a header.
-  The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
-  ADR 0137) is one too, at the resource's host below `/anthropic`. Its
-  value and its models are read from the owner's settings of Claude Code
-  each time the table is set, and `hub.db` keeps its host alone, with the
-  models of when it was chosen; the keyring holds none. Its row is an
-  `anthropic` key's whose `cloud` is `foundry`, so that a version that
-  knows no cloud has its bots wait for the value. `UseFoundry` makes and
-  gives it, and of another resource changes the row in place, `Add`
-  refuses it, and `LeaveFoundry` removes it. A bot given an Anthropic key
-  of its own has no copy of it, whether that key can be used or not.
-  `Foundry`, which the page asks, has the table set again where the
-  settings changed. Settings that name another resource or none leave the
+  secret of a header, so no key of Bedrock or Vertex AI.
+  The key of the owner's cloud (bot ADR 0137) is one too of a Foundry
+  resource, at the resource's host below `/anthropic`. One of Bedrock or
+  Vertex AI is a secret of kind `http` for the cloud's one host and the
+  path of its models, which says the header `Authorization` with the
+  scheme `Bearer`, so that it is put in there alone, and that host is on
+  the bot's list of hosts. The value and the models are read from the
+  owner's settings of Claude Code, or the value from
+  `internal/cloudkey/`, each time the table is set. `hub.db` keeps the
+  host and the AWS profile's name or Vertex AI's project alone, with the
+  models of when it was chosen; the keyring holds none. Its row is an `anthropic` key's whose
+  `cloud` names the cloud, so that a version that knows none has its
+  bots wait for the value. `UseCloud` makes and gives it, and of another
+  cloud changes the row in place, `Add` refuses it, and `LeaveCloud`
+  removes it. A bot given an Anthropic key of its own has no copy of it,
+  whether that key can be used or not. `Cloud`, which the page asks, has
+  the table set again where the settings or the key changed. Settings
+  that name another cloud or none, and a sign-in that ended, leave the
   bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
   secrets and of the services this PC's settings name, as
@@ -1733,7 +1740,9 @@ refuse such a bot when they are built (decision 16).
     of its settings stops it for a moment.
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
-    is reached. The list of keys is there before the Bot is declared.
+    is reached. The list of keys is there before the Bot is declared. A
+    key of Bedrock or Vertex AI is not reached by that socket: the Bot is
+    given a copy of it, and has no link.
   - An errand's Bot is deleted with its folders and conversations, for
     good: they are not the owner's record, so none goes to the trash or
     is listed as a deleted bot's folder. A daemon that removes no folders
@@ -1850,7 +1859,12 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-Switched on, a bot has one task at a time and one chat.
+What is built gives a bot one task at a time and shows it one chat. The
+hub keeps each chat as a row of its own, a bot's first under the bot's
+ID, and each message, question and change says its chat. It can begin a
+further chat by the chat's first message, named by that message's first
+words until the bot names its first work, and it puts the answer of an
+organization's call into the chat that asked for it. The app begins none.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,

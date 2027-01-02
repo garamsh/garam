@@ -395,6 +395,8 @@ const signedOut: Partial<Core> = {
       hosts: null,
       models: [],
       keylessKnown: false,
+      fetched: false,
+      unfetchable: false,
       missing: [],
       elsewhere: false,
       advice: Advice.AdviceNone,

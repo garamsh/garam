@@ -231,10 +231,14 @@ export interface ChatPage {
  * ADR 0137). It carries no credential.
  */
 export interface CloudAccount {
+    /**
+     * ID is which cloud it is: a secret.Provider.
+     */
     "id": string;
 
     /**
-     * Where names which of the owner's it is: a Foundry resource.
+     * Where names which of the owner's it is, as secret.Cloud.Where
+     * does.
      */
     "where": string;
     "inUse": boolean;
@@ -243,6 +247,32 @@ export interface CloudAccount {
      * Gone says that the settings name it no longer, while it is in use.
      */
     "gone": boolean;
+
+    /**
+     * Next names what of the owner's the settings name instead, which
+     * the bots move to by the owner's press alone.
+     */
+    "next": string;
+
+    /**
+     * Unusable is why no bot can run on it (claudesettings.Reason),
+     * empty where one can, and Setting the name of the setting it is
+     * about.
+     */
+    "unusable": string;
+    "setting": string;
+
+    /**
+     * SignIn says that no bot works on it until the owner signs in to
+     * it, while it is in use.
+     */
+    "signIn": boolean;
+
+    /**
+     * Refresh says that the settings name a command that signs in to
+     * it.
+     */
+    "refresh": boolean;
 
     /**
      * CanUse says that the bots can be had run on it: the daemon that runs
@@ -459,6 +489,44 @@ export interface DeleteCheck {
      * Mounted says something is mounted inside one of its folders.
      */
     "mounted": boolean;
+}
+
+/**
+ * EngineFetch is an engine garam fetches from its maker for the bots of
+ * a Mac (ADR-0502).
+ */
+export interface EngineFetch {
+    /**
+     * Harness is the engine's id.
+     */
+    "harness": string;
+    "installed": boolean;
+
+    /**
+     * Size is what fetching the engine transfers, in bytes.
+     */
+    "size": number;
+
+    /**
+     * Fetching reports that a fetch runs, which has transferred Done of
+     * Size.
+     */
+    "fetching": boolean;
+    "done": number;
+
+    /**
+     * Maker, License and Terms say whose the engine is and under what: a
+     * name, a license and the address of its terms.
+     */
+    "maker": string;
+    "license": string;
+    "terms": string;
+
+    /**
+     * Failure is why the last fetch failed, one of v1alpha1's
+     * EngineFailure constants, empty where it did not.
+     */
+    "failure": string;
 }
 
 /**

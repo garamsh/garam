@@ -5,6 +5,7 @@ import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
 import { tasksEn } from "./tasks/messages.tasks.en";
 import { arrivalsEn } from "./inbox/messages.arrivals.en";
+import { enginesEn } from "./engines/messages.engines.en";
 import { linuxEn } from "./linux/messages.linux.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
@@ -97,9 +98,31 @@ export const en = {
   "aiAccounts.use": "Switch",
   "aiAccounts.cloudLeave": "Stop using",
   "aiAccounts.cloudGone":
-    "Claude Code’s settings do not name this resource or cannot be read, so the bots wait.",
-  "aiAccounts.cloudComing":
-    "Your Claude Code runs on {cloud}. Bots cannot use it yet. They run on an account you sign in to here or an API key.",
+    "Claude Code’s settings do not name this cloud or cannot be read, so the bots wait.",
+  "aiAccounts.cloudNext":
+    "Claude Code’s settings now name {next}. The bots wait until you switch to it.",
+  "aiAccounts.cloudEveryModel":
+    "Bots can use every model this cloud account can, not only those the settings name.",
+  "aiAccounts.cloudSignIn":
+    "You are signed out of this cloud, so no bot can work on it.",
+  "aiAccounts.cloudSignInSelf":
+    "You are signed out of this cloud. Sign in to it with its own tool, in a terminal.",
+  "aiAccounts.cloudUnusable.sign_in":
+    "Cannot be used: {setting} signs in in a way the app does not.",
+  "aiAccounts.cloudUnusable.address":
+    "Cannot be used: {setting} sends requests to another address.",
+  "aiAccounts.cloudUnusable.several":
+    "Cannot be used: {setting} names another cloud or setup beside this one.",
+  "aiAccounts.cloudUnusable.region":
+    "Cannot be used: {setting} names no region the app can use.",
+  "aiAccounts.cloudUnusable.project":
+    "Cannot be used: {setting} names no project the app can use.",
+  "aiAccounts.cloudUnusable.region_unsupported":
+    "Cannot be used: the region {setting} names is not supported.",
+  "aiAccounts.cloudUnusable.credentials":
+    "Cannot be used: {setting} names credentials the app does not use.",
+  "aiAccounts.cloudUnusable.model":
+    "Cannot be used: the settings name no model.",
   "aiAccounts.ofBot": "AI account",
   "aiAccounts.kept": "This bot stays on this account",
   "aiAccounts.keptSeveral": "This bot stays on the accounts set for it",
@@ -117,7 +140,7 @@ export const en = {
   "aiAccounts.autoRegistered":
     "Also applies to bots registered to organization seats.",
   "aiAccounts.cloudRegistered":
-    "Switching also moves bots registered to organization seats to this resource.",
+    "Switching also moves bots registered to organization seats to this cloud.",
   "aiAccounts.auto": "Move to the next account at a usage limit",
   "aiAccounts.autoAsk":
     "When on, work goes on with the next account at a limit.",
@@ -399,8 +422,18 @@ export const en = {
   "error.skill.fileRead": "Couldn’t read the file.",
   "error.unreached.garam": "Couldn’t reach garam.sh.",
   "error.unreached": "Couldn’t reach the server.",
+  "error.cloud.sign_in": "Sign in to the cloud again with its own tool.",
+  "error.cloud.no_refresh":
+    "Claude Code’s settings name no command that signs in to the cloud.",
+  "error.cloud.signing_in": "A sign-in to the cloud is already running.",
+  "error.cloud.by_hand": "Sign in to the cloud with its own tool.",
+  "error.cloud.unusable": "Claude Code’s settings of the cloud cannot be used.",
+  "error.secret.no_cloud":
+    "Claude Code’s settings name no cloud the bots can use.",
+  "error.secret.no_cloud_key": "Sign in to the cloud with its own tool.",
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...linuxEn,
+  ...enginesEn,
   ...settingsEn,
   ...chatEn,
   ...farEn,

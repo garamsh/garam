@@ -166,5 +166,9 @@ func modelOf(c caller, t target) (access.Model, error) {
 		return access.Model{}, err
 	}
 
+	if m.Cloud != nil {
+		return access.Model{BaseURL: m.Cloud.BaseURL, Runs: m.Runs, Cloud: &access.Cloud{API: m.Cloud.API, Region: m.Cloud.Region, Project: m.Cloud.Project}}, nil
+	}
+
 	return access.Model{BaseURL: egresssocket.LLMURL(m.Secret), Runs: m.Runs}, nil
 }

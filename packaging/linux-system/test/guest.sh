@@ -53,13 +53,15 @@ say "the daemon answers, $(cut -d ' ' -f 1 /proc/uptime) s after the kernel bega
 # What the system promises of itself.
 test "$(findmnt -n -o FSTYPE /)" = squashfs || fail 'the system is not the read-only one'
 test "$(findmnt -n -o SOURCE /)" = /dev/mapper/system || fail 'the system is not the verified one'
-# Its name is garam's, and what tools read of it says Debian 13 (ADR-0511).
+# Its name is garam's, and what tools read of it says Debian 13
+# (ADR-0511).
 for line in "NAME=\"garam's Linux\"" "PRETTY_NAME=\"garam's Linux\"" ID=debian 'VERSION_ID="13"'; do
 	grep -qxF "$line" /etc/os-release || fail "/etc/os-release does not say $line"
 done
 test "$(grep -c 'signed-by=/usr/share/keyrings/debian-archive-keyring.pgp' /etc/apt/sources.list)" = 3 ||
 	fail "apt's sources are not held to the system's keyring: $(cat /etc/apt/sources.list)"
-# The kernel settings, which Debian's kernel and packages do not all set by themselves.
+# The kernel settings, which Debian's kernel and packages do not all set
+# by themselves.
 for setting in kernel.kptr_restrict=1 kernel.yama.ptrace_scope=1 vm.mmap_min_addr=65536 \
 	fs.protected_symlinks=1 fs.protected_hardlinks=1 fs.protected_fifos=1 fs.protected_regular=2; do
 	test "$(sysctl -n "${setting%=*}")" = "${setting#*=}" ||

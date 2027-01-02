@@ -1,10 +1,11 @@
 name: linux-system
 
-# garam's Linux, the one its bots run in on macOS and Windows (ADR-0477):
-# it is built for both architectures, built again to see that the same
-# inputs make the same files, and the x86-64 one is booted on KVM. The
-# arm64 one, for which GitHub has no KVM, is started once by emulation the weekly run, in a run by hand and before
-# a publication.
+# garam's Linux, the one its bots run in on macOS and Windows
+# (ADR-0477): it is built for both architectures, built again to see
+# that the same inputs make the same files, and the x86-64 one is booted
+# on KVM. The arm64 one, for which GitHub has no KVM, is started once by
+# emulation in the weekly run, in a run by hand and before a
+# publication.
 #
 # It runs where what goes into the system changes. The daemon's tests run
 # inside it here, and a change to the daemon alone runs them in bot-ci.
@@ -116,7 +117,8 @@ jobs:
       SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
       # Where the publication puts the packages' sources, which the system's list of them says.
       SOURCES: ${{ vars.RELEASES_PUBLIC }}/garam/linux-system/sources
-      # Emulation is slow, so only the weekly run and a run by hand, which publishes, start it so.
+      # Emulation is slow, so only the weekly run and a run by hand, as
+      # a publication is, start it so.
       EMULATED: ${{ matrix.arch == 'arm64' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

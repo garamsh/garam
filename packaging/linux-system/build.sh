@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds garam's Linux for this machine's architecture (ADR-0477 decisions 5 to 7), from Debian 13 at
-# the time of snapshot.debian.org in `snapshot` (ADR-0511):
+# Builds garam's Linux for this machine's architecture (ADR-0477
+# decisions 5 to 7), from Debian 13 at the time of snapshot.debian.org
+# in `snapshot` (ADR-0511):
 #
 #   <out>/macos/system.img      the read-only system, its dm-verity hashes after it
 #   <out>/macos/vmlinuz         the kernel, not compressed
@@ -76,8 +77,8 @@ if [ -s "$work/unrecorded" ]; then
 	cat "$work/unrecorded" >&2
 	exit 1
 fi
-# The sources the system says it was made from, held to the keys of its own keyring: the build's
-# paths are not the system's.
+# The sources the system says it was made from, held to the keys of its
+# own keyring: the build's paths are not the system's.
 signed=/usr/share/keyrings/debian-archive-keyring.pgp
 test -f "$root$signed" || { echo "build.sh: the system holds no $signed" >&2; exit 1; }
 rm -f "$root"/etc/apt/sources.list.d/*
@@ -86,8 +87,8 @@ rm -f "$root"/etc/apt/sources.list.d/*
 	echo "deb [signed-by=$signed] $debian trixie-updates main"
 	echo "deb [signed-by=$signed] $security trixie-security main"
 } >"$root/etc/apt/sources.list"
-# The system does not carry Debian's name as its own, and says to tools what it is made of
-# (ADR-0511 decision 8).
+# The system does not carry Debian's name as its own, and says to tools
+# what it is made of (ADR-0511 decision 8).
 {
 	echo "NAME=\"garam's Linux\""
 	echo "PRETTY_NAME=\"garam's Linux\""
@@ -105,8 +106,8 @@ install -m 644 "$repo/bot/packaging/garam-bot-daemon.service" "$repo/bot/packagi
 	"$repo/bot/packaging/garam-bots.slice" "$root/usr/lib/systemd/user/"
 install -m 644 "$repo"/bot/packaging/tmpfiles/*.conf "$root/usr/lib/tmpfiles.d/"
 install -D -m 644 "$repo/packaging/packages-key.asc" "$root/usr/share/garam/packages-key.asc"
-# garam's copy of bubblewrap and its AppArmor profile, which the daemon starts sandboxes with, as the
-# .deb has them.
+# garam's copy of bubblewrap and its AppArmor profile, which the daemon
+# starts sandboxes with, as the .deb has them.
 install -D -m 644 "$repo/packaging/apparmor/garam-bwrap" "$root/etc/apparmor.d/garam-bwrap"
 install -D -m 644 "$repo/packaging/apparmor/garam-bot-daemon-bwrap.conf" \
 	"$root/usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf"
@@ -168,7 +169,8 @@ macos() {
 		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service
 	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
-	# The modules the system is opened with: the initial RAM disk has them unpacked, in the order they have to be loaded.
+	# The modules the system is opened with: the initial RAM disk has
+	# them unpacked, in the order they have to be loaded.
 	initrd=$work/initrd
 	mkdir -p "$initrd"/proc "$initrd"/sys "$initrd"/dev "$initrd"/newroot "$initrd"/modules \
 		"$initrd"/usr/bin "$initrd"/usr/sbin "$initrd"/usr/lib
@@ -229,7 +231,8 @@ windows() {
 	cp -a --no-preserve=ownership "$here/files/windows/." "$system/"
 	# Root in the distribution mounts it, as the app has it do (ADR-0507).
 	programs_of "$system"
-	# /tmp stays on the disk, whose memory the PC's other distributions share.
+	# /tmp stays on the disk, whose memory the PC's other distributions
+	# share.
 	systemctl --root="$system" mask tmp.mount
 	# WSL gives the network and the names.
 	systemctl --root="$system" disable systemd-networkd.service systemd-resolved.service \

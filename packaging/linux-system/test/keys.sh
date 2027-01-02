@@ -1,5 +1,6 @@
 #!/bin/sh
-# Checks keys.sh over copies of it and of its keys. Every refusal is read beside the accepted control.
+# Checks keys.sh over copies of it and of its keys. Every refusal is
+# read beside the accepted control.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)

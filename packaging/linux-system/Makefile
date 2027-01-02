@@ -1,9 +1,11 @@
-# The entry points of garam's Linux (docs/convention/ci.md §One entry point per task). They run on
-# Ubuntu; `build` needs root, mmdebstrap, squashfs-tools, cryptsetup-bin, cpio, gpg, xz and zstd, and `test`
-# needs Go, KVM and QEMU, and `test-boot`, which starts the system once by emulating its processor, Go and
-# QEMU. SNAPSHOT builds from that date in place of the one written down. `check`
-# holds the keys of the base, the signing and publishing of the list, and the plan of a run, to what
-# they refuse.
+# The entry points of garam's Linux (docs/convention/ci.md §One entry
+# point per task). They run on Ubuntu; `build` needs root, mmdebstrap,
+# squashfs-tools, cryptsetup-bin, cpio, gpg, xz and zstd, and `test`
+# needs Go, KVM and QEMU, and `test-boot`, which starts the system once
+# by emulating its processor, Go and QEMU. SNAPSHOT builds from that
+# date in place of the one written down. `check` holds the keys of the
+# base, the signing and publishing of the list, and the plan of a run,
+# to what they refuse.
 SNAPSHOT ?=
 # The address the packages' sources are published at, which <out>/source/sources says.
 SOURCES ?= https://dl.garam.sh/garam/linux-system/sources

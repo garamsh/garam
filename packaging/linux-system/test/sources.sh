@@ -1,6 +1,7 @@
 #!/bin/sh
-# Checks sources.sh with a stand-in apt that lists two sources, as the snapshot's index does. Every
-# refusal is read beside the accepted control.
+# Checks sources.sh with a stand-in apt that lists two sources, as the
+# snapshot's index does. Every refusal is read beside the accepted
+# control.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)

@@ -4,12 +4,14 @@
 #
 #   sources.sh <snapshot> <builds>
 #
-# <builds> holds linux-<arch>/source/sources (build.sh), which name each source by name and version,
-# and takes sources/<name>/<version>/ with the files of each, `:` of an epoch written `_`. apt fetches
-# them from the snapshot and holds them to Debian's signature, under the pinned keys (keys.sh). The
-# snapshot keeps the versions it held, so no second place is asked (ADR-0511 decision 9). Every file is
-# held to the hashes of its .dsc (list.mjs), and one source that cannot be had fails the whole. It
-# reads no secret.
+# <builds> holds linux-<arch>/source/sources (build.sh), which name each
+# source by name and version, and takes sources/<name>/<version>/ with
+# the files of each, `:` of an epoch written `_`. apt fetches them from
+# the snapshot and holds them to Debian's signature, under the pinned
+# keys (keys.sh). The snapshot keeps the versions it held, so no second
+# place is asked (ADR-0511 decision 9). Every file is held to the hashes
+# of its .dsc (list.mjs), and one source that cannot be had fails the
+# whole. It reads no secret.
 set -eu
 LC_ALL=C
 export LC_ALL

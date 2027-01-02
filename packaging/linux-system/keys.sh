@@ -1,11 +1,12 @@
 #!/bin/sh
-# Writes into <folder> the keys apt trusts for the base, and prints them as the value of apt's
-# signed-by (ADR-0511 decision 3):
+# Writes into <folder> the keys apt trusts for the base, and prints them
+# as the value of apt's signed-by (ADR-0511 decision 3):
 #
 #   keys.sh <folder>
 #
-# Each is Debian's published key of keys/, taken only where its file holds the one key whose
-# fingerprint is written here and keys/ holds no other file. The keyring of this machine is not used.
+# Each is Debian's published key of keys/, taken only where its file
+# holds the one key whose fingerprint is written here and keys/ holds no
+# other file. The keyring of this machine is not used.
 set -eu
 LC_ALL=C
 export LC_ALL

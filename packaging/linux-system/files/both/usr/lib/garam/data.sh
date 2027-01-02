@@ -68,9 +68,10 @@ formed() {
 	umount "$2" || fail "$1 is left mounted"
 	return "$had"
 }
-# make <name> <disk>: nodiscard, as a discard of the whole disk would take the mark with it.
-# The two features that a newer mke2fs turns on are left out, so that a disk made now is one every
-# system and PC that reads this form reads (ADR-0511 decision 7).
+# make <name> <disk>: nodiscard, as a discard of the whole disk would
+# take the mark with it. The two features that a newer mke2fs turns on
+# are left out, so that a disk made now is one every system and PC that
+# reads this form reads (ADR-0511 decision 7).
 make() {
 	mkfs.ext4 -q -F -L "$1" -O '^orphan_file,^metadata_csum_seed' -E root_owner=1000:1000,nodiscard "$2" "$(ends "$2")"
 }

@@ -26,12 +26,14 @@ iproute2
 procps
 # The Node that runs codex-acp, of the engines the daemon fetches (ADR-0502), needs libatomic.so.1.
 libatomic1
-# The system itself: its disks, its modules, its names, and the signatures of Debian's archive.
+# The system itself: its disks, its modules, its names, and the
+# signatures of Debian's archive.
 e2fsprogs
 kmod
 systemd-resolved
 debian-archive-keyring
-# The kernel settings that protect links, FIFOs and regular files (ADR-0511 decision 6).
+# The kernel settings that protect links, FIFOs and regular files
+# (ADR-0511 decision 6).
 linux-sysctl-defaults
 # The initial RAM disk, which opens the system through dm-verity.
 busybox-static

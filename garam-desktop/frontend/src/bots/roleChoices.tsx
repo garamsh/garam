@@ -139,7 +139,7 @@ export function useRoleChoices({
     skills.set(key, {
       name: one.name,
       line: one.summary,
-      give: (bot) => library!.switch(one.id, bot, true),
+      give: (bot) => library!.addTo(one.id, bot),
     });
   }
   // Until the person's own are read, one they keep could be added twice.

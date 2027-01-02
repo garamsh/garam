@@ -73,24 +73,36 @@ func TestOwnSkills_AnswersTheBotsOwnAndRefusesAnothers(t *testing.T) {
 
 	listed, err := skills.List(t.Context(), "mira")
 	require.NoError(t, err)
-	assert.Equal(t, []hubtool.Skill{{ID: mine.ID, Name: "Mine", Summary: "When.", From: "owner"}}, listed)
+	assert.Equal(t, []hubtool.Skill{{ID: mine.ID, Name: "Mine", Summary: "When.", From: "owner", Places: []hubtool.SkillPlace{{Kind: "bot"}}}}, listed)
 	text, err := skills.Read(t.Context(), "mira", mine.ID)
 	require.NoError(t, err)
 	assert.Equal(t, hubtool.SkillText{Name: "Mine", Body: "Do.\n"}, text)
 
+	every, err := kept.Create(t.Context(), skill.Draft{Name: "Every", Summary: "When.", Body: "Do.\n"},
+		skill.Target{AllBots: true})
+	require.NoError(t, err)
+	listed, err = skills.List(t.Context(), "noor")
+	require.NoError(t, err)
+	assert.Equal(t, []hubtool.Skill{{
+		ID: every.ID, Name: "Every", Summary: "When.", From: "owner",
+		Places: []hubtool.SkillPlace{{Kind: "all_bots"}},
+	}}, listed)
+
 	for _, on := range []bool{false, true} {
-		_, err = kept.Switch(t.Context(), mine.ID, "mira", on)
+		_, err = kept.SwitchAll(t.Context(), every.ID, on)
 		require.NoError(t, err)
-		listed, err = skills.List(t.Context(), "mira")
+		listed, err = skills.List(t.Context(), "noor")
 		require.NoError(t, err)
 		assert.Len(t, listed, map[bool]int{false: 0, true: 1}[on])
-		_, err = skills.Read(t.Context(), "mira", mine.ID)
+		_, err = skills.Read(t.Context(), "noor", every.ID)
 		if on {
 			assert.NoError(t, err)
 		} else {
 			assert.ErrorIs(t, err, hubtool.ErrUnknownSkill, "turned off is read no more")
 		}
 	}
+	_, err = kept.SwitchAll(t.Context(), every.ID, false)
+	require.NoError(t, err)
 
 	listed, err = skills.List(t.Context(), "noor")
 	require.NoError(t, err)

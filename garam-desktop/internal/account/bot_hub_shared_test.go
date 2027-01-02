@@ -115,6 +115,9 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 	return hubtooltest.Subject{
 		Carry:        carry,
 		RefuseScopes: func() { taken.issuer.RefusesScope = func([]string) bool { return true } },
+		RefuseScope: func(action string) {
+			taken.issuer.RefusesScope = func(scope []string) bool { return slices.Contains(scope, action) }
+		},
 		Call: func(tool, arguments string) (string, error) {
 			a := do(tool, arguments)
 			if a.Failed {

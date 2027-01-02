@@ -62,7 +62,7 @@ func names(t *testing.T, s skill.Service, bot string) []string {
 	return out
 }
 
-func TestFor_AnswersTheBotsOwnThenAllBots(t *testing.T) {
+func TestFor_AnswersWhatEveryPlaceGives(t *testing.T) {
 	s, _ := open(t)
 	_, err := s.Create(t.Context(), draft("every"), skill.Target{AllBots: true})
 	require.NoError(t, err)
@@ -72,7 +72,7 @@ func TestFor_AnswersTheBotsOwnThenAllBots(t *testing.T) {
 	require.NoError(t, err)
 
 	for bot, want := range map[string][]string{
-		"mira": {"mira's", "every"},
+		"mira": {"every", "mira's"},
 		"noor": {"every"},
 		// A bot of a seat, of a task or of a request from outside.
 		"sam": nil,
@@ -214,27 +214,20 @@ func TestLimits_OfSkillsKept(t *testing.T) {
 	assert.ErrorIs(t, err, skill.ErrTooMany)
 }
 
+// The whole switch is all that turns a skill off: no bot is excepted
+// from a place it is in (ADR-0523 decision 3).
 func TestSwitches(t *testing.T) {
-	s, _ := open(t)
+	s, db := open(t)
 	every, err := s.Create(t.Context(), draft("every"), skill.Target{AllBots: true})
 	require.NoError(t, err)
 	mine, err := s.Create(t.Context(), draft("mine"), skill.Target{Bots: []string{"mira"}})
 	require.NoError(t, err)
-
-	_, err = s.Switch(t.Context(), every.ID, "mira", false)
-	require.NoError(t, err)
-	off, err := s.Switch(t.Context(), mine.ID, "mira", false)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"mira"}, off.Off)
-	assert.Equal(t, []string{"mira"}, off.Bots, "what is off is still given")
-	assert.Empty(t, names(t, s, "mira"))
-	assert.Equal(t, []string{"every"}, names(t, s, "noor"), "off for one bot alone")
-
-	_, err = s.Switch(t.Context(), mine.ID, "mira", true)
-	require.NoError(t, err)
-	_, err = s.Switch(t.Context(), every.ID, "mira", true)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"mine", "every"}, names(t, s, "mira"))
+	// What was turned off for one bot before reaches it again.
+	for _, id := range []string{every.ID, mine.ID} {
+		_, err = db.ExecContext(t.Context(), "INSERT INTO skill_off (skill, bot) VALUES (?, 'mira')", id)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, []string{"every", "mine"}, names(t, s, "mira"), "no place comes before another")
 
 	_, err = s.SwitchAll(t.Context(), every.ID, false)
 	require.NoError(t, err)
@@ -247,17 +240,15 @@ func TestSwitches(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"every"}, names(t, s, "noor"))
 
-	// A bot given a skill anew is given it on.
-	_, err = s.Switch(t.Context(), mine.ID, "mira", false)
+	// Given to all bots anew, it is on.
+	_, err = s.SwitchAll(t.Context(), every.ID, false)
 	require.NoError(t, err)
-	_, err = s.Give(t.Context(), mine.ID, skill.Target{})
+	_, err = s.Give(t.Context(), every.ID, skill.Target{})
 	require.NoError(t, err)
-	_, err = s.Give(t.Context(), mine.ID, skill.Target{Bots: []string{"mira"}})
+	_, err = s.Give(t.Context(), every.ID, skill.Target{AllBots: true})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"mine", "every"}, names(t, s, "mira"))
+	assert.Equal(t, []string{"every"}, names(t, s, "noor"))
 
-	_, err = s.Switch(t.Context(), mine.ID, "sam", false)
-	assert.ErrorIs(t, err, skill.ErrNotABot)
 	_, err = s.SwitchAll(t.Context(), "p-nothing", false)
 	assert.ErrorIs(t, err, skill.ErrUnknown)
 }
@@ -267,13 +258,10 @@ func TestADeletedBot_IsForgotten(t *testing.T) {
 	_, err := s.Create(t.Context(), draft("one"), skill.Target{Bots: []string{"mira", "noor"}})
 	require.NoError(t, err)
 
-	_, err = s.Switch(t.Context(), mustID(t, s), "mira", false)
-	require.NoError(t, err)
 	s.Removed("mira")
 	kept, err := s.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []string{"noor"}, kept[0].Bots)
-	assert.Empty(t, kept[0].Off)
 
 	// A participant that goes takes its rows with it.
 	_, err = db.ExecContext(t.Context(), "DELETE FROM participants WHERE id = 'noor'")
@@ -281,15 +269,6 @@ func TestADeletedBot_IsForgotten(t *testing.T) {
 	kept, err = s.List(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, kept[0].Bots)
-}
-
-// mustID is the ID of the one skill kept.
-func mustID(t *testing.T, s skill.Service) string {
-	t.Helper()
-	kept, err := s.List(t.Context())
-	require.NoError(t, err)
-	require.Len(t, kept, 1)
-	return kept[0].ID
 }
 
 func TestAddTo(t *testing.T) {
@@ -312,15 +291,6 @@ func TestAddTo(t *testing.T) {
 	_, err = s.AddTo(t.Context(), mine.ID, "mira")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"mira", "noor"}, given(mine.ID), "who had it keeps it")
-
-	// Off for the bot is turned on for it and for no other.
-	for _, bot := range []string{"mira", "noor"} {
-		_, err = s.Switch(t.Context(), mine.ID, bot, false)
-		require.NoError(t, err)
-	}
-	_, err = s.AddTo(t.Context(), mine.ID, "mira")
-	require.NoError(t, err)
-	assert.Equal(t, []string{"mira"}, given(mine.ID))
 
 	// Given to all bots and turned off for all, it reaches this one alone.
 	every, err := s.Create(t.Context(), draft("every"), skill.Target{AllBots: true})

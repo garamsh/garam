@@ -1794,10 +1794,12 @@ refuse such a bot when they are built (decision 16).
 - **The hub keeps the owner's own skills**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
   `internal/skill` keeps each in `hub.db`: its text and SHA-256, where
-  it came from, which personal bots are given it and where it is
-  switched off. At each call a bot is answered what is switched on for
-  it, those given to it by name before those given to all of the
-  owner's bots. A registered bot, an errand's Bot and an outside
+  it came from, which personal bots are given it and whether the giving
+  to all of them is switched off. At each call a bot is answered every
+  skill a place it is in gives it, each with those places, none before
+  another and no bot excepted
+  ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
+  A registered bot, an errand's Bot and an outside
   request's are answered none of them. An owner keeps at most 200 and
   a bot is given at most 50 by name. The person keeps them on the
   Skills screen of their own space, the screen `lib/design` draws,
@@ -1809,7 +1811,7 @@ refuse such a bot when they are built (decision 16).
   server that takes public skills. A bot's own page has a Skills tab
   ([ADR-0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)):
   a personal bot's lists the owner's skills given to it, with a switch
-  each, and adds to it; a seat's bot's and a cluster's lists what its
+  for each given to all of their bots, and adds to it; a seat's bot's and a cluster's lists what its
   organization applied to the whole of it or to a team it is in, a
   seat's only what its owner accepted. A row opens the text the bot is
   given.

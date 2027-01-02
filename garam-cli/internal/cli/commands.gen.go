@@ -541,7 +541,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The list's number the caller was shown."},
 			{Name: "sha256", In: "body", Kind: "string", Required: true, Help: "The SHA-256 of the text the caller was shown."},
 			{Name: "language", In: "body", Kind: "string", Required: true, Help: "The language of the skill's name and line."},
-			{Name: "target", In: "body", Kind: "json", Required: true, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+			{Name: "target", In: "body", Kind: "json", Required: true, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
@@ -592,7 +592,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "seen", In: "body", Kind: "integer", Required: false, Help: "The version in use the caller saw, 0 where there was none."},
 			{Name: "on", In: "body", Kind: "boolean", Required: false, Help: ""},
-			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named."},
 			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "An applied version to take up."},
 		},
 		BodyType: "application/json",
@@ -628,7 +628,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "pageVersion", In: "body", Kind: "integer", Required: true, Help: "The page's version the caller was shown."},
 			{Name: "seen", In: "body", Kind: "integer", Required: true, Help: "The version in use the caller saw, 0 where there was none."},
-			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},

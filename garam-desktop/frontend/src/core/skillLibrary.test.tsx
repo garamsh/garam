@@ -67,7 +67,6 @@ const kept = {
   allBots: false,
   bots: ["ada"],
   allOff: false,
-  off: null,
   newer: {
     version: 2,
     name: "Mail replies",

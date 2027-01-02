@@ -44,8 +44,8 @@ export interface BotSkill {
   summary: string;
   // From the public list.
   public?: boolean;
-  // Read for the person's own, whether for this bot alone or for all of
-  // their bots; a received skill is not turned off here.
+  // Read for one given to all of the person's bots, which alone has a
+  // switch: every other is taken away where it was given (ADR-0523).
   on?: boolean;
   // Text garam has not checked, which its text is said with.
   unchecked?: boolean;
@@ -72,8 +72,8 @@ export interface BotSkills {
 
 export interface BotSkillsPort {
   skills: () => Promise<BotSkills>;
-  // Turns one of the person's own off or on. One given to all of their
-  // bots is turned off for all of them.
+  // Turns one given to all of the person's bots off or on, for all of
+  // them.
   change: (id: string, on: boolean) => Promise<unknown>;
   // The text the bot is given of a skill, where the app can show it.
   read?: (id: string) => Promise<string>;
@@ -238,7 +238,7 @@ export function BotSkillsTab({
               }
             >
               {[
-                ...own.map((skill) => row(skill, true)),
+                ...own.map((skill) => row(skill)),
                 ...declared.map((name) => (
                   <SkillRow
                     key={`declared ${name}`}

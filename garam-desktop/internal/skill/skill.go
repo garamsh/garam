@@ -61,10 +61,9 @@ type Skill struct {
 	Kind   Kind   `json:"kind"`
 	Source Source `json:"source"`
 	Target
-	// AllOff is the giving to all bots turned off, and Off the bots the
-	// skill is turned off for. Turning off keeps the text and the target.
+	// AllOff is the giving to all bots turned off. Turning off keeps the
+	// text and the target.
 	AllOff    bool      `json:"allOff"`
-	Off       []string  `json:"off"`
 	CreatedAt time.Time `json:"createdAt"`
 	ChangedAt time.Time `json:"changedAt"`
 }

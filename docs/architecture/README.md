@@ -3633,3 +3633,8 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)
+  — a skill is given to chosen bots, to teams, to all of a person's bots
+  or to a whole organization; what several places give only adds, with no
+  order among them and no bot excepted, and a bot's list says every place;
+  supersedes 0429 and 0431 in part; accepted, not built

@@ -36,10 +36,6 @@ func (r *Repository) List(ctx context.Context) (_ []skill.Skill, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the bots of the skills: %w", err)
 	}
-	off, err := botsOf(ctx, tx, "SELECT skill, bot FROM skill_off ORDER BY skill, bot")
-	if err != nil {
-		return nil, fmt.Errorf("read what is turned off: %w", err)
-	}
 	rows, err := tx.QueryContext(ctx,
 		"SELECT id, name, summary, body, sha256, kind, source_id, source_url, source_path, source_commit, source_version, "+
 			"author, license, license_text, left_out, all_bots, all_off, created_at, changed_at FROM skills ORDER BY created_at, id")
@@ -56,7 +52,7 @@ func (r *Repository) List(ctx context.Context) (_ []skill.Skill, err error) {
 			&s.Source.Left, &s.AllBots, &s.AllOff, &created, &changed); err != nil {
 			return nil, fmt.Errorf("read a skill: %w", err)
 		}
-		s.Bots, s.Off = bots[s.ID], off[s.ID]
+		s.Bots = bots[s.ID]
 		s.CreatedAt, s.ChangedAt = time.UnixMilli(created).UTC(), time.UnixMilli(changed).UTC()
 		list = append(list, s)
 	}
@@ -126,21 +122,10 @@ func (r *Repository) SetTarget(ctx context.Context, id string, t skill.Target) e
 	})
 }
 
-// SetSwitches implements skill.Repository.
-func (r *Repository) SetSwitches(ctx context.Context, id string, allOff bool, off []string) error {
+// SetAllOff implements skill.Repository.
+func (r *Repository) SetAllOff(ctx context.Context, id string, off bool) error {
 	return r.write(ctx, "switch the skill "+id, func(tx *sql.Tx) error {
-		if err := one(tx.ExecContext(ctx, "UPDATE skills SET all_off = ? WHERE id = ?", allOff, id)); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_off WHERE skill = ?", id); err != nil {
-			return err
-		}
-		for _, bot := range off {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO skill_off (skill, bot) VALUES (?, ?)", id, bot); err != nil {
-				return err
-			}
-		}
-		return nil
+		return one(tx.ExecContext(ctx, "UPDATE skills SET all_off = ? WHERE id = ?", off, id))
 	})
 }
 
@@ -158,10 +143,7 @@ func (r *Repository) RemoveBot(ctx context.Context, bot string) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_bots WHERE bot = ?", bot); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_acceptance_bots WHERE bot = ?", bot); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM skill_off WHERE bot = ?", bot)
+		_, err := tx.ExecContext(ctx, "DELETE FROM skill_acceptance_bots WHERE bot = ?", bot)
 		return err
 	})
 }

@@ -81,7 +81,7 @@ function pc(
       })),
     }),
     addPublic,
-    switch: switched,
+    addTo: switched,
   } as unknown as LibraryCalls;
   const core = {
     ...stubCore({
@@ -205,14 +205,14 @@ test("adds the public skill the person selects, for the new bot alone", async ()
   expect(it.switched).not.toHaveBeenCalled();
 });
 
-test("switches on a public skill the person keeps already, adding no second", async () => {
+test("gives the new bot a public skill the person keeps already, adding no second", async () => {
   const it = pc(undefined, { kept: [kept({})] });
   await support(it);
   expect(box("support-refund")).toBeNull();
   fireEvent.click(box("Refunds")!);
   await create();
 
-  expect(it.switched.mock.calls).toEqual([["sk-refund", "made", true]]);
+  expect(it.switched.mock.calls).toEqual([["sk-refund", "made"]]);
   expect(it.addPublic).not.toHaveBeenCalled();
 });
 

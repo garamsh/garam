@@ -13,13 +13,13 @@ type Repository interface {
 	Update(ctx context.Context, s Skill) error
 	// SetTarget keeps who the skill id reaches. None is ErrUnknown.
 	SetTarget(ctx context.Context, id string, t Target) error
-	// SetSwitches keeps what of the skill id is turned off. None is
-	// ErrUnknown.
-	SetSwitches(ctx context.Context, id string, allOff bool, off []string) error
+	// SetAllOff keeps whether the giving of the skill id to all bots is
+	// turned off. None is ErrUnknown.
+	SetAllOff(ctx context.Context, id string, off bool) error
 	// Remove forgets the skill id and its target.
 	Remove(ctx context.Context, id string) error
-	// RemoveBot forgets bot as a chosen and as a turned-off bot of every
-	// skill and reference.
+	// RemoveBot forgets bot as a chosen bot of every skill and
+	// reference.
 	RemoveBot(ctx context.Context, bot string) error
 	// References answers every reference, the oldest first.
 	References(ctx context.Context) ([]Reference, error)

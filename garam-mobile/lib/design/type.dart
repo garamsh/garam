@@ -35,3 +35,19 @@ class TextSpec {
     fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
   );
 }
+
+/// The drawings' text sizes, by what the words are.
+abstract final class TypeScale {
+  static const screenTitle = TextSpec(
+    size: 26,
+    weight: 700,
+    height: 1,
+    letterSpacing: -0.02,
+  );
+  static const pageTitle = TextSpec(size: 20, weight: 700);
+  static const rowName = TextSpec(size: 16, weight: 600);
+  static const body = TextSpec(size: 16);
+  static const second = TextSpec(size: 15);
+  static const meta = TextSpec(size: 14);
+  static const menu = TextSpec(size: 12, height: 1.2);
+}

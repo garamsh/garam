@@ -25,6 +25,7 @@ import (
 
 const (
 	listRoute   = "GET /v1/orgs/acme/bots/keeper/connection-tools"
+	emailRoute  = "GET /v1/orgs/acme/bots/keeper/email"
 	callRoute   = "POST /v1/orgs/acme/bots/keeper/connection-calls"
 	searchTool  = "notes__search"
 	writeTool   = "notes__write"
@@ -62,6 +63,10 @@ func (c *connections) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route := r.Method + " " + r.URL.Path
 	if route == listRoute && c.asked != nil {
 		c.asked()
+	}
+	if route == emailRoute {
+		_, _ = io.WriteString(w, `{"on":false}`)
+		return
 	}
 	c.took = append(c.took, route)
 	switch {
@@ -171,10 +176,12 @@ func TestService_ListsTheToolsOfConnectionsInARunAlone(t *testing.T) {
 	require.Contains(t, tools, writeTool)
 	assert.Nil(t, tools[writeTool].Annotations)
 	assert.Contains(t, tools, hubtool.ReadConnectionCall)
+	scopes := map[string]bool{}
 	for _, took := range d.exchanges() {
 		assert.Equal(t, "run-1", took.run)
-		assert.Equal(t, []string{"iam:bot.tool-call"}, took.scope)
+		scopes[strings.Join(took.scope, " ")] = true
 	}
+	assert.Equal(t, map[string]bool{"iam:bot.tool-call": true, "iam:message.send": true}, scopes, "its email is read beside them")
 
 	asked := garam.lists()
 	for _, way := range []string{aWay, ""} {

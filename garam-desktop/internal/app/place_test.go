@@ -250,3 +250,31 @@ func TestBots_SaysWhichHaveNoTokensOfTheirKeyLeft(t *testing.T) {
 	fails = errors.New("the store is gone")
 	assert.Equal(t, map[string]bool{"mira": false, "noah": false}, spent(), "the bots are listed all the same")
 }
+
+// The list carries the Bot of a further chat by that chat, and leaves
+// out one whose chat the hub does not know.
+func TestBots_CarriesTheBotsOfFurtherChatsByChat(t *testing.T) {
+	serveFolderDaemon(t, false, "")
+	client := place.New(nil)
+	settings := place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}
+	_, err := client.CreateBot(t.Context(), "mira", settings)
+	require.NoError(t, err)
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-1", "mira"))
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-2", "mira"))
+	service := app.NewPlaceService(client, nil, nil, nil, app.WithSideChats(
+		func(_ context.Context, side string) (string, bool, error) {
+			return "c1", side == "chat-1", nil
+		}))
+
+	got, err := service.Bots(t.Context())
+	require.NoError(t, err)
+
+	require.Len(t, got.ChatBots, 1)
+	assert.Equal(t, "mira", got.ChatBots["c1"].Of)
+	assert.Equal(t, "chat-1", got.ChatBots["c1"].State.Name)
+	require.Len(t, got.Bots, 1)
+	assert.Equal(t, "mira", got.Bots[0].Name)
+}

@@ -9395,34 +9395,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
-         * @description What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+         * List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
+         * @description What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+         *
+         *     Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+         *
+         *     A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+         *
          *     It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
          */
         get: operations["listBotForgets"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-         * @description Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
-         */
-        delete: operations["ackBotForget"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15389,7 +15374,7 @@ export interface components {
             private: boolean;
             /** @description The channel's name, without its `#`. Absent for a reader who is not in a private channel by their linked account, who has linked none, or where Slack did not answer: a screen then says "Private channel". */
             name?: string;
-            /** @description Whether another company reads there too, as Slack says now. An ask to post there says so. True as well where Slack did not answer; absent means it is the organization's alone. */
+            /** @description Whether another company reads there too, as Slack says now. An ask to post there says so. True as well where Slack did not answer. Absent where `name` is there means that it is the organization's alone, and where `name` is absent that the caller is not told. */
             shared?: boolean;
         };
         /** @description A channel of the organization's Slack workspace, and the bots that can be called in it (ADR-0485 decision 7). */
@@ -17292,7 +17277,12 @@ export interface components {
             pages?: string[];
         };
         BotForgetList: {
-            conversations: string[];
+            conversations: {
+                /** @description The `conversation` of a run that is gone. */
+                conversation: string;
+                /** Format: date-time */
+                goneAt: string;
+            }[];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -36475,6 +36465,8 @@ export interface operations {
     listBotForgets: {
         parameters: {
             query?: {
+                /** @description Name those alone that went at this time or after it. */
+                since?: string;
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
                 pageToken?: components["parameters"]["pageToken"];
             };
@@ -36489,7 +36481,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The conversations; empty where none is left. */
+            /** @description The conversations; empty where none went. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -36497,36 +36489,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BotForgetList"];
                 };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    ackBotForget: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A registered bot's identifier (the last GRN segment). */
-                bot: components["parameters"]["registeredBotSlug"];
-                /** @description A name `listBotForgets` answered. */
-                conversation: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acknowledged. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

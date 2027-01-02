@@ -1913,7 +1913,8 @@ paths:
         nothing. That of a `slack` turn garam posts in the thread of the call
         by the connection's `post_message`, by the bot's value for it, so it
         may wait for a press (ADR-0485 decision 9); one that is empty is
-        posted as nothing. The
+        posted as nothing, and so is the `body` of one whose `failure` is
+        `alone`: garam says there that the work stopped. The
         token and the proof are sent, refused and limited as
         `pollBotChat` takes them; a reply takes none of the two polls
         held at once.
@@ -3660,7 +3661,7 @@ components:
       properties:
         body:
           type: string
-          description: The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` turn alone.
+          description: The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` or a `slack` turn alone.
         suggestion:
           type: string
           maxLength: 500

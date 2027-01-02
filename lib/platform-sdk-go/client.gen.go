@@ -6558,7 +6558,11 @@ type BotEventPage struct {
 
 // BotForgetList defines model for BotForgetList.
 type BotForgetList struct {
-	Conversations []string `json:"conversations"`
+	Conversations []struct {
+		// Conversation The `conversation` of a run that is gone.
+		Conversation string    `json:"conversation"`
+		GoneAt       time.Time `json:"goneAt"`
+	} `json:"conversations"`
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
@@ -15184,7 +15188,7 @@ type SlackChannelLabel struct {
 	// Private Whether it is private. It is true as well where garam could not find out.
 	Private bool `json:"private"`
 
-	// Shared Whether another company reads there too, as Slack says now. An ask to post there says so. True as well where Slack did not answer; absent means it is the organization's alone.
+	// Shared Whether another company reads there too, as Slack says now. An ask to post there says so. True as well where Slack did not answer. Absent where `name` is there means that it is the organization's alone, and where `name` is absent that the caller is not told.
 	Shared *bool `json:"shared,omitempty"`
 }
 
@@ -17796,6 +17800,9 @@ type ListBotCoworkTasksParams struct {
 
 // ListBotForgetsParams defines parameters for ListBotForgets.
 type ListBotForgetsParams struct {
+	// Since Name those alone that went at this time or after it.
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
@@ -25137,20 +25144,18 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 	IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotForgets List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+	// ListBotForgets List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 	//
-	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+	//
+	// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+	//
+	// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+	//
 	// It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/forgets (the `ListBotForgets` operationId).
 	ListBotForgets(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AckBotForget Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-	//
-	// Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation} (the `AckBotForget` operationId).
-	AckBotForget(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBotIsolationWithBody Set the isolation a registered bot runs with. Requires being its owner.
 	//
@@ -39684,31 +39689,19 @@ func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, regi
 	return c.Client.Do(req)
 }
 
-// ListBotForgets List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+// ListBotForgets List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 //
-// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+//
+// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+//
+// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+//
 // It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/forgets (the `ListBotForgets` operationId).
 func (c *Client) ListBotForgets(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotForgetsRequest(c.Server, org, registeredBotSlug, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AckBotForget Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-//
-// Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
-//
-// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation} (the `AckBotForget` operationId).
-func (c *Client) AckBotForget(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAckBotForgetRequest(c.Server, org, registeredBotSlug, conversation)
 	if err != nil {
 		return nil, err
 	}
@@ -69177,6 +69170,18 @@ func NewListBotForgetsRequest(server string, org Org, registeredBotSlug Register
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.PageToken != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -69196,54 +69201,6 @@ func NewListBotForgetsRequest(server string, org Org, registeredBotSlug Register
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewAckBotForgetRequest constructs an http.Request for the AckBotForget method
-func NewAckBotForgetRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, conversation string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "conversation", conversation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/forgets/" + pathParam2
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -82108,24 +82065,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 	IssueRegisteredBotCredentialWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*IssueRegisteredBotCredentialResponse, error)
 
-	// ListBotForgetsWithResponse List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+	// ListBotForgetsWithResponse List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 	//
-	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+	//
+	// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+	//
+	// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+	//
 	// It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/forgets (the `ListBotForgets` operationId).
 	ListBotForgetsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotForgetsParams, reqEditors ...RequestEditorFn) (*ListBotForgetsResponse, error)
-
-	// AckBotForgetWithResponse Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-	//
-	// Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation} (the `AckBotForget` operationId).
-	AckBotForgetWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, conversation string, reqEditors ...RequestEditorFn) (*AckBotForgetResponse, error)
 
 	// SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
 	//
@@ -120582,75 +120535,6 @@ func (r ListBotForgetsResponse) ContentType() string {
 	return ""
 }
 
-type AckBotForgetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r AckBotForgetResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r AckBotForgetResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r AckBotForgetResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r AckBotForgetResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r AckBotForgetResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r AckBotForgetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AckBotForgetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AckBotForgetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AckBotForgetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type SetBotIsolationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -140111,9 +139995,14 @@ func (c *ClientWithResponses) IssueRegisteredBotCredentialWithResponse(ctx conte
 	return ParseIssueRegisteredBotCredentialResponse(rsp)
 }
 
-// ListBotForgetsWithResponse List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+// ListBotForgetsWithResponse List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 //
-// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+//
+// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+//
+// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+//
 // It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -140125,21 +140014,6 @@ func (c *ClientWithResponses) ListBotForgetsWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListBotForgetsResponse(rsp)
-}
-
-// AckBotForgetWithResponse Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-//
-// Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation} (the `AckBotForget` operationId).
-func (c *ClientWithResponses) AckBotForgetWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, conversation string, reqEditors ...RequestEditorFn) (*AckBotForgetResponse, error) {
-	rsp, err := c.AckBotForget(ctx, org, registeredBotSlug, conversation, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAckBotForgetResponse(rsp)
 }
 
 // SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
@@ -172839,63 +172713,6 @@ func ParseListBotForgetsResponse(rsp *http.Response) (*ListBotForgetsResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAckBotForgetResponse parses an HTTP response from a AckBotForgetWithResponse call
-func ParseAckBotForgetResponse(rsp *http.Response) (*AckBotForgetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AckBotForgetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

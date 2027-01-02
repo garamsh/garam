@@ -37,7 +37,6 @@ exclude:
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
   listBotForgets: what the computer a bot ran on deletes of its files, which only the app there holds (ADR-0485)
-  ackBotForget: that computer's word that it did (ADR-0485)
   prepareOrgExport: only a browser session may call it (ADR-0484)
   downloadOrgExport: only a browser session may call it (ADR-0484)
   allowStaffAccess: only a browser session may call it (ADR-0484)

@@ -21563,69 +21563,47 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-      summary: List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+      summary: List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
       description: >-
         What a call from Slack was given is deleted three days after it was
         written at the latest, and its conversation with the first of it
         (ADR-0485 decision 12). This names the conversations of the bot that
-        are gone, the oldest first, 100 to a page, by the `conversation` a
-        run of theirs was answered with. A computer deletes what it holds of
-        each, its engine's records among them, and then calls
-        `ackBotForget`. It asks at its start and then each minute while it
-        runs, and begins no run in one of them.
+        are gone, the first to go first, 100 to a page, by the
+        `conversation` a run of theirs was answered with, each for 90 days.
+
+
+        Every computer of the owner's asks at its start and then each minute
+        while it runs, deletes what it holds of each, its engine's records
+        among them, and begins no run in one of them. garam keeps no word of
+        which computer did: a computer remembers the last `goneAt` it has
+        deleted for and asks `since` it. A conversation whose `goneAt` is the
+        same may be named again.
+
+
+        A computer that was off for over 90 days is not told of all that
+        went meanwhile, so a computer deletes by itself what it holds of a
+        conversation of calls from Slack once three days have passed.
+
 
         It is asked by the bot's owner for their own bot, any other bot being
         404. No bot can ask it.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
+        - name: since
+          in: query
+          description: Name those alone that went at this time or after it.
+          schema:
+            type: string
+            format: date-time
         - $ref: '#/components/parameters/pageToken'
       responses:
         '200':
-          description: The conversations; empty where none is left.
+          description: The conversations; empty where none went.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BotForgetList'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation}:
-    delete:
-      operationId: ackBotForget
-      tags: [bot]
-      security:
-        - sessionCookie: []
-        - sessionBearer: []
-      summary: Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
-      description: >-
-        Called by a computer that held the conversation, once it holds
-        nothing of it. One that never held it does not call it, so that
-        another computer of the owner's is told still. A conversation that
-        is not named any more, or never was, is answered 204 too. One that
-        nobody called it for is named for 90 days.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/registeredBotSlug'
-        - name: conversation
-          in: path
-          required: true
-          description: A name `listBotForgets` answered.
-          schema:
-            type: string
-            minLength: 16
-            maxLength: 128
-            pattern: "^[A-Za-z0-9_-]+$"
-      responses:
-        '204':
-          description: Acknowledged.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -35189,7 +35167,9 @@ components:
           description: >-
             Whether another company reads there too, as Slack says now. An
             ask to post there says so. True as well where Slack did not
-            answer; absent means it is the organization's alone.
+            answer. Absent where `name` is there means that it is the
+            organization's alone, and where `name` is absent that the caller
+            is not told.
     SlackChannel:
       type: object
       description: >-
@@ -38931,8 +38911,15 @@ components:
           type: array
           maxItems: 100
           items:
-            type: string
-            description: The `conversation` of a run that is gone.
+            type: object
+            required: [conversation, goneAt]
+            properties:
+              conversation:
+                type: string
+                description: The `conversation` of a run that is gone.
+              goneAt:
+                type: string
+                format: date-time
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.

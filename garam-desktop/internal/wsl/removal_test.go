@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
 func TestDistributions_RemoveAllTakesWhatGaramMadeAndNoOtherOfItsName(t *testing.T) {
@@ -39,4 +41,17 @@ func TestDistributions_RemoveAllKeepsAndFailsOnOneWhoseMarkCannotBeRead(t *testi
 	require.Error(t, err)
 	assert.Empty(t, left)
 	assert.Contains(t, f.distributions, made)
+}
+
+func TestDistributions_RemoveAllGoesOnFailingWhereADiskWasLeft(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	_, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.keeps = true
+
+	_, err = d.RemoveAll(t.Context())
+	require.ErrorIs(t, err, wsl.ErrDiskLeft)
+	_, err = d.RemoveAll(t.Context())
+	require.ErrorIs(t, err, wsl.ErrDiskLeft, "a removal that is tried again")
 }

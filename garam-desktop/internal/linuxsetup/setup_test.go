@@ -714,6 +714,9 @@ func TestRemoveAll_OfAWindowsPCRemovesTheDistributionsAndKeepsNoKey(t *testing.T
 	holds, err := s.Files.Holds()
 	require.NoError(t, err)
 	assert.Equal(t, int64(4096), holds.Work)
+	disk, err := s.Disk()
+	require.NoError(t, err)
+	assert.Equal(t, Disk{}, disk, "a Windows PC's disk is offered a size")
 
 	require.Error(t, s.RemoveAll(t.Context()))
 	assert.FileExists(t, s.Files.Work(), "what may hold the work is forgotten")

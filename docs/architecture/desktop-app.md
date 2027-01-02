@@ -1873,7 +1873,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   Before a set-up it reads whether the PC can hold the Linux, and says
   why where it cannot. Removing all of it unregisters the distributions
   that garam made; one that only has such a name is left and logged.
-  **Not built:** the screens' words for Windows, and a release that
+  One it cannot read, or a disk left behind, keeps the removal from
+  ending. **Not built:** the screens' words for Windows, among them the
+  offer to remove a distribution that is too broken to start, and a
+  release that
   carries the holder, without which the app offers no bots on a Windows
   PC.
 - **A disk of the logins is held to its key.** The program that holds

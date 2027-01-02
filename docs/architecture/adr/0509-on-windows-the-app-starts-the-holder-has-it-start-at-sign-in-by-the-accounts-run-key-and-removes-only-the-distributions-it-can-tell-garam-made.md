@@ -30,10 +30,13 @@ left a Windows PC's open.
    is not turned on again by the app. The package of part 8 registers
    the same thing by `StartupTask`.
 3. **Removing all of it unregisters the distributions that garam made,**
-   as their mark says. One that only has such a name is left and named.
-   One whose mark cannot be read is left, and the removal fails and says
-   so: it may hold the work. One too broken to start is removed at the
-   person's word alone, as ADR-0477 part 6 has it.
+   as their mark says. One that only has such a name is left, and the
+   log names it. One whose mark cannot be read is left, and the removal
+   fails and says so: it may hold the work. So it does while a disk that
+   an unregistering left is there. One too broken to start is removed at
+   the person's word alone, as ADR-0477 part 6 has it; the screen that
+   asks for that word is not built, and a removal that meets such a one
+   does not end without it.
 4. **An engine comes to a Windows PC's Linux as to a Mac's** (ADR-0502):
    the units are the same, and the daemon fetches from its maker, by the
    x86-64 list it is built with, what the person asks for.

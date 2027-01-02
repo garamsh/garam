@@ -474,7 +474,7 @@ func TestAConnectorsRequestsHaveTheirMembersAlone(t *testing.T) {
 	members := regexp.MustCompile(`(?m)^        (\w+):`)
 	for name, want := range map[string]string{
 		"schemas/ConnectionCallAnswer":  "digest revision press",
-		"schemas/ConnectionCallRequest": "requestId connection tool arguments why",
+		"schemas/ConnectionCallRequest": "requestId connection tool arguments why refuseAsked",
 		"schemas/BotConnectionSettings": "value",
 		"schemas/BotAnswererSettings":   "answerer",
 	} {

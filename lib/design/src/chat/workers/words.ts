@@ -32,6 +32,7 @@ export type WorkerWord =
   | "worker.delete"
   | "worker.delete.title"
   | "worker.delete.line"
+  | "worker.delete.unknown"
   | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
   | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "sign_in_to" | "stop_switch" | "lead_stopped"}`
   | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`

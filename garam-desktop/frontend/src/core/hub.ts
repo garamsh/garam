@@ -471,9 +471,16 @@ export const hubCore = {
     await WorkerService.SendAboutWorker(id, body, repliedTo);
   },
   // Removes the files kept of a worker.
-  deleteWorkerFiles: async (id: string) => {
-    await WorkerService.DeleteWorkerFiles(id);
+  // What a dismissed worker's folder holds that is nowhere else.
+  workerLeft: async (id: string) => await WorkerService.WorkerLeft(id),
+  // checked is that of what the person saw; anything changed since is
+  // not deleted.
+  deleteWorkerFiles: async (id: string, checked: string) => {
+    await WorkerService.DeleteWorkerFiles(id, checked);
   },
+  // The steps of a worker's turns, in their order.
+  workerSteps: async (id: string) =>
+    (await WorkerService.WorkerSteps(id)) ?? [],
   onWorkersChanged: (changed: () => void) =>
     Events.On(WORKERS_CHANGED, () => changed()),
   // The names the bots' secrets and services go to that have an address

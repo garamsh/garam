@@ -7,11 +7,13 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { forgetHeld, HeldFor } from "../../hooks/use-held";
 
 import { type ArrivalsEnv, ArrivalsProvider } from "../env";
 import type { InboxRead, InboxRow, LinkPreview } from "../model";
-import type { InboxPort } from "../port";
+import type { InboxPort, Message, Reached, Recipient } from "../port";
 import { read, row, sender } from "../testing";
 import { laterTime } from "../marks";
 import { InboxScreen } from "../screen";
@@ -59,10 +61,14 @@ function show(
     mark: vi.fn(async () => {}),
     ...over,
   };
+  // Held under an account, as in the apps, so that what is written
+  // outlives its window.
   render(
-    <ArrivalsProvider env={env}>
-      <InboxScreen port={port} />
-    </ArrivalsProvider>,
+    <HeldFor account="me">
+      <ArrivalsProvider env={env}>
+        <InboxScreen port={port} />
+      </ArrivalsProvider>
+    </HeldFor>,
   );
   return port;
 }
@@ -72,6 +78,8 @@ const pane = () =>
   within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
+  afterEach(() => forgetHeld());
+
   it("marks a row nobody is named as sending with its organization", async () => {
     show([
       row({
@@ -133,7 +141,9 @@ describe("InboxScreen", () => {
     const send = vi.fn(async () => {});
     show([], {
       compose: {
-        recipients: async () => [sender("Kai", true), sender("Yuna")],
+        recipients: async () => ({
+          list: [sender("Kai", true), sender("Yuna")],
+        }),
         send,
       },
     });
@@ -149,18 +159,22 @@ describe("InboxScreen", () => {
     );
     expect(submit).toHaveProperty("disabled", true);
 
-    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
     await user.click(await screen.findByRole("option", { name: /Kai/ }));
 
     await user.click(submit);
-    expect(send).toHaveBeenCalledExactlyOnceWith("Kai", "Sort the questions");
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "Kai" }),
+      "Sort the questions",
+      expect.any(String),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("keeps what was written where the send fails", async () => {
     show([], {
       compose: {
-        recipients: async () => [sender("Kai", true)],
+        recipients: async () => ({ list: [sender("Kai", true)] }),
         send: async () => {
           throw new Error("not sent");
         },
@@ -169,7 +183,7 @@ describe("InboxScreen", () => {
     const user = userEvent.setup();
     await user.click(await line(/^arrivals\.new$/));
     const window = within(await screen.findByRole("dialog"));
-    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
     await user.click(await screen.findByRole("option", { name: /Kai/ }));
     const text = window.getByRole("textbox", { name: "arrivals.new.text" });
     await user.type(text, "Later{Enter}");
@@ -178,6 +192,103 @@ describe("InboxScreen", () => {
       "not sent",
     );
     expect(text).toHaveProperty("value", "Later");
+  });
+
+  it("finds whom to write to by any part of a name", async () => {
+    const seo = { ...sender("Seo"), org: "acme" };
+    const recipients = vi.fn(async (query: string) => ({
+      list:
+        query === "" ? [seo, sender("Kai", true)] : query === "e" ? [seo] : [],
+    }));
+    show([], { compose: { recipients, send: async () => {} } });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    const find = await screen.findByPlaceholderText("arrivals.new.find");
+    await user.type(find, "e");
+    await waitFor(() =>
+      expect(screen.queryByRole("option", { name: /Kai/ })).toBeNull(),
+    );
+    expect(screen.getByRole("option", { name: /Seo/ })).toBeTruthy();
+    await user.type(find, "zz");
+    expect(await screen.findByText("arrivals.new.noName")).toBeTruthy();
+    expect(recipients).toHaveBeenLastCalledWith("ezz", expect.any(Function));
+  });
+
+  it("sends the same message again under the same ID", async () => {
+    const send = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {
+      throw new Error("not sent");
+    });
+    const seo = { ...sender("Seo"), org: "acme" };
+    show([], {
+      compose: { recipients: async () => ({ list: [seo] }), send },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Seo/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "Later{Enter}");
+    await window.findByRole("alert");
+    await user.type(text, "{Enter}");
+    await user.type(text, "!{Enter}");
+    const ids = send.mock.calls.map((call) => call[2]);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  const message = row({
+    id: "d",
+    link: "talk",
+    kind: "mail",
+    what: "mail",
+    title: "The date is set",
+    from: sender("Yuna"),
+    reply: "mail",
+  });
+
+  it("writes a reply over several lines and sends it whole", async () => {
+    const port = show([message], {
+      thread: async () => [
+        {
+          id: "1",
+          from: sender("Yuna"),
+          at: message.at,
+          text: "**as written**",
+          plain: true,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("**as written**")).toBeTruthy();
+    const send = () =>
+      pane().queryByRole("button", { name: "arrivals.reply.send" });
+    expect(send()).toBeNull();
+    const box = pane().getByRole("textbox");
+    await user.type(box, "One{Shift>}{Enter}{/Shift}two");
+    expect(port.reply).not.toHaveBeenCalled();
+    await user.click(send()!);
+    expect(port.reply).toHaveBeenCalledWith(
+      message,
+      "One\ntwo",
+      expect.any(String),
+    );
+    // The box stays for the next one.
+    await waitFor(() => expect(box).toHaveProperty("value", ""));
+    expect(box).toHaveProperty("disabled", false);
+  });
+
+  it("offers no reply to one who can no longer be written to", async () => {
+    show([{ ...message, reply: "none", closed: "person" }], {
+      thread: async () => [],
+    });
+    await userEvent.click(await line(/The date is set/));
+    expect(await pane().findByText("arrivals.reply.closed")).toBeTruthy();
+    expect(pane().queryByRole("textbox")).toBeNull();
   });
 
   it("opens a line and sends one of its answers once", async () => {
@@ -228,7 +339,11 @@ describe("InboxScreen", () => {
       pane().getByRole("textbox", { name: "arrivals.reply.page" }),
       "Done{Enter}",
     );
-    expect(port.reply).toHaveBeenCalledWith(mention, "Done");
+    expect(port.reply).toHaveBeenCalledWith(
+      mention,
+      "Done",
+      expect.any(String),
+    );
     expect(port.answer).not.toHaveBeenCalled();
   });
 
@@ -420,12 +535,96 @@ describe("InboxScreen", () => {
     expect(screen.queryByText("arrivals.empty")).toBeNull();
   });
 
+  it("sends no message on the Enter that ends a syllable", async () => {
+    const send = vi.fn(async () => {});
+    const port = show([message], {
+      thread: async () => [],
+      compose: {
+        recipients: async () => ({ list: [sender("Seo")] }),
+        send,
+      },
+    });
+    const user = userEvent.setup();
+    const composing = [
+      { key: "Enter", isComposing: true },
+      { key: "Enter", keyCode: 229 },
+    ];
+    await user.click(await line(/The date is set/));
+    const reply = await pane().findByRole("textbox");
+    await user.type(reply, "네");
+    for (const press of composing) fireEvent.keyDown(reply, press);
+    expect(port.reply).not.toHaveBeenCalled();
+
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Seo/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "네");
+    for (const press of composing) fireEvent.keyDown(text, press);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("reads the older part of an exchange when asked", async () => {
+    const said = (id: string) => ({
+      id,
+      from: sender("Yuna"),
+      at: message.at,
+      text: id,
+      plain: true,
+    });
+    const held = [said("newer")];
+    let more = true;
+    show([message], {
+      thread: async () => [...held],
+      earlier: {
+        has: () => more,
+        read: async () => {
+          held.unshift(said("older"));
+          more = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("newer")).toBeTruthy();
+    expect(pane().queryByText("older")).toBeNull();
+    const ask = () =>
+      pane().queryByRole("button", { name: "arrivals.thread.earlier" });
+    await user.click(ask()!);
+    expect(await pane().findByText("older")).toBeTruthy();
+    expect(ask()).toBeNull();
+  });
+
+  it("says a name could not be looked for, not that there is none", async () => {
+    const failed = new Error("unreachable");
+    show([], {
+      compose: {
+        recipients: async (query) =>
+          query ? { list: [], partial: true, failed } : { list: [] },
+        send: async () => {},
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.type(
+      await screen.findByPlaceholderText("arrivals.new.find"),
+      "Seo",
+    );
+    expect(await screen.findByText("unreachable")).toBeTruthy();
+    expect(screen.queryByText("arrivals.new.noName")).toBeNull();
+  });
+
   it("does not send on the Enter that ends a syllable", async () => {
     const port = show([question]);
     await userEvent.click(await line(/Two minutes/));
     const box = pane().getByRole("textbox");
     await userEvent.type(box, "Five");
     fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    // As WebKit reports it.
+    fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
     expect(port.answer).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: "Enter" });
     expect(port.answer).toHaveBeenCalledOnce();
@@ -484,7 +683,7 @@ describe("InboxScreen", () => {
     const port = show([mail, row({ id: "n", link: "n", title: "Closed" })]);
     await userEvent.click(await line(/Dates/));
     await userEvent.type(pane().getByRole("textbox"), "Yes{Enter}");
-    expect(port.reply).toHaveBeenCalledWith(mail, "Yes");
+    expect(port.reply).toHaveBeenCalledWith(mail, "Yes", expect.any(String));
     await userEvent.click(await line(/Closed/));
     expect(pane().queryByRole("textbox")).toBeNull();
   });
@@ -687,7 +886,7 @@ describe("InboxScreen", () => {
         changed = call;
         return () => {};
       },
-      compose: { recipients: async () => [], send: async () => {} },
+      compose: { recipients: async () => ({ list: [] }), send: async () => {} },
     });
     await screen.findByRole("note");
     await userEvent.click(screen.getByRole("button", { name: "arrivals.new" }));
@@ -702,12 +901,271 @@ describe("InboxScreen", () => {
   it("is one line and a new message where there is nothing", async () => {
     show([], {
       ...listing({}),
-      compose: { recipients: async () => [], send: async () => {} },
+      compose: { recipients: async () => ({ list: [] }), send: async () => {} },
     });
     expect(await screen.findByRole("note")).toHaveTextContent("arrivals.empty");
     expect(screen.getByRole("button", { name: "arrivals.new" })).toBeVisible();
     expect(
       screen.queryByRole("region", { name: "arrivals.opened" }),
     ).toBeNull();
+  });
+
+  const letter = row({
+    id: "first",
+    link: "talk",
+    kind: "mail",
+    what: "mail",
+    title: "First",
+    from: sender("Kim"),
+    reply: "mail",
+  });
+  const newer = { ...letter, id: "second", at: "2026-12-28T15:00:00Z" };
+
+  // A conversation open on its reply box, with a way to bring a newer
+  // row of it.
+  async function conversation(over: Partial<InboxPort>) {
+    let rows = [letter];
+    // The list and the exchange each follow the port.
+    const told = new Set<() => void>();
+    const changed = () => {
+      for (const tell of told) tell();
+    };
+    const port = show([], {
+      read: vi.fn(async () => read({ rows, yours: 1 })),
+      thread: async () => [],
+      subscribe: (tell) => {
+        told.add(tell);
+        return () => {
+          told.delete(tell);
+        };
+      },
+      ...over,
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/Kim/));
+    const box = await pane().findByRole("textbox");
+    const arrive = async () => {
+      const reads = vi.mocked(port.read).mock.calls.length;
+      rows = [newer, letter];
+      await act(async () => changed());
+      await waitFor(() =>
+        expect(vi.mocked(port.read).mock.calls.length).toBeGreaterThan(reads),
+      );
+      await act(async () => {});
+    };
+    const change = () => act(async () => changed());
+    return { port, user, box, arrive, change };
+  }
+
+  it("keeps a reply being written where the other writes meanwhile", async () => {
+    const { user, box, arrive } = await conversation({});
+    await user.type(box, "Half a");
+    await arrive();
+    const now = pane().getByRole("textbox");
+    expect(now).toHaveProperty("value", "Half a");
+    expect(document.activeElement).toBe(now);
+  });
+
+  it("says a reply failed after a newer message came", async () => {
+    let fail = (_: Error) => {};
+    const { user, box, arrive } = await conversation({
+      reply: vi.fn(() => new Promise<void>((_, reject) => (fail = reject))),
+    });
+    await user.type(box, "On my way{Enter}");
+    await arrive();
+    expect(pane().getByRole("textbox")).toHaveProperty("value", "On my way");
+    await act(async () => fail(new Error("not sent")));
+    expect(await pane().findByRole("alert")).toHaveProperty(
+      "textContent",
+      "not sent",
+    );
+    expect(pane().getByRole("textbox")).toHaveProperty("value", "On my way");
+  });
+
+  it("keeps the focus in the reply box through a send", async () => {
+    const { user, box } = await conversation({});
+    await user.type(box, "Hi");
+    await user.click(
+      pane().getByRole("button", { name: "arrivals.reply.send" }),
+    );
+    await waitFor(() => expect(box).toHaveProperty("value", ""));
+    expect(document.activeElement).toBe(box);
+  });
+
+  const idsOf = (reply: unknown) =>
+    vi.mocked(reply as InboxPort["reply"]).mock.calls.map((call) => call[2]);
+
+  it("sends a reply that failed again under its ID, and other words anew", async () => {
+    const reply = vi.fn(async () => {
+      throw new Error("lost");
+    });
+    const { user, box } = await conversation({ reply });
+    const again = async () => {
+      await waitFor(() => expect(box).toHaveProperty("readOnly", false));
+      await user.type(box, "{Enter}");
+    };
+    await user.type(box, "Yes{Enter}");
+    await again();
+    await user.clear(box);
+    await user.type(box, "Tomorrow{Enter}");
+    await user.clear(box);
+    await user.type(box, "Yes{Enter}");
+    const ids = idsOf(reply);
+    expect(ids).toHaveLength(4);
+    expect(ids[1]).toBe(ids[0]);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it("takes a reply seen in the exchange as sent", async () => {
+    let said: Message[] = [];
+    const reply = vi.fn(async () => {
+      throw new Error("lost");
+    });
+    const { user, box, change } = await conversation({
+      reply,
+      thread: async () => said,
+    });
+    await user.type(box, "Yes{Enter}");
+    await pane().findByRole("alert");
+    said = [
+      {
+        id: "kept",
+        from: sender("Me"),
+        mine: true,
+        at: "2026-12-28T15:00:00Z",
+        text: "Yes",
+      },
+    ];
+    await change();
+    await waitFor(() => expect(box).toHaveProperty("value", ""));
+    expect(pane().queryByRole("alert")).toBeNull();
+    await user.type(box, "Yes{Enter}");
+    const ids = idsOf(reply);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  // A send that waits, and a window opened on it to Kai.
+  async function writing(recipients: readonly Recipient[]) {
+    const sends: { done: () => void; fail: () => void }[] = [];
+    show([], {
+      compose: {
+        recipients: async () => ({ list: recipients }),
+        send: () =>
+          new Promise<void>((done, reject) =>
+            sends.push({ done, fail: () => reject(new Error("not sent")) }),
+          ),
+      },
+    });
+    const user = userEvent.setup();
+    const open = async (to: RegExp, words: string) => {
+      await user.click(await line(/^arrivals\.new$/));
+      const window = within(await screen.findByRole("dialog"));
+      await user.click(
+        window.getByRole("button", { name: /^arrivals\.new\.to/ }),
+      );
+      await user.click(await screen.findByRole("option", { name: to }));
+      const text = window.getByRole("textbox", {
+        name: "arrivals.new.text",
+      });
+      await user.type(text, words);
+      return { window, text };
+    };
+    return { sends, user, open };
+  }
+
+  const two = [sender("Kai", true), sender("Seo")];
+
+  it("keeps words written while the ones before were sent", async () => {
+    const { sends, user, open } = await writing(two);
+    const { text } = await open(/Kai/, "first{Enter}");
+    await user.type(text, " and more");
+    await act(async () => sends[0]!.done());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(text).toHaveProperty("value", "first and more");
+  });
+
+  it.each(["done", "fail"] as const)(
+    "leaves the next message alone where a cancelled send ends: %s",
+    async (end) => {
+      const { sends, user, open } = await writing(two);
+      const first = await open(/Kai/, "first{Enter}");
+      await user.click(
+        first.window.getByRole("button", { name: "arrivals.new.cancel" }),
+      );
+      const next = await open(/Seo/, "second");
+      expect(
+        next.window.getByRole("button", { name: "arrivals.new.send" }),
+      ).toHaveProperty("disabled", false);
+      await act(async () => sends[0]![end]());
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(next.text).toHaveProperty("value", "second");
+      expect(next.window.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  const namesake = (team: string) => ({
+    ...sender("Jin"),
+    id: team,
+    org: "acme",
+    team,
+    space: { id: "acme", name: "Acme" },
+  });
+
+  it("tells two of one name in one organization apart by team", async () => {
+    const { user } = await writing([namesake("Sales"), namesake("Legal")]);
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    expect(await screen.findByRole("option", { name: /Legal/ })).toBeTruthy();
+    await user.click(screen.getByRole("option", { name: /Sales/ }));
+    const chip = window.getByRole("button", {
+      name: "arrivals.new.toNamed Jin, Acme, Sales",
+    });
+    expect(chip.textContent).toContain("Sales");
+  });
+
+  it("offers those known while the rest are still asked for", async () => {
+    show([], {
+      compose: {
+        recipients: (_, early) => {
+          early?.({ list: [sender("Kai", true)], partial: true });
+          return new Promise<Reached>(() => {});
+        },
+        send: async () => {},
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    expect(await screen.findByRole("option", { name: /Kai/ })).toBeTruthy();
+  });
+
+  it("names the organizations of those found where the list was not read", async () => {
+    const found = {
+      ...sender("Jin"),
+      org: "acme",
+      space: { id: "acme", name: "Acme" },
+    };
+    show([], {
+      compose: {
+        recipients: async (query) => {
+          if (!query) throw new Error("unreachable");
+          return { list: [found] };
+        },
+        send: async () => {},
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.type(
+      await screen.findByPlaceholderText("arrivals.new.find"),
+      "Jin",
+    );
+    expect(
+      (await screen.findByRole("option", { name: /Jin/ })).textContent,
+    ).toContain("Acme");
   });
 });

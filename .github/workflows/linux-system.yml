@@ -34,6 +34,8 @@ on:
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
+      - bot/internal/engines/engines.json
+      - bot/internal/engines/system_test.go
   push:
     branches: [dev]
     paths:
@@ -49,6 +51,8 @@ on:
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
+      - bot/internal/engines/engines.json
+      - bot/internal/engines/system_test.go
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -147,11 +151,14 @@ jobs:
 
       # GitHub's arm64 runners give no KVM, so the x86-64 system is the one the
       # tests run in.
-      - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: bot/go.mod
           cache: false
+      # A change's own run alone: the weekly run and a publication build a release, which may be one
+      # from before this check.
+      - if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: make -C packaging/linux-system test-engines
       - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:

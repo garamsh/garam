@@ -43,6 +43,8 @@ const (
 	WhyTooLong  Why = "too_long"
 	WhyEngine   Why = "engine"
 	WhyKeyLimit Why = "key_limit"
+	// WhyBotGone is a side Bot the PC holds no longer.
+	WhyBotGone Why = "bot_gone"
 )
 
 // Who ended a worker's work or the worker.
@@ -308,6 +310,9 @@ type Turn struct {
 	State  TurnState
 	Queued time.Time
 	Began  time.Time
+	// Ran is how long it ran before it was last taken back, zero where
+	// it never was.
+	Ran    time.Duration
 	Ended  time.Time
 	Result string
 	// Failed says why the turn failed, empty where it did not. The

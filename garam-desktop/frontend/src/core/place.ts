@@ -119,6 +119,9 @@ const WALK = "history:walk";
 export interface OpenedChat {
   participant: string;
   message: string;
+  // Which of the participant's chats to open, absent where the one
+  // chosen before is to stay.
+  chat?: string;
   // The work of the bot's the panel opens at; no event carries one.
   work?: string;
 }
@@ -136,7 +139,10 @@ export function openedChat(data: unknown): OpenedChat | undefined {
   const { participant, message } = data;
   if (typeof participant !== "string" || typeof message !== "string")
     return undefined;
-  return { participant, message };
+  const chat = "chat" in data ? data.chat : undefined;
+  return typeof chat === "string"
+    ? { participant, message, chat }
+    : { participant, message };
 }
 
 // What the core tells the page of a watch of a Bot's screen.

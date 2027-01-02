@@ -81,7 +81,7 @@ test("tells what is written after the first look, one toast a bot", async () => 
   expect(screen.getAllByRole("status")).toHaveLength(1);
   fireEvent.click(screen.getByText("said 3"));
 
-  expect(open).toHaveBeenCalledWith("mira");
+  expect(open).toHaveBeenCalledWith("mira", undefined);
   expect(screen.queryByText("said 3")).toBeNull();
 });
 
@@ -170,4 +170,18 @@ test("goes by the last choice read, and tells nothing before one", async () => {
   expect(screen.getByText("said 1")).toBeDefined();
   await read(answered(chat("mira", "1"), chat("kit", "2")));
   expect(screen.getByText("said 2")).toBeDefined();
+});
+
+test("tells each chat of a bot by itself, and opens the one pressed", async () => {
+  const { read, open } = mount();
+  const first = { ...chat("mira", "1"), chat: "mira" };
+  const second = { ...chat("mira", "2"), chat: "mira~2" };
+  await read(answered());
+  act(() => showingChat("mira"));
+
+  await read(answered(first, second));
+
+  expect(screen.queryByText("said 1")).toBeNull();
+  fireEvent.click(screen.getByText("said 2"));
+  expect(open).toHaveBeenCalledWith("mira", "mira~2");
 });

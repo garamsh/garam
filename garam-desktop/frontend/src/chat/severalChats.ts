@@ -1,4 +1,6 @@
 import type { Conversation } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import type { HubWork } from "../core/hub";
+import { runs } from "./works";
 
 // The owner's chats by bot. A bot's first chat has the bot's ID, and
 // what a further one is called by is in chat.
@@ -71,4 +73,21 @@ export function rowChats(
     delete: live.length ? live : chats,
   }[act];
   return of.map(chatID);
+}
+
+// Whether the bot is at work in the chat. The place says it of the bot,
+// which is the whole answer for one chat; of several, the works say
+// which, once they are read.
+export function atWorkIn(
+  botAtWork: boolean,
+  chats: number,
+  works: readonly HubWork[] | undefined,
+  chat: string,
+) {
+  return (
+    botAtWork &&
+    (chats < 2 ||
+      !works ||
+      works.some((one) => runs(one) && (one.chat || one.bot) === chat))
+  );
 }

@@ -14,12 +14,13 @@ import {
   Kind as MessageKind,
   State,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { ListingState, Fault } from "../core/place";
+import { ListingState, Fault, type OpenedChat } from "../core/place";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
   type Entry,
   type HubCard,
   type HubCore,
+  type HubWork,
   Kind,
   type Participant,
   TaskState,
@@ -30,6 +31,8 @@ import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 import { Chat } from "./Chat";
 import { KeptNotices } from "./KeptNotices";
+import { atWorkIn } from "./severalChats";
+import { useShownChat } from "./shownChat";
 
 afterEach(() => {
   cleanup();
@@ -71,6 +74,7 @@ const kept = (chat: string, title: string, hour: number) => ({
 function screenOf(
   chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)],
   over: Partial<HubCore> = {},
+  opened?: OpenedChat,
 ) {
   const hub = {
     conversation: vi.fn(async (chat: string) => [
@@ -82,9 +86,13 @@ function screenOf(
     workersOn: async () => true,
     workers: vi.fn(async () => []),
   };
+  // What a toast would take to be on the screen.
+  const Shown = () => <output aria-label="shown">{useShownChat()}</output>;
   render(
     <KeptNotices>
+      <Shown />
       <Chat
+        opened={opened}
         finding={false}
         setFinding={() => {}}
         profile={() => null}
@@ -300,4 +308,56 @@ test("deleting an archived bot's row asks about every chat it deletes", async ()
   });
   await user.click(within(dialog).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(hub.deleteChat).toHaveBeenCalledTimes(2));
+});
+
+test("a clicked notification opens the chat it names, not the one shown first", async () => {
+  screenOf(undefined, {}, { participant: "ada", message: "", chat: "c2" });
+
+  expect(await screen.findByText("Said in c2")).toBeTruthy();
+  expect(screen.queryByText("Said in ada")).toBeNull();
+});
+
+test("a work opens the chat it was done in", async () => {
+  const work = { message: "w-1", bot: "ada", chat: "c2" } as HubWork;
+  screenOf(
+    undefined,
+    { works: async () => [work] },
+    { participant: "ada", message: "", work: "w-1" },
+  );
+
+  expect(await screen.findByText("Said in c2")).toBeTruthy();
+  expect(screen.queryByText("Said in ada")).toBeNull();
+});
+
+test("a work that is read after the click still opens its chat", async () => {
+  const work = { message: "w-1", bot: "ada", chat: "c2" } as HubWork;
+  screenOf(
+    undefined,
+    { works: () => new Promise((done) => setTimeout(done, 300, [work])) },
+    { participant: "ada", message: "", work: "w-1" },
+  );
+
+  expect(await screen.findByText("Said in c2")).toBeTruthy();
+});
+
+test("what a toast is held back for is the chat on the screen", async () => {
+  screenOf();
+  const user = userEvent.setup();
+  await user.click(within(await rows()).getByRole("button", { name: /^Trip/ }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("status", { name: "shown" }).textContent).toBe(
+      "c2",
+    ),
+  );
+});
+
+test("a bot is at work in the chat its work is in, and one chat is the bot", () => {
+  const works = [{ bot: "ada", chat: "c2", state: "running" } as HubWork];
+
+  expect(atWorkIn(true, 2, works, "c2")).toBe(true);
+  expect(atWorkIn(true, 2, works, "ada")).toBe(false);
+  expect(atWorkIn(false, 2, works, "c2")).toBe(false);
+  expect(atWorkIn(true, 1, [], "ada")).toBe(true);
+  expect(atWorkIn(true, 2, undefined, "ada")).toBe(true);
 });

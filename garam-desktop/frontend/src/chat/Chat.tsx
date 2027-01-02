@@ -60,7 +60,7 @@ import { useClaudeState } from "./useClaudeState";
 import { useChatReads } from "./useChatReads";
 import { useSeveralChats } from "./useSeveralChats";
 import { AllChatsPane } from "./AllChatsPane";
-import { rowChats } from "./severalChats";
+import { atWorkIn, rowChats } from "./severalChats";
 import { useChatRows } from "./useChatRows";
 import { ChatProblems } from "./ChatProblems";
 
@@ -164,11 +164,6 @@ export function Chat({
   // The open bot's model is one its key refuses.
   const [lacking, setLacking] = useState(false);
   const [open, setOpen] = useHanded<Participant>("chat.open");
-  // A chat on the screen is not told of in a toast.
-  useEffect(() => {
-    showingChat(open?.id);
-    return () => showingChat(undefined);
-  }, [open?.id]);
   // The bots of the owner's other PCs, and the one whose chat is open.
   const far = useContext(FarsContext);
   const farOpen = far.bots.find((of) => of.id === open?.id);
@@ -252,6 +247,11 @@ export function Chat({
     changed: chatsRead.refresh,
   });
   const chatId = open && several.chatOf(open.id);
+  // A chat on the screen is not told of in a toast.
+  useEffect(() => {
+    showingChat(chatId);
+    return () => showingChat(undefined);
+  }, [chatId]);
   // The bot whose chats are all listed in the middle.
   const [listingOf, setListingOf] = useState<string>();
   // Another chat finds an open panel at its first view.
@@ -386,6 +386,8 @@ export function Chat({
       bots.find((one) => one.id === opened.participant) ??
       (there && asParticipant(there));
     if (!other && pending) return;
+    // Which chat a work is of is not known until the works are read.
+    if (opened.work && !works.data && !works.failure) return;
     acted.current = opened;
     setUnchosen(undefined);
     setOpen(other);
@@ -393,12 +395,21 @@ export function Chat({
     setShown(other && opened);
     setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
-    if (other && opened.work) atWorkOf(other.id, opened.work);
-  }, [opened, bots, pending, far.bots]);
+    if (!other) return;
+    const chat = opened.work ? chatOfWork(opened.work) : opened.chat;
+    if (chat) several.pick(other.id, chat);
+    if (opened.work) atWorkOf(other.id, opened.work, chat);
+  }, [opened, bots, pending, far.bots, works.data, works.failure]);
+  // A work that names no chat is of the bot's first.
+  const chatOfWork = (id: string) => {
+    const work = works.data?.find((one) => one.message === id);
+    return work && (work.chat || work.bot);
+  };
   // Opens the panel of the chat with bot at one of its works, which the
   // chat's opening would otherwise set back to its first view.
-  const atWorkOf = (bot: string, id: string) => {
-    setPanelOf(several.chatOf(bot));
+  // chat is the one just picked for it, where one was.
+  const atWorkOf = (bot: string, id: string, chat?: string) => {
+    setPanelOf(chat ?? several.chatOf(bot));
     setPanel({ view: "work", id });
   };
   // Opens one as the owner chooses, with no message a click named.
@@ -497,7 +508,12 @@ export function Chat({
           working={
             open.kind !== "bot" || !placeRead || placed
               ? undefined
-              : working.has(open.id)
+              : atWorkIn(
+                  working.has(open.id),
+                  byBot.get(open.id)?.length ?? 0,
+                  works.data,
+                  chatId!,
+                )
           }
           files={!placed}
           cluster={placed}
@@ -721,7 +737,9 @@ export function Chat({
         works={works.data}
         openWork={(one, id) => {
           choose(one);
-          atWorkOf(one.id, id);
+          const chat = chatOfWork(id);
+          if (chat) several.pick(one.id, chat);
+          atWorkOf(one.id, id, chat);
         }}
         open={open?.id}
         asks={asks}

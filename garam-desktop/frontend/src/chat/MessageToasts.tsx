@@ -18,7 +18,7 @@ export function MessageToasts({
   // Absent until the chats are read, and while they cannot be.
   read: UnreadChats | undefined;
   core: Pick<Core, "notifications">;
-  open: (bot: string) => void;
+  open: (bot: string, chat?: string) => void;
 }) {
   const wanted = useCallback(
     () => core.notifications().then((kinds) => kinds.chats),
@@ -42,7 +42,7 @@ export function MessageToasts({
       wanted={wanted}
       shown={useShownChat()}
       face={(one) => <HubAvatar id={one.bot} size={32} />}
-      open={(one) => open(one.bot)}
+      open={(one) => open(one.bot, one.chat)}
     />
   );
 }

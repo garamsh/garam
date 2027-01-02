@@ -19,6 +19,8 @@ func TestOpened_AClickOpensTheChatAndMessageOrElseTheBotItTellsOf(t *testing.T) 
 			chatOpened{Participant: "mira", Message: "m1"}},
 		{"a bot's chat answering nothing", app.Notification{ID: "c1", Chat: "mira", Title: "mira wrote to you"}, openChatEvent,
 			chatOpened{Participant: "mira", Message: "c1"}},
+		{"a further chat", app.Notification{ID: "m2", Chat: "mira", Thread: "mira~2"}, openChatEvent,
+			chatOpened{Participant: "mira", Message: "m2", Chat: "mira~2"}},
 		{"a Bot's fault", app.Notification{Bot: "mira", Title: "mira couldn't start"}, openBotEvent, "mira"},
 	}
 	for _, tt := range tests {

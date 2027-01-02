@@ -3617,4 +3617,4 @@ ADRs:
   from one time of `snapshot.debian.org` under keys held by fingerprint,
   states the settings Ubuntu's packages gave, and says it is made from
   Debian without taking its name; supersedes 0477 and 0493 in part;
-  accepted, not built
+  accepted, built

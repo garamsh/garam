@@ -1,6 +1,6 @@
 # ADR 0511: garam's Linux is made from Debian 13, and states for itself what the base it left set for it
 
-> Status: accepted, not built; supersedes decisions 5, 7 and 11 of [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md) and decision 4 of [ADR-0493](./0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md) in part
+> Status: accepted; supersedes decisions 5, 7 and 11 of [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md) and decision 4 of [ADR-0493](./0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md) in part
 > Date: 2027-01-02
 
 ## Context
@@ -60,12 +60,10 @@ which is a change of Ubuntu's: any program may make a user namespace.
    started by garam's copy of bubblewrap, inside its seccomp filter and
    Landlock rules, which need no setting of Ubuntu's. The AppArmor profile
    `garam-bwrap` stays: it costs nothing and names that copy.
-5. **Every program of the account that is not there to start a sandbox is
-   refused namespaces by its unit** (`RestrictNamespaces=yes`). The daemon
-   and its runners may make them, as before. This stands in, for the
-   system's own services, for the restriction Debian's kernel does not
-   have; it does not restrict a program that no unit of the system's
-   starts, and the system starts none for the account.
+5. **garam's services that start no sandbox are refused namespaces**
+   (`RestrictNamespaces=yes`): the egress gateway and the bridge. The
+   daemon and its runners may make them, as before. This stands in, for
+   those two, for the restriction Debian's kernel does not have.
 6. **The settings Ubuntu's packages gave and Debian's do not are the
    system's own,** in a file of `/etc/sysctl.d`: `kernel.kptr_restrict=1`,
    `kernel.yama.ptrace_scope=1`, `vm.mmap_min_addr=65536`, beside Debian's
@@ -105,9 +103,10 @@ which is a change of Ubuntu's: any program may make a user namespace.
 
 ## Consequences
 
-- A program that no unit of the system's starts, run in the system by
-  someone who has a shell in it, may make a user namespace, which Ubuntu's
-  kernel refused. Such a program is not under a bot's sandbox either way.
+- A program of the account that is not one of those two and not in a
+  bot's sandbox, such as the session's bus or one run by someone who has a
+  shell in the system, may make a user namespace, which Ubuntu's kernel
+  refused. Such a program is not under a bot's sandbox either way.
 - The kernel moves from 6.8 to 6.12, and systemd from 255 to 257.
 - Debian 13 is supported until 2028-08-09 and, as long term support, until
   2030-06-30; the base is decided again before that.

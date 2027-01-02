@@ -159,7 +159,7 @@ jobs:
           cache: false
       # A change's own run alone: the weekly run and a publication build a release, which may be one
       # from before this check.
-      - if: github.event_name == 'pull_request' || github.event_name == 'push'
+      - if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.publish_snapshot)
         run: make -C packaging/linux-system test-engines
       - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0

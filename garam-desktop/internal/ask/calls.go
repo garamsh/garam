@@ -96,6 +96,10 @@ type call struct {
 	Reason string `json:"reason,omitempty"`
 	Failed bool   `json:"failed,omitempty"`
 	Answer string `json:"answer,omitempty"`
+	// Own says Tool is a tool of garam's that acts for the connector,
+	// held to GitHub's number Repository of what it acts on.
+	Own        bool  `json:"own,omitempty"`
+	Repository int64 `json:"repository,omitempty"`
 	// Doubt says an earlier try may have done it, whatever the last one
 	// came to.
 	Doubt bool `json:"doubt,omitempty"`
@@ -105,6 +109,9 @@ type call struct {
 type CallDraft struct {
 	Connector, Tool string
 	Arguments       json.RawMessage
+	// Own and Repository are the call's.
+	Own        bool
+	Repository int64
 }
 
 // AskCall keeps d, which bot made in the turn task, to wait for the
@@ -179,6 +186,7 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 		err = s.keep(ctx, world, r, effect{Call: &call{
 			Connector: d.Connector, Server: at.Server, Connected: at.Connected,
 			Tool: d.Tool, Arguments: d.Arguments, State: callWaiting,
+			Own: d.Own, Repository: d.Repository,
 		}}, false)
 		if errors.Is(err, errGone) {
 			return ErrNoConnector
@@ -350,6 +358,7 @@ func (s *Service) answerCall(
 	var (
 		out  Card
 		hand *call
+		bot  string
 	)
 	err := s.locked(func() error {
 		r, err := s.repository.Get(ctx, id)
@@ -403,7 +412,7 @@ func (s *Service) answerCall(
 			delete(s.handing, id)
 			return err
 		}
-		hand = e.Call
+		hand, bot = e.Call, r.Bot
 		return nil
 	})
 	if err != nil || hand == nil {
@@ -412,7 +421,7 @@ func (s *Service) answerCall(
 	// The press is taken, so neither the screen's going nor the app's
 	// closing cuts off the call or the keeping of how it ended.
 	ctx = context.WithoutCancel(ctx)
-	ended := s.world.Call(ctx, hand.Connector, hand.at(), hand.Tool, hand.Arguments)
+	ended := s.made(ctx, bot, hand)
 	err = s.locked(func() error {
 		delete(s.handing, id)
 		r, err := s.repository.Get(ctx, id)
@@ -446,6 +455,14 @@ func (s *Service) answerCall(
 		return err
 	})
 	return out, err
+}
+
+// made makes the call c of bot's once.
+func (s *Service) made(ctx context.Context, bot string, c *call) Outcome {
+	if c.Own {
+		return s.world.Own(ctx, bot, c.Repository, c.Tool, c.Arguments)
+	}
+	return s.world.Call(ctx, c.Connector, c.at(), c.Tool, c.Arguments)
 }
 
 // keepDone records that r's call was done where the bot cannot be told

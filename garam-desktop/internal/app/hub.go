@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -626,6 +627,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
 		shown: coworks.Shown, connectors: connected, held: held, tasks: cardTasks, skills: offers,
+		own: func(ctx context.Context, bot string, repository int64, tool string, args json.RawMessage) cardask.Outcome {
+			return hubTools.Confirmed(ctx, bot, repository, tool, args)
+		},
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {

@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"sync"
 
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -80,6 +81,9 @@ type Service interface {
 	// EndTransfers stops the fetches and pushes of the turn task, which
 	// has ended or is being stopped, and answers once they came back.
 	EndTransfers(task string)
+	// Confirmed does a write of GitHub's that the owner pressed for, held
+	// to GitHub's number repository.
+	Confirmed(ctx context.Context, bot string, repository int64, tool string, arguments json.RawMessage) ask.Outcome
 	// Close stops every fetch and push, and none begins after it.
 	Close()
 }

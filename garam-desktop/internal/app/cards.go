@@ -39,6 +39,8 @@ type cardWorld struct {
 	// organization answers the name of the organization bot is
 	// registered with.
 	organization func(ctx context.Context, bot string) (string, error)
+	// own is bottool.Service's Confirmed.
+	own func(ctx context.Context, bot string, repository int64, tool string, arguments json.RawMessage) cardask.Outcome
 }
 
 var _ cardask.World = cardWorld{}
@@ -128,6 +130,13 @@ func (w cardWorld) Call(
 		text = string(answer.Structured)
 	}
 	return cardask.Outcome{Done: !answer.Failed, Failed: answer.Failed, Text: text}
+}
+
+// Own implements cardask.World.
+func (w cardWorld) Own(
+	ctx context.Context, bot string, repository int64, tool string, arguments json.RawMessage,
+) cardask.Outcome {
+	return w.own(ctx, bot, repository, tool, arguments)
 }
 
 // Skill implements cardask.World.

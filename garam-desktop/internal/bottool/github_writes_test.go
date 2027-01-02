@@ -16,6 +16,10 @@ import (
 // writing is what the GitHub tools wrote, and what each write answers.
 type writing struct {
 	made []any
+	// on are the repositories' switches, and unseen why a merge is the
+	// owner's to allow.
+	on     githubread.Switches
+	unseen string
 	// seen is the number the last one was held to.
 	seen int64
 	err  error
@@ -65,6 +69,29 @@ func (w *writing) Push(ctx context.Context, _ string, p githubread.Push) (github
 	w.seen = githubread.Seen(ctx)
 	w.made = append(w.made, p)
 	return githubread.Pushed{Branch: p.Branch, Commit: p.Commit}, w.err
+}
+
+func (w *writing) Switches(context.Context, string, string) (githubread.Switches, error) {
+	return w.on, nil
+}
+
+func (w *writing) Unseen(context.Context, string, string, int) (string, error) { return w.unseen, nil }
+
+func (w *writing) Merge(ctx context.Context, _ string, m githubread.Merge) (githubread.Written, error) {
+	w.seen = githubread.Seen(ctx)
+	return w.take(m)
+}
+
+func (w *writing) Approve(_ context.Context, _ string, a githubread.Approval) (githubread.Written, error) {
+	return w.take(a)
+}
+
+func (w *writing) StartWorkflow(_ context.Context, _ string, s githubread.Start) (githubread.Written, error) {
+	return w.take(s)
+}
+
+func (w *writing) Release(_ context.Context, _ string, r githubread.ReleaseWrite) (githubread.Written, error) {
+	return w.take(r)
 }
 
 // writers are the owner's bots mira, noor and org, which an organization

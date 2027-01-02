@@ -3275,8 +3275,8 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457, 0459, 0488 and 0514; accepted, built
-  in part
+  10); superseded in part by 0457, 0459, 0488, 0514 and 0518; accepted,
+  built in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3637,3 +3637,8 @@ ADRs:
   — a Mac turns remote use on too, asking by Touch ID or its login
   password for each step; one that holds no bot connects and tells of
   none; supersedes 0488 in part; accepted, built
+- [0518](./adr/0518-the-phone-changes-an-organizations-cowork-pages-over-the-version-read-and-keeps-unsaved-words-locked-until-they-are-saved.md)
+  — the phone changes the title and words of an organization's Cowork
+  pages over the version read, asks where both changed one place, and
+  keeps what is not saved yet locked until it is; supersedes 0447 in
+  part; accepted, built in part

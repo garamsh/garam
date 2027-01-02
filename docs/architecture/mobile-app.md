@@ -137,7 +137,7 @@ again. It links to no PC, and says so on Home and Chat.
   it names shows its description.
 - **Cowork is read from garam as the person signed in** (`lib/cowork/`),
   through one port, `CoworkPort`, and no PC takes part. Every build has
-  it, and it only reads. The organization is the first by name of the
+  it, and no screen changes anything of it yet. The organization is the first by name of the
   person's; the phone has no way to choose another. It is asked for when
   its tab is shown.
 - **Nothing of Cowork is kept on the phone.** What was read is held by
@@ -152,6 +152,15 @@ again. It links to no PC, and says so on Home and Chat.
   be changed; a table, a picture, code, columns, a quote and a mark the
   phone does not know are written back as they were read, and so is
   every block nobody changed. No screen changes a page yet.
+- **A change goes over the version it was written over**
+  (`lib/cowork/page_edit.dart`,
+  [ADR-0518](./adr/0518-the-phone-changes-an-organizations-cowork-pages-over-the-version-read-and-keeps-unsaved-words-locked-until-they-are-saved.md)).
+  Only what changed is sent. Where garam answers that the page changed,
+  it is read again and the two are put together block by block
+  (`page_merge.dart`); where both changed one place, nothing is sent
+  until the person chooses, and the choice is for those places alone.
+  What is not saved yet is held in memory alone: keeping it locked on the
+  phone is decided and not built.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,
@@ -407,7 +416,14 @@ again. It links to no PC, and says so on Home and Chat.
   `check-gen` keeps it current. Bot characters are copied from
   `lib/design` at build time. The text sizes and spacing are those of
   the approved drawings, which `lib/design`'s scale does not hold, each
-  named in `lib/design/measures.dart`.
+  named in `lib/design/measures.dart`. The colours and places the
+  stylesheet does not hold are in `lib/design/drawn.dart`.
+- **One part draws every see-through surface**,
+  `lib/design/glass.dart`, for what floats over a list and for nothing in
+  one. It is solid with no blur while the iPhone's Reduce Transparency or
+  the phone's high contrast is on, and from the moment the phone has drawn
+  late often enough behind one until the app starts again
+  (`lib/design/translucency.dart` holds the counts).
   The font is Pretendard.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,

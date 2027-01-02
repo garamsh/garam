@@ -18,7 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// egressPolicies is the EgressPolicy (specs/sandbox-capabilities, sandbox.garam.sh/v1alpha1): what a
+// egressPolicies is the EgressPolicy (mica's lib/workspaceapi, sandbox.garam.sh/v1alpha1): what a
 // workspace's Pod may reach through the egress gateway, which the sandbox implementation gives the gateway:
 // the model providers it uses, by name, the destinations it reaches, whether it reaches the internet, and
 // the app connections it uses. Naming a provider opens the gateway's LLM listener for it, and never the
@@ -26,11 +26,11 @@ import (
 var egressPolicies = schema.GroupVersionResource{Group: "sandbox.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
 
 // annotationEgressPolicy is the Pod annotation that names the EgressPolicy of the Pod's namespace its
-// workspace leaves by (specs/sandbox-capabilities).
+// workspace leaves by (mica's lib/capabilityapi).
 const annotationEgressPolicy = "sandbox.garam.sh/egress-policy"
 
 // routePlaceholder is what a workspace sends in place of route's credential, which the egress gateway
-// replaces with the route's key, in the form specs/sandbox-capabilities gives it.
+// replaces with the route's key, in the form mica's lib/capabilityapi gives it.
 func routePlaceholder(route string) string { return "{sandbox-route:" + route + "}" }
 
 // checkBindings refuses a binding under any placeholder but its route's, as GATE-2 has an implementation
@@ -111,7 +111,7 @@ const (
 	fieldConnections = "connections"
 )
 
-// maxHost bounds a host of an EgressPolicy, and hostPattern is its form (specs/sandbox-capabilities).
+// maxHost bounds a host of an EgressPolicy, and hostPattern is its form (mica's lib/workspaceapi).
 const maxHost = 261
 
 var hostPattern = regexp.MustCompile(

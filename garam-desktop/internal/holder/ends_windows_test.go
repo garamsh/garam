@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,6 +35,38 @@ func TestOnWindows_AHolderIsToldToEnd(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("it was not told")
 	}
+}
+
+// The app of another session of the account ends the holder, and no other
+// account reaches it.
+func TestOnWindows_WhatEndsAHolderIsOfEverySessionAndOfTheAccountAlone(t *testing.T) {
+	name, err := endEvent(os.Getpid())
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(windows.UTF16PtrToString(name), `Global\`))
+	ctx, cancel := context.WithCancel(t.Context())
+	told, err := ToldToEnd(ctx, os.Getpid())
+	require.NoError(t, err)
+	t.Cleanup(func() { cancel(); <-told })
+
+	event, err := windows.OpenEvent(windows.READ_CONTROL, false, name)
+	require.NoError(t, err)
+	defer func() { _ = windows.CloseHandle(event) }()
+	descriptor, err := windows.GetSecurityInfo(event, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	require.NoError(t, err)
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	require.NoError(t, err)
+	dacl, _, err := descriptor.DACL()
+	require.NoError(t, err)
+	var who []string
+	for i := range uint32(dacl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		require.NoError(t, windows.GetAce(dacl, i, &ace))
+		who = append(who, (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String())
+	}
+	assert.ElementsMatch(t, []string{"S-1-5-18", user.User.Sid.String()}, who)
+
+	_, err = ToldToEnd(ctx, os.Getpid())
+	require.ErrorIs(t, err, windows.ERROR_ALREADY_EXISTS, "one that another made is taken for its own")
 }
 
 // holding says this test binary is a holder, which starts a run and waits.

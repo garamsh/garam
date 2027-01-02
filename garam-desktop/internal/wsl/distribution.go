@@ -158,7 +158,9 @@ func (d Distributions) Import(ctx context.Context, snapshot string, system io.Re
 	if err != nil {
 		return "", fmt.Errorf("make the folder of the disk: %w", err)
 	}
-	if _, err := d.WSL.Run(ctx, tarred, "--import", name, dir, "-", "--version", "2"); err != nil {
+	limited, cancel := context.WithTimeout(ctx, importLimit)
+	defer cancel()
+	if _, err := d.WSL.Run(limited, tarred, "--import", name, dir, "-", "--version", "2"); err != nil {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanLimit)
 		defer cancel()
 		return "", errors.Join(fmt.Errorf("import %s: %w", name, err), d.clean(ctx, name, dir))
@@ -187,6 +189,8 @@ func (d Distributions) clean(ctx context.Context, name, dir string) error {
 func (d Distributions) read(ctx context.Context, name string) (m mark, whole bool, err error) {
 	// No quotation mark, which wsl.exe would read for itself.
 	const file, last = "/" + markFile, "/" + wholeFile
+	ctx, cancel := context.WithTimeout(ctx, readLimit)
+	defer cancel()
 	out, err := d.WSL.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c",
 		"if test -f "+file+" && test ! -L "+file+" && test $(stat -c %u:%a "+file+") = 0:644; then cat "+file+"; if test -f "+last+"; then echo; echo "+wholeSaid+"; fi; fi")
 	if err != nil {

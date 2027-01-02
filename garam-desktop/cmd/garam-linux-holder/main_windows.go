@@ -86,6 +86,20 @@ func run() (told bool, err error) {
 		<-asked
 		end()
 	}()
+	// A sign-out and a shutdown leave the Linux seconds to end in, and
+	// Windows waits until this one returns (ADR-0477 decision 29).
+	ran := make(chan struct{})
+	unfollow, err := holder.SessionEnds(func() {
+		log.Info("the session ends, and garam's Linux with it")
+		end()
+		<-ran
+	})
+	if err != nil {
+		return false, err
+	}
+	defer unfollow()
+	// Run before unfollow, which waits for the window to answer.
+	defer close(ran)
 	exe, err := wsl.System()
 	if err != nil {
 		return false, err
@@ -102,7 +116,8 @@ func run() (told bool, err error) {
 			full := holder.StoppedAt(at.Full()) != holder.StoppedNone
 			return bridge.Disk{Free: uint64(max(n, 0)), Full: full}, err //nolint:gosec // not negative
 		}},
-		Log: log,
+		Sleeps: holder.Sleeps,
+		Log:    log,
 	}
 	linux.WithoutLoginsDisk()
 	program := &holder.Distributed{

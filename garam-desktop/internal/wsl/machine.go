@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,8 @@ const (
 	// terminate one ending of it.
 	askToEnd  = 10 * time.Second
 	terminate = time.Minute
+	// clockLimit bounds one setting of the distribution's clock.
+	clockLimit = 10 * time.Second
 	// unitsLimit is how long the units of garam's programs have to be
 	// asked to start.
 	unitsLimit = time.Minute
@@ -70,6 +73,8 @@ type Machine struct {
 	// over says that no run of the distribution is to be started any more,
 	// as one would start it again.
 	over atomic.Bool
+	// ours says that the distribution was read as garam's and is held.
+	ours atomic.Bool
 	// left says that what may still run of the distribution was not ended.
 	left bool
 }
@@ -98,6 +103,7 @@ func (m *Machine) Start(ctx context.Context) error {
 	holding, let := context.WithCancel(context.WithoutCancel(ctx))
 	m.let, m.held = let, make(chan struct{})
 	go m.hold(holding)
+	m.ours.Store(true)
 	if err := m.attach(ctx); err != nil {
 		return err
 	}
@@ -154,6 +160,24 @@ func (m *Machine) end(ctx context.Context) error {
 	defer cancel()
 	if _, err := m.Host.Run(ctx, nil, "--terminate", m.Name); err != nil {
 		return fmt.Errorf("end %s: %w", m.Name, err)
+	}
+	return nil
+}
+
+// SetClock sets the distribution's clock to the PC's, which stood still for
+// neither while the other slept. One that is not held is left alone, as a run
+// would start it.
+func (m *Machine) SetClock(ctx context.Context) error {
+	m.turning.Lock()
+	defer m.turning.Unlock()
+	if !m.ours.Load() || m.over.Load() {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, clockLimit)
+	defer cancel()
+	now := strconv.FormatFloat(float64(time.Now().UnixMilli())/1000, 'f', 3, 64)
+	if err := m.Distributions.asRoot(ctx, m.Name, "date -u -s @"+now, nil); err != nil {
+		return fmt.Errorf("set the clock of %s: %w", m.Name, err)
 	}
 	return nil
 }

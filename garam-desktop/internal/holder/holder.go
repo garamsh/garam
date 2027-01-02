@@ -80,6 +80,9 @@ type Holder struct {
 	// Sleeps calls will before the PC sleeps, which waits for it, and woke
 	// once it woke, until stop is called. nil is a PC that never sleeps.
 	Sleeps func(will, woke func()) (stop func(), err error)
+	// wakes sets the clock of a Linux that stood still while the PC slept,
+	// before anything more is told it. Nil, the Linux sets its own.
+	wakes func(context.Context) error
 	// Key opens the disk of the logins.
 	Key *Key
 	// keyless is a Linux with no disk of logins, which a Windows PC
@@ -239,7 +242,16 @@ func (h *Holder) follow(ctx context.Context) (stop func(), err error) {
 		if err := h.sleep.sleeps(ctx); err != nil {
 			h.Log.Warn("garam's Linux may hold the PC's addresses past its sleep", "error", err)
 		}
-	}, h.sleep.woke)
+	}, func() {
+		// A Linux whose clock is behind takes no address of the PC's, so
+		// one that is not set is reached by nothing.
+		if h.wakes != nil {
+			if err := h.wakes(ctx); err != nil {
+				h.Log.Warn("the clock of garam's Linux is not set after the PC's sleep", "error", err)
+			}
+		}
+		h.sleep.woke()
+	})
 }
 
 // gone says whether m runs no more, and ends one that started halfway.

@@ -100,6 +100,9 @@ func (h *host) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 			h.during()
 		}
 		return nil, nil
+	case strings.Contains(script, "date -u -s @"):
+		h.note("clock " + script[strings.Index(script, "@")+1:])
+		return nil, nil
 	case strings.Contains(script, "poweroff"):
 		h.note("poweroff")
 		<-h.ask
@@ -262,6 +265,28 @@ func TestMachine_ReachesTheBridgeAsTheAccountOfTheDaemonWhileItRuns(t *testing.T
 	_, err = m.Connect(t.Context(), bridge.Port)
 	require.Error(t, err, "a run would start the distribution again")
 	assert.Len(t, h.ran, 1)
+}
+
+func TestMachine_SetsTheClockOfTheDistributionItHolds(t *testing.T) {
+	m, h := machine(t)
+	require.NoError(t, m.SetClock(t.Context()))
+	assert.Empty(t, h.done(), "a run would start one that is not held")
+	require.NoError(t, m.Start(t.Context()))
+	eventually(t, h, "hold")
+
+	from := time.Now().Add(-time.Second)
+	require.NoError(t, m.SetClock(t.Context()))
+
+	did := h.done()
+	said, ok := strings.CutPrefix(did[len(did)-1], "clock ")
+	require.True(t, ok, did)
+	seconds, err := strconv.ParseFloat(said, 64)
+	require.NoError(t, err)
+	assert.WithinRange(t, time.UnixMilli(int64(seconds*1000)), from, time.Now().Add(time.Second))
+	require.NoError(t, m.Stop())
+	ran := len(h.done())
+	require.NoError(t, m.SetClock(t.Context()))
+	assert.Len(t, h.done(), ran, "a run would start the distribution again")
 }
 
 // exit is how a run that ended with a status fails.

@@ -227,6 +227,11 @@ func (d *Distributed) once(ctx context.Context, name, snapshot string, image, be
 		kept.Go(func() { d.keeps(keeping, image) })
 	}
 	m := &seen{Machine: d.Machine(name, image, beside), folder: of.Folder}
+	// WSL does not say that it sets the clock after a sleep (ADR-0477
+	// decision 31).
+	if c, ok := m.Machine.(interface{ SetClock(context.Context) error }); ok {
+		h.wakes = c.SetClock
+	}
 	err = h.Run(ctx, m)
 	// A distribution's disk does not say whether it runs, so it is said to
 	// be off only once it was ended.

@@ -549,6 +549,41 @@ func TestRun_HoldsTheSleepForNoLinuxThatReadsNothing(t *testing.T) {
 	require.NoError(t, <-over)
 }
 
+// The Linux takes no address of the PC's while its clock is behind.
+func TestRun_SetsTheClockOfTheLinuxBeforeItIsToldAgainAfterASleep(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	var will, woke func()
+	h.Sleeps = func(before, after func()) (func(), error) {
+		will, woke = before, after
+		return func() {}, nil
+	}
+	set := 0
+	h.wakes = func(context.Context) error {
+		set++
+		for settled := time.After(1500 * time.Millisecond); ; {
+			select {
+			case line := <-m.told:
+				assert.NotEqual(t, bridge.PCAddresses, line, "it is told before its clock is set")
+			case <-settled:
+				return errors.New("no")
+			}
+		}
+	}
+	end, over := run(t, h, m)
+	answers(t, h)
+	m.hears(bridge.PCAddresses)
+	will()
+	m.hears("no " + bridge.PCAddresses)
+
+	woke()
+
+	assert.Equal(t, 1, set)
+	// Also where the clock could not be set.
+	m.hears(bridge.PCAddresses)
+	end()
+	require.NoError(t, <-over)
+}
+
 func TestRun_StartsNoLinuxWhereItIsNotToldOfThePCsSleep(t *testing.T) {
 	h, m := holds(t), newLinux(t)
 	no := errors.New("no")

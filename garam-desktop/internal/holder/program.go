@@ -62,6 +62,9 @@ type Program struct {
 	Keys     Keys
 	Systems  Systems
 	Programs Programs
+	// OlderMark is the file that says that the programs that run are from
+	// before the app's (folders.Linux).
+	OlderMark string
 	// Machine makes one of s, whose disks, memory and processors are those
 	// of Spec and whose system is one of Systems.
 	Machine func(s Spec) (Machine, error)
@@ -105,6 +108,10 @@ func (p *Program) Run(ctx context.Context) (err error) {
 		if err := p.Began(); err != nil {
 			return err
 		}
+	}
+	// What a holder before this one ran says nothing of this one.
+	if err := os.Remove(p.OlderMark); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	// A new disk of the work has no daemon yet.
 	if _, err := os.Lstat(p.Holder.Work); errors.Is(err, fs.ErrNotExist) {
@@ -175,22 +182,35 @@ func (p *Program) held(ctx context.Context) error {
 	system := p.Systems.System
 	older := func() (update.LinuxSystem, error) { return p.Systems.Before(newest) }
 	// What is tried, in the order in which less is given up.
+	// The other image to try: the one before, or the app's own that once
+	// did not start, where the one gone back to does not answer either.
+	other, gaveUp := old, &programs
+	if !programsBefore && programs.Own != nil {
+		other, gaveUp, programsBefore = *programs.Own, nil, true
+	}
 	tries := []try{{system: system, programs: programs}}
 	if programsBefore {
-		tries = append(tries, try{system: system, programs: old, failedPrograms: &programs})
+		tries = append(tries, try{system: system, programs: other, failedPrograms: gaveUp})
 	}
 	if systemBefore {
-		tries = append(tries, try{system: older, programs: programs, failed: &newest})
+		tries = append(tries, try{system: older, older: true, programs: programs, failed: &newest})
 		if programsBefore {
-			tries = append(tries, try{system: older, programs: old, failed: &newest, failedPrograms: &programs})
+			tries = append(tries, try{system: older, older: true, programs: other, failed: &newest, failedPrograms: gaveUp})
 		}
 	}
+	var tried *try
 	for i := range tries {
 		how := tries[i]
+		// The disk of the logins is opened by the system: other programs
+		// beside the same one open it no better.
+		if errors.Is(err, ErrLogins) && tried.older == how.older {
+			continue
+		}
+		tried = &tries[i]
 		how.back = i < len(tries)-1
-		// Not the first of several: a disk of the logins is put aside only
-		// once there is nothing else that may open it.
-		how.replace = !how.back && (i > 0 || only)
+		// A disk of the logins is put aside only by the last system to try,
+		// and only once there is no other that may open it.
+		how.replace = how.older == systemBefore && (systemBefore || only)
 		var answered bool
 		answered, err = p.start(ctx, how)
 		if err == nil || !how.back || answered || ctx.Err() != nil || errors.Is(err, bridge.ErrRuns) || errors.Is(err, ErrNotStopped) {
@@ -203,7 +223,9 @@ func (p *Program) held(ctx context.Context) error {
 
 // try is how a system is started, and with which programs.
 type try struct {
-	system   func() (update.LinuxSystem, error)
+	system func() (update.LinuxSystem, error)
+	// older says that system is the one before.
+	older    bool
 	programs update.LinuxImage
 	// back has a daemon that does not answer end the Linux, for another
 	// try.
@@ -338,6 +360,12 @@ func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, er
 		answered = true
 		if err := os.WriteFile(p.daemonMark(), nil, 0o600); err != nil {
 			h.Log.Warn("it is not kept that a daemon of garam's Linux answered", "error", err)
+		}
+		// The app says that what runs is from before it.
+		if how.failedPrograms != nil || programs.Passed != nil {
+			if err := os.WriteFile(p.OlderMark, nil, 0o600); err != nil {
+				h.Log.Warn("it is not kept that older programs of garam's Linux run", "error", err)
+			}
 		}
 		if how.failed != nil {
 			if err := p.Systems.Failed(*how.failed); err != nil {

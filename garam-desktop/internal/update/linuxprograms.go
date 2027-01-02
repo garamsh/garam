@@ -28,6 +28,15 @@ const (
 	lastName = "last"
 )
 
+// ErrPartly is a look that had the list of the system or of the programs
+// and not both: what it had can be brought.
+var ErrPartly = errors.New("one of the two lists of garam's Linux is not here")
+
+// oldestPrograms is the oldest release whose image is gone back to: the
+// first whose holder attaches one. A later app raises it past one that is
+// not to run again.
+const oldestPrograms = "0.1.6-dev.13"
+
 // LinuxPrograms brings the image of garam's programs that garam's Linux
 // runs them from, and checks it before each start (ADR-0501). An image
 // is of one release of the app. Each lies in a folder of its version,
@@ -35,6 +44,8 @@ const (
 type LinuxPrograms struct {
 	u           *Updater
 	folder, app string
+	// oldest is the oldest release that is gone back to.
+	oldest string
 	// keys reads the keys that a list is held to.
 	keys func() (openpgp.EntityList, error)
 }
@@ -44,7 +55,7 @@ type LinuxPrograms struct {
 // version app. The folder is theirs alone.
 func NewLinuxPrograms(address string, key []byte, folder, app string) *LinuxPrograms {
 	s := NewLinuxSystems(address, key, folder, app)
-	return &LinuxPrograms{u: s.u, folder: folder, app: app, keys: s.keys}
+	return &LinuxPrograms{u: s.u, folder: folder, app: app, oldest: oldestPrograms, keys: s.keys}
 }
 
 // LinuxImage is an image that was checked.
@@ -55,6 +66,9 @@ type LinuxImage struct {
 	Words string
 	// Passed is why the app's own image was passed over for this one.
 	Passed error
+	// Own is the app's image where it was passed over only for not having
+	// started, to be tried where this one does not answer.
+	Own *LinuxImage
 }
 
 // listed reads the list of version in dir and holds it to the keys.
@@ -244,13 +258,17 @@ func (p *LinuxPrograms) Progress() (got, total int64, err error) {
 }
 
 // last is the version whose daemon answered last, and "" where none is
-// kept.
+// kept. The file is not signed: a version older than the oldest, or newer
+// than the app, is none.
 func (p *LinuxPrograms) last() string {
 	content, err := os.ReadFile(filepath.Join(p.folder, lastName)) //nolint:gosec // in the folder of programs
-	if v := strings.TrimSpace(string(content)); err == nil && versions.Valid(v) {
-		return v
+	v := strings.TrimSpace(string(content))
+	if err != nil || !versions.Valid(v) ||
+		p.oldest != "" && versions.Compare(v, p.oldest) < 0 ||
+		versions.Valid(p.app) && versions.Compare(v, p.app) > 0 {
+		return ""
 	}
-	return ""
+	return v
 }
 
 // failedBeside says whether the image of version did not start with the
@@ -281,7 +299,7 @@ func (p *LinuxPrograms) Image(system string) (LinuxImage, error) {
 		if got, err := p.check(last, keys); err == nil {
 			got.Passed = passed
 			if passed == nil {
-				got.Passed = errFailedBefore
+				got.Passed, got.Own = errFailedBefore, &own
 			}
 			return got, nil
 		}
@@ -376,12 +394,20 @@ type Linux struct {
 }
 
 // Look is LinuxSystems.Look, and has the list of the programs here too.
+// Each is asked for whether or not the other comes, and it is ErrPartly
+// where one did.
 func (l Linux) Look(ctx context.Context) (LinuxList, error) {
 	list, err := l.Systems.Look(ctx)
-	if err != nil {
-		return LinuxList{}, err
+	programs := l.Programs.Look(ctx)
+	switch {
+	case err == nil && programs == nil:
+		return list, nil
+	case err == nil:
+		return list, fmt.Errorf("%w: %w", ErrPartly, programs)
+	case programs == nil:
+		return LinuxList{}, fmt.Errorf("%w: %w", ErrPartly, err)
 	}
-	return list, l.Programs.Look(ctx)
+	return LinuxList{}, errors.Join(err, programs)
 }
 
 // Bring has both lie whole on the Mac. Each is brought whether or not
@@ -395,15 +421,19 @@ func (l Linux) Bring(ctx context.Context) error {
 	return errors.Join(err, l.Programs.Bring(ctx))
 }
 
-// Progress is that of both.
+// Progress is that of both, and of the one whose list is here where the
+// other's is not.
 func (l Linux) Progress() (got, total int64, err error) {
 	got, total, err = l.Systems.Progress()
 	if err != nil {
-		return 0, 0, err
+		got, total = 0, 0
 	}
-	more, of, err := l.Programs.Progress()
-	if err != nil {
-		return 0, 0, err
+	more, of, programs := l.Programs.Progress()
+	if programs != nil {
+		if err != nil {
+			return 0, 0, errors.Join(err, programs)
+		}
+		return got, total, nil
 	}
 	return got + more, total + of, nil
 }

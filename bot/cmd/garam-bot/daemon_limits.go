@@ -421,11 +421,16 @@ func (l *pcLimits) held(id string, err error) error {
 
 // holdUnit holds the unit of the runner id to bound.
 func (l *pcLimits) holdUnit(ctx context.Context, id string, bound hostworkspace.Bound) error {
-	return l.held(id, l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
-		"MemoryMax="+strconv.FormatUint(bound.Memory, 10),
+	properties := []string{
+		"MemoryMax=" + strconv.FormatUint(bound.Memory, 10),
 		"MemorySwapMax=0",
-		"CPUQuota="+strconv.Itoa(bound.CPUs*100)+"%",
-	))
+		"CPUQuota=" + strconv.Itoa(bound.CPUs*100) + "%",
+	}
+	if bound.Weight != 0 {
+		properties = append(properties, "CPUWeight="+strconv.Itoa(bound.Weight))
+	}
+
+	return l.held(id, l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1), properties...))
 }
 
 // holdBrowser holds the unit of the browser's runner id.

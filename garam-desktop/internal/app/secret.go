@@ -104,6 +104,12 @@ func (s *SecretService) TakeBack(ctx context.Context, id, bot string) error {
 	return s.secrets.TakeBack(ctx, id, bot)
 }
 
+// SetForWorkers sets the switch "Give to workers too" of a secret for a
+// bot given it (ADR-0505 decision 15). It needs no keyring.
+func (s *SecretService) SetForWorkers(ctx context.Context, id, bot string, on bool) error {
+	return s.secrets.SetForWorkers(ctx, id, bot, on)
+}
+
 // secretAnswer reads a keyring's failure, which the owner acts on, and
 // the gateway's, after which the hub holds kept where it is set, as an
 // answer; any other failure is an error.

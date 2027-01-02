@@ -192,11 +192,11 @@ func TestLinuxPrograms_GoesBackToTheImageThatAnsweredLastAndNoOther(t *testing.T
 	assert.Equal(t, "0.1.5", old.Version)
 
 	// An older release put where the last one was is not taken for it.
-	older := r.has("0.1.4")
+	r.has("0.1.4")
 	require.DirExists(t, filepath.Join(r.folder, "0.1.5"))
 	require.NoError(t, os.RemoveAll(filepath.Join(r.folder, "0.1.5")))
 	require.NoError(t, os.Rename(filepath.Join(r.folder, "0.1.4"), filepath.Join(r.folder, "0.1.5")))
-	_, err = older.Before(img)
+	_, err = app.Before(img)
 	require.ErrorIs(t, err, ErrChanged)
 }
 
@@ -293,4 +293,42 @@ func TestLinux_BringsTheSystemAndTheProgramsTogether(t *testing.T) {
 	img, err := both.Programs.Image("s")
 	require.NoError(t, err)
 	assert.Equal(t, "0.1.7", img.Version)
+}
+
+// The file that says which image answered last is not signed.
+func TestLinuxPrograms_GoesBackToNoImageOlderThanTheOldestOrNewerThanTheApp(t *testing.T) {
+	r := newReleases(t)
+	app := r.has("0.1.6")
+	for _, last := range []string{"0.1.5", "0.1.7"} {
+		r.has(last)
+		require.NoError(t, os.WriteFile(filepath.Join(r.folder, lastName), []byte(last+"\n"), 0o600))
+		require.DirExists(t, filepath.Join(r.folder, last))
+		app.oldest = "0.1.6"
+		_, err := app.Before(LinuxImage{Version: "0.1.6"})
+		require.ErrorIs(t, err, ErrNoPrograms, last)
+	}
+	assert.Equal(t, oldestPrograms, NewLinuxPrograms("", nil, r.folder, "0.2.0").oldest)
+}
+
+// A list that does not come holds back neither the other nor what is
+// here of it.
+func TestLinux_LooksForBothAndSaysWhereOneCame(t *testing.T) {
+	w := newLinuxes(t)
+	r := &releases{w.world, filepath.Join(t.TempDir(), "programs")}
+	both := Linux{Systems: w.s, Programs: r.of("0.1.6")}
+	r.publish("0.1.6", w.key)
+
+	// No list of a system is published.
+	_, err := both.Look(t.Context())
+	require.ErrorIs(t, err, ErrPartly)
+	require.Error(t, both.Bring(t.Context()))
+	_, total, err := both.Progress()
+	require.NoError(t, err)
+	assert.Equal(t, int64(len(image("0.1.6"))), total)
+	assert.DirExists(t, filepath.Join(r.folder, "0.1.6"))
+
+	both.Programs = r.of("0.1.7")
+	_, err = both.Look(t.Context())
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrPartly)
 }

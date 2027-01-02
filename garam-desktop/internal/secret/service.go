@@ -48,6 +48,20 @@ type Service interface {
 	// Granting runs grant, a step that may grant a bot the secret id some
 	// other way than Give, and brings the gateway in step as Give does.
 	Granting(ctx context.Context, id string, grant func(context.Context) error) error
+	// PickForWorker answers the secrets bot names for a worker it starts,
+	// of those GrantedToWorkers answers, once each, in the order named:
+	// what the worker's record keeps. A name of no HTTP secret bot is
+	// given is ErrPickNotHeld, of one whose switch is off
+	// ErrPickKeptFromWorkers, and of several ErrPickAmbiguous.
+	PickForWorker(ctx context.Context, bot string, names []string) ([]Picked, error)
+	// GrantedToWorkers answers the secrets bot may pick for a worker:
+	// each HTTP secret it is given whose switch is on, without its uses.
+	GrantedToWorkers(ctx context.Context, bot string) ([]Secret, error)
+	// SetForWorkers sets the switch "Give to workers too" of the secret
+	// id for bot, which is on as a bot is given the secret and goes with
+	// that grant. It answers ErrNoSwitch for a secret that is no HTTP
+	// one, and permission.ErrNotGiven for a bot not given it.
+	SetForWorkers(ctx context.Context, id, bot string, on bool) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
 	// TakeAllBack takes back every secret a bot was given, as TakeBack
@@ -90,10 +104,12 @@ type Service interface {
 	// no other. It answers why each secret it left out is, with every
 	// other one set.
 	SyncGateway(ctx context.Context) error
-	// FollowErrands brings the gateway in step with the bots that do
-	// errands now, and answers no error for a key that is left out: the
-	// place is told of it, and runs no bot of it.
-	FollowErrands(ctx context.Context) error
+	// FollowSides brings the gateway in step with the bots that do
+	// errands now and the workers with a turn in hand: it is run before
+	// such a turn, which does not begin where it fails, and after it. It
+	// answers no error for a key that is left out: the place is told of
+	// it, and runs no bot of it.
+	FollowSides(ctx context.Context) error
 	// Spent answers the bots that used up the tokens a model key of
 	// theirs has for the day, as far as the gateway's records were read.
 	Spent(ctx context.Context) (map[string]bool, error)
@@ -128,6 +144,8 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
+	// sides answers the workers there are, nil where none is lent to.
+	sides Sides
 	// step holds one change of the secrets, their values and grants, with
 	// the sync after it, at a time, so that no sync marks as listed what
 	// another step changes.
@@ -147,6 +165,12 @@ type service struct {
 	// given are the uses whose copy the gateway may hold: those of the
 	// last table it was given, less those it dropped since. step guards it.
 	given map[use]bool
+	// leads are the bots of the workers whose copy given may name. step
+	// guards it.
+	leads map[string]string
+	// known is the bot of every worker, by its name, as sides last told,
+	// nil where it has not yet. step guards it.
+	known map[string]string
 	// asked says that every use was asked about once since the start, and
 	// since the organizations' decisions were last forgotten. step guards
 	// it.
@@ -197,7 +221,7 @@ func NewService(
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests,
 		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{},
-		governed: map[string]bool{}, given: map[use]bool{}, askLimit: askLimit, now: time.Now,
+		governed: map[string]bool{}, given: map[use]bool{}, leads: map[string]string{}, askLimit: askLimit, now: time.Now,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

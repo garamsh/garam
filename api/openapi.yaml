@@ -40014,6 +40014,12 @@ components:
         `preview` is `hidden` for anybody who may not read that email,
         and the title is then empty.
 
+        `grn:<org>/iam/unowned-email/<bot>` is the email of a bot that
+        nobody is responsible for, which `listUnownedEmail` lists. It is
+        on a row whose `company` is `email_unowned` alone, so that no
+        other row of the bot shares its link, and no task links it. Its
+        `preview` is `read` and its `title` the bot's name.
+
         `grn:<org>/iam/connection/<name>` is a connection of the
         organization.
 

@@ -41,7 +41,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const [org, setOrg] = useState<string>();
   const { lists, failed, reload, more } = useInbox(port, org);
   useRetryAfter(lists?.open.unread, reload);
-  const spam = useSpam(port);
+  const spam = useSpam(port, !!lists || !!failed);
   const [showSpam, setShowSpam] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [writing, setWriting] = useState(false);

@@ -8,7 +8,7 @@ import { registeredBotCore } from "../core/registeredBots";
 import { workTaskCalls } from "../core/workTasks";
 import { readApplications } from "./applications";
 import { type ArrivalsCalls, myInboxCalls } from "./arrivalsPort";
-import { readSpam } from "./spam";
+import { spamReader } from "./spam";
 
 export interface ArrivalsOf {
   core: HubCore;
@@ -48,7 +48,7 @@ export function useArrivalsCalls({
           readApplications(keeper, account ?? "", [
             ...(organizations?.keys() ?? []),
           ])),
-      spam: keeper && ((links) => readSpam(keeper, links)),
+      spam: keeper && spamReader(keeper),
       replyPage: async (org, page, thread, body) => {
         await cowork.comments!.add({ space: org, page }, { body, thread });
       },

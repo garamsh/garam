@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
+import { LanguageProvider } from "../i18n";
 import { PlatformContext } from "../lib/platform";
 import { stubCore } from "../testing/stubCore";
 import { ListingState } from "../core/place";
@@ -113,13 +114,33 @@ it("says a development build asks nothing", async () => {
   expect(await screen.findByText(/development build/)).toBeDefined();
 });
 
-it("reports a check that failed", async () => {
+it.each([
+  [
+    "en",
+    "update.unreadable",
+    /: Couldn’t read the list of releases from garam\.sh\./,
+  ],
+  [
+    "ko",
+    "update.unreadable",
+    /: garam\.sh에서 릴리스 목록을 읽지 못했습니다\./,
+  ],
+  // Why is not known, so the core's English is not shown.
+  ["en", undefined, /^Couldn’t check for a new version\.$/],
+  ["ko", undefined, /^새 버전을 확인하지 못했습니다\.$/],
+])("reports in %s a check that failed with %s", async (lang, code, says) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const c = core(async () => {
-    throw new Error("garam.sh answered 503");
+    throw new Error("the daemon is busy", { cause: code && { code } });
   });
-  render(withCheck(c, <Advanced core={c} />));
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "garam.sh answered 503",
+  const speaks = { language: async () => lang, setLanguage: async () => lang };
+  render(
+    <LanguageProvider core={speaks}>
+      {withCheck(c, <Advanced core={c} />)}
+    </LanguageProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(says),
   );
 });
 

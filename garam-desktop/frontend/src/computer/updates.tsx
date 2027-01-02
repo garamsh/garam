@@ -13,11 +13,12 @@ function useChecksForUpdates() {
   return useStored("check-updates", (stored) => stored !== false);
 }
 
-// What a check found, the check in flight, or why it failed.
+// What a check found, the check in flight, or what it failed with, which
+// a screen words in the language it is read in.
 export type Checked =
   | { state: "checking" }
   | { state: "found"; update: Update }
-  | { state: "failed"; reason: string };
+  | { state: "failed"; error: unknown };
 
 // check runs a check now, and again each time `again` changes; with no
 // permission it asks nothing.
@@ -26,7 +27,6 @@ function useUpdateCheck(
   allowed: boolean,
   again = 0,
 ): Checked | undefined {
-  const t = useT();
   const [checked, setChecked] = useState<{ for: string; at: Checked }>();
   const key = `${allowed}:${again}`;
   useEffect(() => {
@@ -35,12 +35,10 @@ function useUpdateCheck(
     core.checkUpdate().then(
       (update) =>
         current && setChecked({ for: key, at: { state: "found", update } }),
-      (error) =>
-        current &&
-        setChecked({
-          for: key,
-          at: { state: "failed", reason: message(error, t) },
-        }),
+      (error) => {
+        console.error("the check for a newer version failed", error);
+        if (current) setChecked({ for: key, at: { state: "failed", error } });
+      },
     );
     return () => {
       current = false;

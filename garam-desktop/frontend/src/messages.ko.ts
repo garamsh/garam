@@ -239,6 +239,7 @@ export const ko: Record<Word, string> = {
   "advanced.checks": "garam.sh에서 새 버전 확인",
   "advanced.checking": "확인하는 중…",
   "advanced.checkFailed": "새 버전을 확인하지 못했습니다: {reason}",
+  "advanced.checkFailedBare": "새 버전을 확인하지 못했습니다.",
   "advanced.devBuild": "개발용 빌드라서 garam.sh에 묻지 않습니다.",
   "advanced.newest": "최신 버전입니다.",
   "advanced.available": "garam {latest}을(를) 받을 수 있습니다.",

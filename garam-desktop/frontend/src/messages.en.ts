@@ -244,6 +244,7 @@ export const en = {
   "advanced.checks": "Check garam.sh for a new version",
   "advanced.checking": "Checking…",
   "advanced.checkFailed": "Couldn’t check for a new version: {reason}",
+  "advanced.checkFailedBare": "Couldn’t check for a new version.",
   "advanced.devBuild":
     "This is a development build, so it asks garam.sh nothing.",
   "advanced.newest": "This is the newest version.",

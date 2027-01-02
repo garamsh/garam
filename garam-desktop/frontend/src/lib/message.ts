@@ -21,21 +21,26 @@ export const codeOf = (error: unknown) => {
   };
 };
 
-// What a failed call to the core says. A coded error is worded in the
-// language t speaks, where the page has words for its code; a panic is
-// a defect, which the core logs and the person cannot act on in its own
-// words, so the page words it itself, and so with a server not reached.
-// t defaults to English where a screen passes none. What else the core
-// returned is its own text.
-export const message = (
-  error: unknown,
-  t: (word: Word, values?: Record<string, string>) => string = (word, values) =>
-    translate("en", word, values),
-) => {
+type Say = (word: Word, values?: Record<string, string>) => string;
+
+const textOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+// Why a call to the core failed, in the language t speaks: undefined
+// where the page has no words for it. A panic is a defect, which the
+// core logs and the person cannot act on in its own words, so the page
+// words it itself, and so with a server not reached.
+export const worded = (error: unknown, t: Say) => {
   const coded = codeOf(error);
   const word = coded && `error.${coded.code}`;
   if (coded && word && word in en) return t(word as Word, coded.params);
-  const text = error instanceof Error ? error.message : String(error);
-  if (panicked.test(text)) return t("error.internal");
-  return unreached(text, t) ?? text;
+  const text = textOf(error);
+  return panicked.test(text) ? t("error.internal") : unreached(text, t);
 };
+
+// What a failed call to the core says: why in the page's words, or the
+// core's own text. t defaults to English where a screen passes none.
+export const message = (
+  error: unknown,
+  t: Say = (word, values) => translate("en", word, values),
+) => worded(error, t) ?? textOf(error);

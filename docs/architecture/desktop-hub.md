@@ -2699,8 +2699,12 @@ hub decides is how a bot reaches them:
     waits. A bot none of whose addresses may send has the reads alone.
   - The turn is marked as given outside words before the bot is given a
     thread, a list of them or an attachment, and is given none where the
-    mark cannot be kept. A turn that garam started has none of these
-    tools, and a bot with no sandbox is given no email.
+    mark cannot be kept. In a turn that garam started each of these
+    tools is refused when it is called, and a bot with no sandbox is
+    refused the reads alone.
+  - What garam-server keeps from a run that is given no outside words is
+    told to the bot as a number, and so is what an answer has no room
+    for.
   - A send whose answer was lost is asked for again under the same
     identifier, which garam-server sends once. Where nobody says in time
     whether it went, the bot is told so and told not to write it again.

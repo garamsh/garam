@@ -23621,7 +23621,9 @@ paths:
 
         An attachment that is no page or file of this organization is
         400 `email.attachment`, and garam fetches no address. One that
-        the bot, its owner or who asked may not read is 404.
+        the bot, its owner or who asked may not read is 404. garam reads
+        each with the request's token, so one that attaches anything
+        needs the scope `iam:document.read` beside `iam:email.send`.
 
 
         At most 10 addresses, and 10 MB with the attachments, or it is

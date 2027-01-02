@@ -37,8 +37,9 @@ type putting struct {
 
 // missingTools tells a bot that it may miss tools it has, as a cluster's
 // bot is told.
-const missingTools = "garam could not say which tools of your organization's connections you have now, so some may be " +
-	"missing. Where your work needs one that you do not have, say so, and do not reach that service another way."
+const missingTools = "garam could not say which tools of your organization's connections you have now, or whether you have " +
+	"email, so some tools may be missing. Where your work needs one that you do not have, say so, and do not reach that " +
+	"service another way."
 
 const (
 	// readyWithin is how long a turn waits for the bot's tools in its run.

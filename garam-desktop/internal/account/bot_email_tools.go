@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -85,8 +86,8 @@ type botEmail struct {
 	bot string
 }
 
-func (e botEmail) as(ctx context.Context, scope string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
-	api, a, _, err := BotBoard(e.BotEmails).as(ctx, e.bot, scope)
+func (e botEmail) as(ctx context.Context, scope ...string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
+	api, a, _, err := BotBoard(e.BotEmails).as(ctx, e.bot, scope...)
 	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok {
 		if refusal.Code == codeScopeUnknown && refusal.Reason == "" {
 			return nil, a, hubtool.ErrEmailNotAnswered
@@ -123,11 +124,13 @@ func (e botEmail) Threads(ctx context.Context, after string) (hubtool.EmailThrea
 	if resp.JSON200 == nil {
 		return hubtool.EmailThreads{}, emailRefused(resp.HTTPResponse, resp.Body, hubtool.EmailReadFailed)
 	}
-	return emailRead[hubtool.EmailThreads](resp.Body)
+	page, err := emailRead[hubtool.EmailThreads](resp.Body)
+	page.LeftOut = leftOutOf(resp.HTTPResponse)
+	return page, err
 }
 
 // Thread implements hubtool.Email.
-func (e botEmail) Thread(ctx context.Context, id, after string) (hubtool.Emails, error) {
+func (e botEmail) Thread(ctx context.Context, id, after string, most int) (hubtool.Emails, error) {
 	if err := named(id); err != nil {
 		return hubtool.Emails{}, err
 	}
@@ -136,7 +139,7 @@ func (e botEmail) Thread(ctx context.Context, id, after string) (hubtool.Emails,
 		return hubtool.Emails{}, err
 	}
 	resp, err := api.GetBotEmailThreadWithResponse(ctx, a.Organization, a.Slug, id, &platformsdk.GetBotEmailThreadParams{
-		PageSize: new(platformsdk.PageSize(hubtool.EmailsRead)), PageToken: optional(after),
+		PageSize: new(platformsdk.PageSize(most)), PageToken: optional(after),
 	})
 	if err != nil {
 		return hubtool.Emails{}, errorx.Wrap(err, "read the thread", errorx.KindUnavailable)
@@ -144,7 +147,19 @@ func (e botEmail) Thread(ctx context.Context, id, after string) (hubtool.Emails,
 	if resp.JSON200 == nil {
 		return hubtool.Emails{}, emailRefused(resp.HTTPResponse, resp.Body, hubtool.EmailReadFailed)
 	}
-	return emailRead[hubtool.Emails](resp.Body)
+	page, err := emailRead[hubtool.Emails](resp.Body)
+	page.LeftOut = leftOutOf(resp.HTTPResponse)
+	return page, err
+}
+
+// leftOutOf is how many entries of a page garam left out for the mark
+// alone, which it says where there are any.
+func leftOutOf(resp *http.Response) int {
+	n, err := strconv.Atoi(resp.Header.Get("Garam-Outside-Left-Out"))
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // Attachment implements hubtool.Email.
@@ -168,7 +183,12 @@ func (e botEmail) Attachment(ctx context.Context, email, id string) ([]byte, err
 
 // Send implements hubtool.Email.
 func (e botEmail) Send(ctx context.Context, r hubtool.EmailRequest) (hubtool.EmailSend, error) {
-	api, a, err := e.as(ctx, scopeEmailSend)
+	scope := []string{scopeEmailSend}
+	if len(r.Pages) > 0 {
+		// garam reads what it attaches as the bot.
+		scope = append(scope, actionDocumentRead)
+	}
+	api, a, err := e.as(ctx, scope...)
 	if err != nil {
 		return hubtool.EmailSend{}, err
 	}

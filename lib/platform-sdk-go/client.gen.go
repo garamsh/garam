@@ -21110,7 +21110,7 @@ type ClientInterface interface {
 	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 	//
-	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 	//
@@ -21129,7 +21129,7 @@ type ClientInterface interface {
 	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 	//
-	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 	//
@@ -31144,7 +31144,7 @@ func (c *Client) ListBotEmailSends(ctx context.Context, org Org, botSlug BotSlug
 //
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 //
-// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 //
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 //
@@ -31173,7 +31173,7 @@ func (c *Client) SendBotEmailWithBody(ctx context.Context, org Org, botSlug BotS
 //
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 //
-// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 //
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 //
@@ -77483,7 +77483,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 	//
-	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 	//
@@ -77502,7 +77502,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 	//
-	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 	//
@@ -132616,7 +132616,7 @@ func (c *ClientWithResponses) ListBotEmailSendsWithResponse(ctx context.Context,
 //
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 //
-// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 //
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 //
@@ -132641,7 +132641,7 @@ func (c *ClientWithResponses) SendBotEmailWithBodyWithResponse(ctx context.Conte
 //
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
 //
-// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404. garam reads each with the request's token, so one that attaches anything needs the scope `iam:document.read` beside `iam:email.send`.
 //
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
 //

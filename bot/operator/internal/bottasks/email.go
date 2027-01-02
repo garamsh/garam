@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"time"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
@@ -16,9 +15,6 @@ const (
 	scopeEmailRead = "iam:email.read"
 	scopeEmailSend = "iam:email.send"
 )
-
-// emailSendWithin is how long one try of a send waits for garam, several of which are in callWithin.
-const emailSendWithin = 30 * time.Second
 
 // emailUnreadNote tells a bot that it may miss the tools for its email.
 const emailUnreadNote = "Whether you have email with people outside your organization cannot be read now, so no tool " +
@@ -65,14 +61,14 @@ type emails struct{ as tasks }
 
 var _ hubtool.Email = emails{}
 
-func (e emails) read(ctx context.Context, out any, query url.Values, route string, ids ...string) error {
+func (e emails) read(ctx context.Context, out any, leftOut *int, query url.Values, route string, ids ...string) error {
 	path, err := e.as.path("/bots/"+e.as.slug+"/email"+route, ids...)
 	if err != nil {
 		return err
 	}
 	return e.as.send(ctx, call{
 		method: http.MethodGet, path: path, query: query, scope: []string{scopeEmailRead}, by: garamItself,
-		absent: hubtool.ErrEmailNotAnswered, told: hubtool.EmailReadFailed,
+		absent: hubtool.ErrEmailNotAnswered, told: hubtool.EmailReadFailed, leftOut: leftOut,
 	}, out)
 }
 
@@ -88,30 +84,35 @@ func page(size int, after string) url.Values {
 // Threads implements hubtool.Email.
 func (e emails) Threads(ctx context.Context, after string) (hubtool.EmailThreads, error) {
 	var out hubtool.EmailThreads
-	err := e.read(ctx, &out, page(hubtool.EmailThreadsListed, after), "/threads")
+	err := e.read(ctx, &out, &out.LeftOut, page(hubtool.EmailThreadsListed, after), "/threads")
 	return out, err
 }
 
 // Thread implements hubtool.Email.
-func (e emails) Thread(ctx context.Context, id, after string) (hubtool.Emails, error) {
+func (e emails) Thread(ctx context.Context, id, after string, most int) (hubtool.Emails, error) {
 	var out hubtool.Emails
-	err := e.read(ctx, &out, page(hubtool.EmailsRead, after), "/threads/{}", id)
+	err := e.read(ctx, &out, &out.LeftOut, page(most, after), "/threads/{}", id)
 	return out, err
 }
 
 // Attachment implements hubtool.Email.
 func (e emails) Attachment(ctx context.Context, email, id string) ([]byte, error) {
 	var out content
-	err := e.read(ctx, &out, nil, "/messages/{}/attachments/{}", email, id)
+	err := e.read(ctx, &out, nil, nil, "/messages/{}/attachments/{}", email, id)
 	return out, err
 }
 
 // Send implements hubtool.Email.
 func (e emails) Send(ctx context.Context, r hubtool.EmailRequest) (hubtool.EmailSend, error) {
 	var out hubtool.EmailSend
+	scope := []string{scopeEmailSend}
+	if len(r.Pages) > 0 {
+		// garam reads what it attaches as the bot.
+		scope = append(scope, scopeRead)
+	}
 	err := e.as.send(ctx, call{
-		method: http.MethodPost, path: e.as.botPath("/email/sends"), scope: []string{scopeEmailSend}, body: r.In(e.as.org),
-		by: garamItself, absent: hubtool.ErrEmailNotAnswered, told: hubtool.EmailSendFailed, within: emailSendWithin,
+		method: http.MethodPost, path: e.as.botPath("/email/sends"), scope: scope, body: r.In(e.as.org),
+		by: garamItself, absent: hubtool.ErrEmailNotAnswered, told: hubtool.EmailSendFailed, within: hubtool.EmailSendWithin,
 	}, &out)
 	return out, err
 }

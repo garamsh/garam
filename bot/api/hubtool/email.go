@@ -32,16 +32,24 @@ var emailTools = []string{ListEmailThreads, ReadEmailThread, ReadEmailAttachment
 func IsEmail(name string) bool { return slices.Contains(emailTools, name) }
 
 const (
-	// EmailThreadsListed and EmailsRead are how many threads and how many emails of one a place asks garam for.
+	// EmailThreadsListed is how many threads a place asks garam for.
 	EmailThreadsListed = 30
-	EmailsRead         = 10
+	// EmailSendWithin is how long a place has one try of a send wait for garam, several of which are in a call.
+	EmailSendWithin = 30 * time.Second
+	// emailsRead is how many emails of a thread a bot is given at once, and emailsFound how many are asked for at
+	// once where one of them is looked for.
+	emailsRead  = 10
+	emailsFound = 50
 	// EmailAttachmentBytes is how much of an attachment a bot is given.
 	EmailAttachmentBytes = 256 << 10
-	// emailRunes is how much of one email's text a bot is given, addressRunes the longest address, and
-	// subjectRunes the longest subject.
-	emailRunes   = 40_000
-	addressRunes = 320
-	subjectRunes = 998
+	// emailRunes is how much of one email's text a bot is given, and answerRunes how much of all of one answer.
+	// addressRunes is the longest address, subjectRunes the longest subject, and mailboxesTold how many addresses
+	// of one line of an email are named.
+	emailRunes    = 40_000
+	answerRunes   = 100_000
+	mailboxesTold = 20
+	addressRunes  = 320
+	subjectRunes  = 998
 	// findPages bounds the pages of a thread the email an answer names is looked for in.
 	findPages = 20
 )
@@ -70,6 +78,8 @@ func (a EmailAddress) sends() bool {
 type EmailThreads struct {
 	Threads []EmailThread `json:"threads"`
 	Next    string        `json:"nextPageToken"`
+	// LeftOut is how many of the page garam left out, since the run is given no words from outside.
+	LeftOut int `json:"-"`
 }
 
 // EmailThread is one thread of a bot's email.
@@ -88,6 +98,8 @@ type Emails struct {
 	Thread EmailThread `json:"thread"`
 	Emails []OneEmail  `json:"emails"`
 	Next   string      `json:"nextPageToken"`
+	// LeftOut is as of EmailThreads.
+	LeftOut int `json:"-"`
 }
 
 // Mailbox is an address and the name beside it, both its writer's words.
@@ -112,18 +124,19 @@ type OneEmail struct {
 	SenderKnown bool         `json:"senderKnown"`
 	Truncated   bool         `json:"truncated"`
 	Automatic   bool         `json:"automatic"`
+	Spam        bool         `json:"spam"`
 	Virus       bool         `json:"virus"`
 }
 
 // out is whether the bot sent it.
 func (e OneEmail) out() bool { return e.Direction == "out" }
 
-// Attachment is a file of an email. Only one that is Kept can be read.
+// Attachment is a file of an email. Only one that is Kept can be read, and Size is nil where it is not known.
 type Attachment struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Type string `json:"type"`
-	Size int64  `json:"size"`
+	Size *int64 `json:"size"`
 	Kept bool   `json:"kept"`
 }
 
@@ -160,9 +173,9 @@ type EmailSend struct {
 // Email is the email of one bot. What its reads answer is outside words: a place marks the work by them before it
 // answers, and answers an error where it cannot.
 type Email interface {
-	// Threads and Thread answer the page after names, the first where it is empty.
+	// Threads and Thread answer the page after names, the first where it is empty, Thread's of most emails.
 	Threads(ctx context.Context, after string) (EmailThreads, error)
-	Thread(ctx context.Context, id, after string) (Emails, error)
+	Thread(ctx context.Context, id, after string, most int) (Emails, error)
 	// Attachment answers an attachment's content, of which a place may leave out what follows the first
 	// EmailAttachmentBytes+1.
 	Attachment(ctx context.Context, email, id string) ([]byte, error)
@@ -275,8 +288,11 @@ var (
 	// ErrEmailUnread is the call of a tool for email while a place cannot tell whether the bot has email.
 	ErrEmailUnread = errors.New("nothing was done: whether you have email cannot be read now. Try again in a little while")
 
-	errNoEmail   = errors.New("the hub reaches no email for you")
-	errNoSuch    = errors.New("nothing was sent: there is no such email in that thread. Read the thread again")
+	errNoEmail = errors.New("the hub reaches no email for you")
+	errNoSuch  = errors.New("nothing was sent: there is no such email in that thread. Read the thread again")
+	errTooLong = errors.New("nothing was sent: the thread is too long to find that email in it. Say so to who asked you, " +
+		"who can answer it in their own mail")
+	errSpam      = errors.New("nothing was sent: that email was taken for spam, and nobody answers one")
 	errAutomatic = errors.New("nothing was sent: that email was written by a machine or came by a list, and nobody " +
 		"reads an answer to it")
 	errEmailText = errors.New("nothing was sent: an email says something")
@@ -326,12 +342,12 @@ func mailboxOf(m Mailbox) mailboxFact {
 	return mailboxFact{Address: addressLine(m.Address), ASCII: addressLine(m.ASCII), Name: quotedLine(m.Name, nameRunes)}
 }
 
-func mailboxesOf(all []Mailbox) []mailboxFact {
-	var out []mailboxFact
-	for _, m := range all {
-		out = append(out, mailboxOf(m))
+// mailboxesOf are the first of all as a bot reads them, and how many more there are.
+func mailboxesOf(all []Mailbox) (told []mailboxFact, more int) {
+	for _, m := range all[:min(len(all), mailboxesTold)] {
+		told = append(told, mailboxOf(m))
 	}
-	return out
+	return told, len(all) - len(told)
 }
 
 // addressLine is an address a model may copy, and words in an address's place quoted as any others.
@@ -348,16 +364,17 @@ type emailThreadFact struct {
 	ID      string        `json:"id"`
 	Subject string        `json:"subject,omitempty"`
 	With    []mailboxFact `json:"with,omitempty"`
-	LastAt  time.Time     `json:"lastAt"`
-	Emails  int           `json:"emails,omitempty"`
-	Waiting bool          `json:"waiting,omitempty"`
+	// WithMore is how many more there are, as ToMore and CcMore of an email are.
+	WithMore int       `json:"withMore,omitempty"`
+	LastAt   time.Time `json:"lastAt"`
+	Emails   int       `json:"emails,omitempty"`
+	Waiting  bool      `json:"waiting,omitempty"`
 }
 
 func emailThreadOf(t EmailThread) emailThreadFact {
-	return emailThreadFact{
-		ID: t.ID, Subject: quotedLine(t.Subject, subjectRunes), With: mailboxesOf(t.With), LastAt: t.LastAt, Emails: t.Count,
-		Waiting: t.Waiting,
-	}
+	out := emailThreadFact{ID: t.ID, Subject: quotedLine(t.Subject, subjectRunes), LastAt: t.LastAt, Emails: t.Count, Waiting: t.Waiting}
+	out.With, out.WithMore = mailboxesOf(t.With)
+	return out
 }
 
 func emailThreads(ctx context.Context, e Email, arguments json.RawMessage) (Answer, error) {
@@ -377,9 +394,23 @@ func emailThreads(ctx context.Context, e Email, arguments json.RawMessage) (Answ
 	}
 	return structured(struct {
 		Threads []emailThreadFact `json:"threads"`
+		NotHere string            `json:"notHere,omitempty"`
 		Next    string            `json:"next,omitempty"`
 		Note    string            `json:"note"`
-	}{listed, page.Next, Material})
+	}{listed, notHere(page.LeftOut, "thread"), page.Next, Material})
+}
+
+// notHere says that n of what are left out of an answer, empty for none: a bot that is given none says else that
+// nobody wrote to it.
+func notHere(n int, what string) string {
+	if n <= 0 {
+		return ""
+	}
+	if n > 1 {
+		what += "s"
+	}
+	return fmt.Sprintf("%d %s this work is not given, since it is given nothing written outside your organization. Say so "+
+		"where it matters, and not that there is none.", n, what)
 }
 
 // emailFact is an email as a bot reads it: what garam vouches for, and the words of its writer quoted.
@@ -391,9 +422,12 @@ type emailFact struct {
 	From        mailboxFact      `json:"from"`
 	SenderKnown *bool            `json:"senderKnown,omitempty"`
 	To          []mailboxFact    `json:"to,omitempty"`
+	ToMore      int              `json:"toMore,omitempty"`
 	Cc          []mailboxFact    `json:"cc,omitempty"`
+	CcMore      int              `json:"ccMore,omitempty"`
 	ReplyTo     *mailboxFact     `json:"replyTo,omitempty"`
 	Automatic   bool             `json:"automatic,omitempty"`
+	Spam        bool             `json:"spam,omitempty"`
 	Subject     string           `json:"subject,omitempty"`
 	Text        string           `json:"text,omitempty"`
 	Attachments []attachmentFact `json:"attachments,omitempty"`
@@ -405,15 +439,18 @@ type attachmentFact struct {
 	ID       string `json:"id"`
 	Name     string `json:"name,omitempty"`
 	Type     string `json:"type,omitempty"`
-	Bytes    int64  `json:"bytes"`
+	Bytes    *int64 `json:"bytes,omitempty"`
 	Readable bool   `json:"readable"`
 }
 
-func emailOf(e OneEmail) emailFact {
+// emailOf is e as a bot reads it, with the first room characters of its text, and how many of them there are.
+func emailOf(e OneEmail, room int) (emailFact, int) {
 	out := emailFact{
-		ID: e.ID, At: e.At, Yours: e.out(), From: mailboxOf(e.From), To: mailboxesOf(e.To), Cc: mailboxesOf(e.Cc),
-		Automatic: e.Automatic, Subject: quotedLine(e.Subject, subjectRunes),
+		ID: e.ID, At: e.At, Yours: e.out(), From: mailboxOf(e.From),
+		Automatic: e.Automatic, Spam: e.Spam, Subject: quotedLine(e.Subject, subjectRunes),
 	}
+	out.To, out.ToMore = mailboxesOf(e.To)
+	out.Cc, out.CcMore = mailboxesOf(e.Cc)
 	if !out.Yours {
 		out.SenderKnown = &e.SenderKnown
 	}
@@ -421,13 +458,15 @@ func emailOf(e OneEmail) emailFact {
 		to := mailboxOf(*e.ReplyTo)
 		out.ReplyTo = &to
 	}
-	text, cut := firstRunes(e.Text, emailRunes)
+	text, cut := firstRunes(e.Text, min(emailRunes, room))
 	if text != "" {
 		out.Text = tasktool.Quote(text)
 	}
 	switch {
 	case e.Virus:
 		out.Missing = "it had a virus, so its text and its attachments were deleted"
+	case cut && room < emailRunes:
+		out.Missing = "this answer is full, and the rest of what it says is not here"
 	case e.Truncated || cut:
 		out.Missing = "it is longer than this, and the rest of it is not here"
 	}
@@ -436,7 +475,7 @@ func emailOf(e OneEmail) emailFact {
 			ID: a.ID, Name: quotedLine(a.Name, nameRunes), Type: quotedLine(a.Type, nameRunes), Bytes: a.Size, Readable: a.Kept,
 		})
 	}
-	return out
+	return out, utf8.RuneCountInString(text)
 }
 
 // firstRunes is the first most characters of text, and whether there are more.
@@ -459,20 +498,22 @@ func emailThread(ctx context.Context, e Email, arguments json.RawMessage) (Answe
 	if err := tasktool.Decode(arguments, &a); err != nil {
 		return Answer{}, err
 	}
-	page, err := e.Thread(ctx, a.Thread, a.After)
+	page, err := e.Thread(ctx, a.Thread, a.After, emailsRead)
 	if err != nil {
 		return Answer{}, err
 	}
-	emails := make([]emailFact, 0, len(page.Emails))
+	emails, room := make([]emailFact, 0, len(page.Emails)), answerRunes
 	for _, one := range page.Emails {
-		emails = append(emails, emailOf(one))
+		told, runes := emailOf(one, room)
+		emails, room = append(emails, told), room-runes
 	}
 	return once(struct {
-		Thread emailThreadFact `json:"thread"`
-		Emails []emailFact     `json:"emails"`
-		Next   string          `json:"next,omitempty"`
-		Note   string          `json:"note"`
-	}{emailThreadOf(page.Thread), emails, page.Next, Material})
+		Thread  emailThreadFact `json:"thread"`
+		Emails  []emailFact     `json:"emails"`
+		NotHere string          `json:"notHere,omitempty"`
+		Next    string          `json:"next,omitempty"`
+		Note    string          `json:"note"`
+	}{emailThreadOf(page.Thread), emails, notHere(page.LeftOut, "email"), page.Next, Material})
 }
 
 func emailAttachment(ctx context.Context, e Email, arguments json.RawMessage) (Answer, error) {
@@ -566,8 +607,11 @@ func answerEmail(ctx context.Context, e Email, arguments json.RawMessage) (Answe
 	if err != nil {
 		return Answer{}, err
 	}
-	if answered.Automatic {
+	switch {
+	case answered.Automatic:
 		return Answer{}, errAutomatic
+	case answered.Spam:
+		return Answer{}, errSpam
 	}
 	r.Answers, r.Subject, r.To = answered.ID, answerSubject(answered.Subject), []string{answered.From.Address}
 	if answered.out() {
@@ -583,7 +627,7 @@ func answerEmail(ctx context.Context, e Email, arguments json.RawMessage) (Answe
 func findEmail(ctx context.Context, e Email, thread, id string) (OneEmail, error) {
 	after := ""
 	for range findPages {
-		page, err := e.Thread(ctx, thread, after)
+		page, err := e.Thread(ctx, thread, after, emailsFound)
 		if err != nil {
 			return OneEmail{}, err
 		}
@@ -591,11 +635,11 @@ func findEmail(ctx context.Context, e Email, thread, id string) (OneEmail, error
 			return page.Emails[at], nil
 		}
 		if page.Next == "" {
-			break
+			return OneEmail{}, errNoSuch
 		}
 		after = page.Next
 	}
-	return OneEmail{}, errNoSuch
+	return OneEmail{}, errTooLong
 }
 
 // answerSubject is the subject of an answer to an email of subject, on one line.
@@ -628,8 +672,8 @@ func sendEmail(ctx context.Context, e Email, r EmailRequest) (Answer, error) {
 			return sent.said()
 		case try == 1 && !errors.Is(err, ErrUnsure):
 			return Answer{}, err
-		case !errors.Is(err, ErrUnsure), try == sendTries:
-			// A refusal of a later try says nothing of the one before.
+		case try == sendTries:
+			// Neither a refusal of a later try nor one that reached nobody says anything of the one before.
 			return Answer{}, errSendUnknown
 		}
 		select {
@@ -667,7 +711,9 @@ func (s EmailSend) said() (Answer, error) {
 		}
 		return Answer{Text: fmt.Sprintf("Waiting: nothing was sent yet. The person who answers for your email is asked "+
 			"first%s, and it goes as it is once they allow it. End your turn now, and do not write it again. Its id is %s.", because, s.ID)}, nil
-	case "sending", "sent", "returned":
+	case "sending":
+		return Answer{Text: "It is being sent. Do not write it again. Its id is " + s.ID + "."}, nil
+	case "sent", "returned":
 		return Answer{Text: "Sent. Its id is " + s.ID + "."}, nil
 	case "delayed":
 		return Answer{Text: "Not sent yet: your domain is being looked at again, and garam sends it by itself once that is " +

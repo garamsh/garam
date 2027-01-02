@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -21,9 +22,12 @@ type letters struct {
 	thread  hubtool.Emails
 	answers []error
 	sent    []hubtool.EmailRequest
+	// read is how many emails were asked for of each page read.
+	read []int
 }
 
-func (l *letters) Thread(context.Context, string, string) (hubtool.Emails, error) {
+func (l *letters) Thread(_ context.Context, _, _ string, most int) (hubtool.Emails, error) {
+	l.read = append(l.read, most)
 	return l.thread, nil
 }
 
@@ -50,7 +54,7 @@ func TestSendEmail_SaysThatNobodyKnowsOfOneWithNoAnswer(t *testing.T) {
 	}{
 		"no answer ever": {[]error{hubtool.ErrUnsure}, 4, 7 * time.Second},
 		// The one before may have gone.
-		"a refusal of the second": {[]error{hubtool.ErrUnsure, refused}, 2, time.Second},
+		"refusals of those after it": {[]error{hubtool.ErrUnsure, refused}, 4, 7 * time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -70,6 +74,58 @@ func TestSendEmail_SaysThatNobodyKnowsOfOneWithNoAnswer(t *testing.T) {
 	}
 	_, err := mailed(t, &letters{answers: []error{refused}}, hubtool.SendEmail, sendHi)
 	assert.Equal(t, refused, err)
+}
+
+func TestSendEmail_AsksAgainWhereALaterTryReachesNobody(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := &letters{answers: []error{hubtool.ErrUnsure, errors.New("garam was not reached"), nil}}
+
+		said, err := mailed(t, l, hubtool.SendEmail, sendHi)
+
+		require.NoError(t, err)
+		assert.Contains(t, said, "Sent.")
+		assert.Len(t, l.sent, 3)
+	})
+}
+
+func TestReadEmailThread_NamesSomeOfManyAddressesAndCountsTheRest(t *testing.T) {
+	many := make([]hubtool.Mailbox, 25)
+	for i := range many {
+		many[i].Address = "a@b.example"
+	}
+	l := &letters{thread: hubtool.Emails{
+		Thread: hubtool.EmailThread{With: many[:21]}, Emails: []hubtool.OneEmail{{ID: "e1", From: hubtool.Mailbox{Address: "b@b.example"}, To: many[:20], Cc: many}},
+	}}
+
+	said, err := mailed(t, l, hubtool.ReadEmailThread, `{"thread":"th"}`)
+
+	require.NoError(t, err)
+	assert.Equal(t, 60, strings.Count(said, "a@b.example"))
+	assert.Contains(t, said, `"withMore":1`)
+	assert.NotContains(t, said, "toMore")
+	assert.Contains(t, said, `"ccMore":5`)
+}
+
+func TestReadEmailThread_GivesNoMoreThanAnAnswerHolds(t *testing.T) {
+	l := &letters{thread: hubtool.Emails{Emails: []hubtool.OneEmail{
+		{ID: "e1", Text: strings.Repeat("가", 40_000)}, {ID: "e2", Text: strings.Repeat("가", 40_000)},
+		{ID: "e3", Text: strings.Repeat("가", 20_001)}, {ID: "e4", Text: "가"}, {ID: "e5"},
+	}}}
+
+	said, err := mailed(t, l, hubtool.ReadEmailThread, `{"thread":"th"}`)
+
+	require.NoError(t, err)
+	assert.Equal(t, 100_000, strings.Count(said, "가"))
+	assert.Equal(t, 2, strings.Count(said, `"missing":"this answer is full`))
+}
+
+func TestAnswerEmail_SaysThatAThreadIsTooLongToFindAnEmailIn(t *testing.T) {
+	l := &letters{thread: hubtool.Emails{Emails: []hubtool.OneEmail{{ID: "e1"}}, Next: "n"}}
+
+	_, err := mailed(t, l, hubtool.AnswerEmail, `{"from":"ad1","thread":"th","email":"e9","text":"Hello"}`)
+
+	require.ErrorContains(t, err, "the thread is too long")
+	assert.Equal(t, slices.Repeat([]int{50}, 20), l.read)
 }
 
 func TestReadEmailThread_GivesALongTextInPart(t *testing.T) {

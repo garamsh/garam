@@ -90,8 +90,8 @@ func (e emailAs) Threads(ctx context.Context, after string) (hubtool.EmailThread
 }
 
 // Thread implements hubtool.Email.
-func (e emailAs) Thread(ctx context.Context, id, after string) (hubtool.Emails, error) {
-	page, err := e.Email.Thread(ctx, id, after)
+func (e emailAs) Thread(ctx context.Context, id, after string, most int) (hubtool.Emails, error) {
+	page, err := e.Email.Thread(ctx, id, after, most)
 	if err != nil {
 		return page, err
 	}
@@ -105,6 +105,13 @@ func (e emailAs) Attachment(ctx context.Context, email, id string) ([]byte, erro
 		return nil, err
 	}
 	return marked(ctx, e, content)
+}
+
+// Send implements hubtool.Email. One try of it ends in time for the next.
+func (e emailAs) Send(ctx context.Context, r hubtool.EmailRequest) (hubtool.EmailSend, error) {
+	ctx, cancel := context.WithTimeout(ctx, hubtool.EmailSendWithin)
+	defer cancel()
+	return e.Email.Send(ctx, r)
 }
 
 // marked is words once e's turn is marked as given them, and none where

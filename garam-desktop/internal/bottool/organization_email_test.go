@@ -24,6 +24,8 @@ type posts struct {
 	asked []string
 	// said is what was asked of the email itself, each with its run.
 	said []string
+	// lost is how many sends get no answer.
+	lost int
 }
 
 const shopSaid = "the shop's words"
@@ -52,7 +54,7 @@ func (p postsOf) Threads(ctx context.Context, after string) (hubtool.EmailThread
 	return hubtool.EmailThreads{Threads: []hubtool.EmailThread{{ID: "th", Subject: shopSaid}}}, nil
 }
 
-func (p postsOf) Thread(ctx context.Context, id, _ string) (hubtool.Emails, error) {
+func (p postsOf) Thread(ctx context.Context, id, _ string, _ int) (hubtool.Emails, error) {
 	p.took(ctx, "thread "+id)
 	return hubtool.Emails{Emails: []hubtool.OneEmail{{ID: "e1", From: hubtool.Mailbox{Address: "b@shop.example"}, Text: shopSaid}}}, nil
 }
@@ -64,6 +66,11 @@ func (p postsOf) Attachment(ctx context.Context, email, id string) ([]byte, erro
 
 func (p postsOf) Send(ctx context.Context, r hubtool.EmailRequest) (hubtool.EmailSend, error) {
 	p.took(ctx, "send "+r.To[0])
+	if p.lost > 0 {
+		p.lost--
+		<-ctx.Done()
+		return hubtool.EmailSend{}, hubtool.ErrUnsure
+	}
 	return hubtool.EmailSend{ID: "s1", State: "waiting"}, nil
 }
 
@@ -174,6 +181,16 @@ func TestCall_AnAnswerIsNotSentWhereTheTurnMayNotBeGivenTheEmail(t *testing.T) {
 
 	assert.True(t, got.Failed)
 	assert.Equal(t, []string{"r1 mira thread th"}, p.said)
+}
+
+func TestCall_ASendThatGetsNoAnswerIsAskedForAgainInTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &posts{on: map[string]bool{"r1": true}, lost: 2}
+
+		succeeded(t, emailsOver(p, &messages{}).Call(t.Context(), in("t1", hubtool.SendEmail, sendOne)))
+
+		assert.Len(t, p.said, 3)
+	})
 }
 
 // ADR-0482 decision 23: work that began by itself is given no email.

@@ -18,7 +18,11 @@ export const frameEn = {
   "frame.makeIn": "Make in {name}",
   "frame.progress": "{done} of {total} tasks done",
   "frame.fromChat": "Given in the chat with {name}",
-  "frame.empty": "Nothing here yet",
+  "frame.firstTitle": "Write a plan and hand it out as tasks",
+  "frame.firstAbout":
+    "Give what a document says to a bot or a teammate, right there.",
+  "frame.firstDocument": "New document",
+  "frame.giveTask": "Give a task",
 };
 
 export type Word = keyof typeof frameEn;

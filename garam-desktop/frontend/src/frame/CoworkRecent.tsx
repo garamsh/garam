@@ -1,4 +1,8 @@
-import { RecentList, type RecentRow } from "@garam/design/cowork/home/recent";
+import {
+  FirstUse,
+  RecentList,
+  type RecentRow,
+} from "@garam/design/cowork/home/recent";
 import { CircleCheckIcon, CircleIcon, ContrastIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
@@ -29,12 +33,17 @@ export function CoworkRecent({
   spaces,
   openPage,
   openTask,
+  newDocument,
+  giveTask,
   calls = workTaskCalls,
 }: {
   core: CoworkCore;
   spaces: readonly RecentSpace[];
   openPage: (space: string, page: string) => void;
   openTask: (space: string, task: string) => void;
+  /** Makes a page among the person's own documents. */
+  newDocument: () => void;
+  giveTask?: () => void;
   calls?: WorkTaskCalls;
 }) {
   const t = useT();
@@ -158,7 +167,6 @@ export function CoworkRecent({
       )}
       <RecentList
         words={{
-          empty: t("frame.empty"),
           untitled: t("cowork.untitled"),
           justNow: t("cowork.justNow"),
           reading: t("cowork.reading"),
@@ -167,6 +175,18 @@ export function CoworkRecent({
         rows={rows}
         failed={failure !== undefined}
         again={refresh}
+        first={
+          <FirstUse
+            words={{
+              title: t("frame.firstTitle"),
+              about: t("frame.firstAbout"),
+              document: t("frame.firstDocument"),
+              task: t("frame.giveTask"),
+            }}
+            onDocument={newDocument}
+            onTask={giveTask}
+          />
+        }
       />
     </div>
   );

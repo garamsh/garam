@@ -1,13 +1,13 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
+import { PlusIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BotAvatar } from "../../components/bot-avatar";
-import { EmptyPane } from "../../components/empty-pane";
 import { Rows } from "../../components/rows-loading";
 import { lookOfAnswer } from "../../lib/bot-look";
 import { Avatar, AvatarFallback } from "../../ui/avatar";
+import { Button } from "../../ui/button";
 import { edited } from "./edited";
 
 /** Someone a row shows the face of. */
@@ -31,7 +31,6 @@ export interface RecentRow {
 }
 
 export interface RecentWords {
-  empty: string;
   untitled: string;
   justNow: string;
   reading: string;
@@ -47,6 +46,7 @@ export function RecentList({
   rows,
   failed,
   again,
+  first,
 }: {
   words: RecentWords;
   locale: string;
@@ -56,6 +56,8 @@ export function RecentList({
   failed?: boolean;
   /** Reads the rows again, asked as the reader returns to the window. */
   again?: () => void;
+  /** Stands where there is nothing yet. */
+  first: React.ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -72,7 +74,7 @@ export function RecentList({
     return () => window.removeEventListener("focus", back);
   }, [again]);
   if (!rows) return failed ? null : <Rows label={words.reading} />;
-  if (rows.length === 0) return <EmptyPane line={words.empty} />;
+  if (rows.length === 0) return first;
   return (
     <ul className="@container -mx-3 flex flex-col">
       {rows.map((row) => (
@@ -125,5 +127,49 @@ export function RecentList({
         </li>
       ))}
     </ul>
+  );
+}
+
+export interface FirstUseWords {
+  title: string;
+  about: string;
+  document: string;
+  task: string;
+}
+
+/** What a person who has made nothing yet is asked to do first. */
+export function FirstUse({
+  words,
+  onDocument,
+  onTask,
+}: {
+  words: FirstUseWords;
+  onDocument: () => void;
+  /** Absent where the app gives no tasks. */
+  onTask?: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 pt-24 text-center">
+      <h2 className="text-xl font-semibold break-keep">{words.title}</h2>
+      <p className="text-name break-keep text-muted-foreground">
+        {words.about}
+      </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <Button size="lg" className="px-3" onClick={onDocument}>
+          <PlusIcon aria-hidden />
+          {words.document}
+        </Button>
+        {onTask && (
+          <Button
+            size="lg"
+            variant="secondary"
+            className="px-3"
+            onClick={onTask}
+          >
+            {words.task}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

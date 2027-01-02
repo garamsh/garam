@@ -754,6 +754,12 @@ function Screens({ core }: { core: Core }) {
   // Has a space's Cowork do one thing, or open one page.
   const askSpace = (space: string, opening: CoworkOpening) =>
     enter(coworkOf(space), { drill: true, opening });
+  const giveTask = core.tasks
+    ? () => {
+        setWritingTask(true);
+        enter(screenOf("tasks", orgId));
+      }
+    : undefined;
   // The one button of the new frame that makes something.
   const newMenu = () => (
     <NewMenu
@@ -784,14 +790,7 @@ function Screens({ core }: { core: Core }) {
           ? (space, files) => askSpace(space, { upload: files })
           : undefined
       }
-      onTask={
-        core.tasks
-          ? () => {
-              setWritingTask(true);
-              enter(screenOf("tasks", orgId));
-            }
-          : undefined
-      }
+      onTask={giveTask}
     />
   );
   // Cowork's first tab, and the head over a space's home.
@@ -808,6 +807,8 @@ function Screens({ core }: { core: Core }) {
                   { id: YOU, name: wordOf("documents") },
                 ]}
                 openPage={(at, id) => askSpace(at, { id })}
+                newDocument={() => askSpace(YOU, { ask: "top" })}
+                giveTask={giveTask}
                 openTask={(org, task) =>
                   enter(screenOf("tasks", org || orgId), {
                     drill: true,

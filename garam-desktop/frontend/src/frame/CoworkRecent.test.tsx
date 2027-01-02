@@ -80,6 +80,7 @@ test("counts a page's tasks on its row and lists the rest by themselves", async 
       ]}
       openPage={openPage}
       openTask={openTask}
+      newDocument={() => {}}
       calls={calls}
     />,
   );
@@ -95,4 +96,35 @@ test("counts a page's tasks on its row and lists the rest by themselves", async 
   expect(openPage).toHaveBeenCalledWith("o1", "p1");
   fireEvent.click(screen.getByText("Call them"));
   expect(openTask).toHaveBeenCalledWith("o1", "Call them");
+});
+
+test("asks a person who has made nothing for a first page or task", async () => {
+  const core = {
+    coworkSpace: () => ({
+      pages: { list: async () => ({ pages: [] }) },
+      taskPeople: async () => [],
+    }),
+  } as unknown as CoworkCore;
+  const calls = {
+    list: async () => ({ tasks: [] }),
+  } as unknown as WorkTaskCalls;
+  const newDocument = vi.fn();
+  const giveTask = vi.fn();
+
+  render(
+    <CoworkRecent
+      core={core}
+      spaces={[{ id: "", name: "My documents" }]}
+      openPage={() => {}}
+      openTask={() => {}}
+      newDocument={newDocument}
+      giveTask={giveTask}
+      calls={calls}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "New document" }));
+  expect(newDocument).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
+  expect(giveTask).toHaveBeenCalled();
 });

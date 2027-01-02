@@ -17,8 +17,9 @@ case $version in
 '' | *[!0-9A-Za-z.-]*) echo "programs.sh: $version is no version" >&2; exit 2 ;;
 esac
 case $arch in
-arm64) list=linux-programs.json ;;
-amd64) list=linux-programs-amd64.json ;;
+arm64) list=linux-programs.json comp=zstd level=19 ;;
+# WSL's kernel, which mounts this one, reads no zstd from a squashfs.
+amd64) list=linux-programs-amd64.json comp=gzip level=9 ;;
 *) echo "programs.sh: no architecture $arch" >&2; exit 2 ;;
 esac
 umask 022
@@ -48,7 +49,7 @@ date=$(git -C "$repo" log -1 --format=%ct)
 name=garam-$version-linux-$arch-programs.img
 image=$work/$name
 mksquashfs "$files" "$image" -noappend -no-progress -quiet -all-root -no-xattrs \
-	-comp zstd -Xcompression-level 19 -mkfs-time "$date" -all-time "$date"
+	-comp $comp -Xcompression-level $level -mkfs-time "$date" -all-time "$date"
 offset=$(stat -c %s "$image")
 test $((offset % 4096)) = 0
 salt=$(sha256sum "$image" | cut -d ' ' -f 1)

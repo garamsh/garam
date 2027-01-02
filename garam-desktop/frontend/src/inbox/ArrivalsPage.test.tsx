@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
 import type { Core } from "../core/place";
+import { LanguageProvider } from "../i18n";
 import { PlatformContext } from "../lib/platform";
 import { inboxEn } from "./messages.inbox.en";
 import { ArrivalsPage } from "./ArrivalsPage";
@@ -131,6 +132,43 @@ function page() {
 }
 
 afterEach(cleanup);
+
+it.each([
+  ["en", "Reopened"],
+  ["ko", "다시 열림"],
+])("says in %s that a task was opened again", async (lang, says) => {
+  const again = {
+    id: "t9",
+    title: "Check the totals",
+    mine: true,
+    status: "planned",
+    stage: "yours",
+    requestedBy: { id: "kim", name: "Kim", bot: false },
+    last: { id: "m3", move: "reopen", at: "2027-01-01T09:00:00Z" },
+  };
+  render(
+    <LanguageProvider
+      core={{ language: async () => lang, setLanguage: async () => lang }}
+    >
+      <ArrivalsPage
+        core={core}
+        cowork={{} as CoworkCore}
+        openTask={() => {}}
+        openPage={() => {}}
+        openChat={() => {}}
+        openLink={() => {}}
+        calls={
+          {
+            ...calls,
+            tasks: { ...calls.tasks, list: async () => ({ tasks: [again] }) },
+          } as unknown as ArrivalsCalls
+        }
+      />
+    </LanguageProvider>,
+  );
+  const task = await screen.findByRole("button", { name: /Check the totals/ });
+  await waitFor(() => expect(task.textContent).toContain(says));
+});
 
 describe("ArrivalsPage", () => {
   it("opens the task of a row in its organization", async () => {

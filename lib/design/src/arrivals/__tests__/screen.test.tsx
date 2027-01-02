@@ -893,12 +893,14 @@ describe("InboxScreen", () => {
 
   // The row that gave the task is still in the reader's turn.
   it.each([
-    ["alone", []],
-    ["with the row that gave it", [row({ link: "task", what: "assign" })]],
-  ])("says a task is opened again %s", async (_, rows) => {
-    const again = { ...own, title: rows[0]?.title ?? own.title };
-    show([], listing({ rows, mine: [{ ...again, stands: "reopened" }] }));
-    expect(await line(new RegExp(again.title))).toHaveTextContent(
+    { said: "alone", rows: [] },
+    {
+      said: "with the row that gave it",
+      rows: [row({ link: "task", what: "assign", title: own.title })],
+    },
+  ])("says a task is opened again $said", async ({ rows }) => {
+    show([], listing({ rows, mine: [{ ...own, stands: "reopened" }] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
       "arrivals.why.reopen",
     );
   });

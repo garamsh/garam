@@ -131,3 +131,21 @@ test("lists my documents and the organization's beside Cowork, and one trash", a
     1,
   );
 });
+
+test("makes a new thing from Cowork's first tab, saying who will see it", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  fireEvent.click(row("Cowork"));
+
+  fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), {
+    key: "Enter",
+  });
+
+  // It starts on the person's own documents, which fewer people see.
+  const mine = await screen.findByRole("menuitemradio", {
+    name: "My documents",
+  });
+  expect(mine.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByText("Only you see it")).toBeDefined();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Acme" }));
+  expect(screen.getByText("Everyone in Acme sees it")).toBeDefined();
+});

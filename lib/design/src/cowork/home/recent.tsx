@@ -106,9 +106,7 @@ export function RecentList({
                   {face.bot ? (
                     <BotAvatar
                       botId={face.id}
-                      look={
-                        face.look && lookOfAnswer(face.look, face.id)
-                      }
+                      look={face.look && lookOfAnswer(face.look, face.id)}
                       size={24}
                       label={face.name}
                     />

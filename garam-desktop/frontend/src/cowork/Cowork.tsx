@@ -18,11 +18,22 @@ type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
 };
 
 // What stands until a space's Cowork is drawn: where the list alone is
-// asked for, in the list's place.
+// asked for, in the list's place, and otherwise under the frame's head,
+// so its tabs answer meanwhile.
 const standIn = (
-  { away }: Pick<CoworkProps, "away">,
+  { away, home }: Pick<CoworkProps, "away" | "home">,
   shown: React.ReactNode,
-) => (away ? <InColumn>{shown}</InColumn> : shown);
+) =>
+  away ? (
+    <InColumn>{shown}</InColumn>
+  ) : home ? (
+    <>
+      {home.head}
+      {shown}
+    </>
+  ) : (
+    shown
+  );
 
 // A space's Cowork. An organization's waits until it is known whose it
 // is, so that nothing one account left is shown to another.

@@ -1,0 +1,98 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
+import type { CoworkCore, StoredPage } from "../core/coworkCore";
+import type { WorkTaskCalls } from "../core/workTasks";
+import { CoworkRecent } from "./CoworkRecent";
+
+stubLocalStorage();
+
+afterEach(cleanup);
+
+const page = (id: string, title: string, over: Partial<StoredPage> = {}) =>
+  ({
+    id,
+    parent: "",
+    title,
+    kind: "page",
+    editor: "",
+    changedAt: "2027-01-01T00:00:00Z",
+    trashedAt: "",
+    ...over,
+  }) as StoredPage;
+
+const task = (id: string, over: object) => ({
+  id,
+  org: "o1",
+  title: id,
+  stage: "working",
+  assignee: { id: "u1", name: "Nuri", bot: false },
+  links: null,
+  origin: "",
+  last: { at: "2027-01-01T00:00:00Z" },
+  doneAt: "",
+  ...over,
+});
+
+test("counts a page's tasks on its row and lists the rest by themselves", async () => {
+  const link = "grn:o1/iam/document/p1";
+  const open = [
+    task("Draft", { links: [link] }),
+    task("Call them", { origin: "chat/m1" }),
+  ];
+  const done = [
+    task("Gather", { links: [link], doneAt: "2027-01-01T00:00:00Z" }),
+  ];
+  const pages: Record<string, StoredPage[]> = {
+    o1: [
+      page("p1", "Launch plan"),
+      page("f1", "A folder", { sheet: { folder: true } as never }),
+      page("p2", "Thrown away", { trashedAt: "2027-01-01T00:00:00Z" }),
+    ],
+    "": [page("p3", "Notes")],
+  };
+  const core = {
+    coworkSpace: (id: string) => ({
+      pages: { list: async () => ({ pages: pages[id] ?? [] }) },
+      taskPeople: async () => [],
+    }),
+  } as unknown as CoworkCore;
+  const calls = {
+    list: async (finished: boolean) => ({ tasks: finished ? done : open }),
+  } as unknown as WorkTaskCalls;
+  const openPage = vi.fn();
+  const openTask = vi.fn();
+
+  render(
+    <CoworkRecent
+      core={core}
+      spaces={[
+        { id: "o1", name: "Acme" },
+        { id: "", name: "My documents" },
+      ]}
+      openPage={openPage}
+      openTask={openTask}
+      calls={calls}
+    />,
+  );
+
+  await waitFor(() => expect(screen.getByText("Launch plan")).toBeDefined());
+  expect(screen.getByText("1 of 2 tasks done")).toBeDefined();
+  expect(screen.getByText("Notes")).toBeDefined();
+  expect(screen.queryByText("A folder")).toBeNull();
+  expect(screen.queryByText("Thrown away")).toBeNull();
+  expect(screen.queryByText("Draft")).toBeNull();
+
+  fireEvent.click(screen.getByText("Launch plan"));
+  expect(openPage).toHaveBeenCalledWith("o1", "p1");
+  fireEvent.click(screen.getByText("Call them"));
+  expect(openTask).toHaveBeenCalledWith("o1", "Call them");
+});

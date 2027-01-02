@@ -113,7 +113,9 @@ import {
 } from "./menu/shellMenu";
 import { NEW_FRAME } from "./frame/flag";
 import { CoworkColumn, type ColumnSlots, NO_SLOTS } from "./frame/CoworkColumn";
+import { CoworkRecent } from "./frame/CoworkRecent";
 import { CoworkTasks } from "./frame/CoworkTasks";
+import { NewMenu } from "@garam/design/cowork/home/new-menu";
 import { InColumn, ListSlot } from "./menu/ListColumn";
 import { head } from "./frame/Head";
 import { TeamPeople } from "./frame/TeamPeople";
@@ -730,6 +732,8 @@ function Screens({ core }: { core: Core }) {
   const slotOf = (space: string) => (space === YOU ? slots.mine : slots.ours);
   // Counted up to read the other space's list again.
   const [awayRead, setAwayRead] = useState(0);
+  // Whether the frame asked the tasks for the window of a new one.
+  const [writingTask, setWritingTask] = useState(false);
   // The Cowork the commands act on: the screen's organization's, and on
   // a screen of the person's own their documents, whatever organization
   // is chosen.
@@ -747,6 +751,73 @@ function Screens({ core }: { core: Core }) {
     (inCowork || shown === "tasks") &&
     (!ofOrganization(shown) || screenOrgId === orgId);
   const otherSpace = coworkAt === YOU ? orgId : YOU;
+  // Has a space's Cowork do one thing, or open one page.
+  const askSpace = (space: string, opening: CoworkOpening) =>
+    enter(coworkOf(space), { drill: true, opening });
+  // The one button of the new frame that makes something.
+  const newMenu = () => (
+    <NewMenu
+      words={{
+        make: t("frame.new"),
+        place: t("frame.place"),
+        document: t("frame.newDocument"),
+        folder: t("frame.newFolder"),
+        upload: t("frame.upload"),
+        task: t("frame.newTask"),
+      }}
+      places={[
+        { id: YOU, name: wordOf("documents"), seen: t("frame.onlyMe") },
+        ...(orgId
+          ? [
+              {
+                id: orgId,
+                name: orgName(orgId),
+                seen: t("frame.everyone", { name: orgName(orgId) }),
+              },
+            ]
+          : []),
+      ]}
+      onDocument={(space) => askSpace(space, { ask: "top" })}
+      onFolder={(space) => askSpace(space, { ask: "folder" })}
+      onUpload={
+        core.files
+          ? (space, files) => askSpace(space, { upload: files })
+          : undefined
+      }
+      onTask={
+        core.tasks
+          ? () => {
+              setWritingTask(true);
+              enter(screenOf("tasks", orgId));
+            }
+          : undefined
+      }
+    />
+  );
+  // Cowork's first tab, and the head over a space's home.
+  const homeIn = () =>
+    listsCowork
+      ? {
+          head: coworkHead(newMenu()),
+          list:
+            shown === "cowork" ? (
+              <CoworkRecent
+                core={core}
+                spaces={[
+                  ...(orgId ? [{ id: orgId, name: orgName(orgId) }] : []),
+                  { id: YOU, name: wordOf("documents") },
+                ]}
+                openPage={(at, id) => askSpace(at, { id })}
+                openTask={(org, task) =>
+                  enter(screenOf("tasks", org || orgId), {
+                    drill: true,
+                    task,
+                  })
+                }
+              />
+            ) : undefined,
+        }
+      : undefined;
   // A space's Cowork: the screen shown, or with `away` its list alone.
   const coworkIn = (space: string, away?: (opening: CoworkOpening) => void) => (
     <Cowork
@@ -759,6 +830,7 @@ function Screens({ core }: { core: Core }) {
         space === YOU ? (id) => canvasImagesOf(core, id) : undefined
       }
       opening={away ? undefined : opening}
+      home={away ? undefined : homeIn()}
       column={
         listsCowork
           ? {
@@ -1062,10 +1134,10 @@ function Screens({ core }: { core: Core }) {
       )
     );
   // The new frame's heads over the screens the old menus show.
-  const underCowork = (screen: ReactNode) =>
+  const underCowork = (screen: ReactNode, headed = true) =>
     NEW_FRAME ? (
       <>
-        {coworkHead()}
+        {headed && coworkHead()}
         <div className="flex min-h-0 flex-1 flex-col">{screen}</div>
       </>
     ) : (
@@ -1408,6 +1480,7 @@ function Screens({ core }: { core: Core }) {
                       ) : (
                         coworkIn(coworkAt)
                       ),
+                      !listsCowork,
                     )
                   ) : shown === "skills" && core.library ? (
                     NEW_FRAME ? (
@@ -1450,7 +1523,9 @@ function Screens({ core }: { core: Core }) {
                       // tasks keep theirs beside themselves.
                       <ListSlot.Provider value={null}>
                         <CoworkTasks
-                          head={coworkHead}
+                          head={() => coworkHead(newMenu())}
+                          write={writingTask}
+                          written={() => setWritingTask(false)}
                           key={screenOrg?.id ?? ""}
                           core={core}
                           org={screenOrg?.id ?? ""}

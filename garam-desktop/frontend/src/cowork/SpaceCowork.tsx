@@ -112,6 +112,7 @@ export function SpaceCowork({
   column,
   away,
   otherTrash,
+  home,
   taskFrame = ({ children }) => children(undefined),
 }: {
   // Gives the documents their tasks; absent where there are none.
@@ -127,6 +128,9 @@ export function SpaceCowork({
   // The list alone, beside another space's screen: what it would show
   // is asked of the app.
   away?: (opening: CoworkOpening) => void;
+  // The new frame's first tab, drawn where no page is open: its head,
+  // over `list` or else the space's own home.
+  home?: { head: React.ReactNode; list?: React.ReactNode };
   // The other space whose trash is listed under this one's.
   otherTrash?: { space: string; name: string; changed: () => void };
   // The account an organization's Cowork is, empty for the person's.
@@ -273,6 +277,7 @@ export function SpaceCowork({
     if (!opening || own.opened === opening) return;
     own.opened = opening;
     if ("id" in opening) return go(opening.id, opening.comment);
+    if ("upload" in opening) return sendToFolder(env, "", opening.upload);
     if ("share" in opening) return move({ at: "shared", share: opening.share });
     switch (opening.ask) {
       case "home":
@@ -448,6 +453,8 @@ export function SpaceCowork({
                     mayBeFolder={mayBeFolder}
                     sections={{
                       heading: column?.heading,
+                      headingAdd:
+                        column && t("frame.makeIn", { name: column.heading }),
                       menu: menu ?? EMPTY_MENU,
                       onMenu: changeMenu,
                       mayCreate: true,
@@ -625,19 +632,24 @@ export function SpaceCowork({
                   open={(id) => go(id)}
                 />
               ) : (
-                <HomePane
-                  port={port}
-                  title={space === "" ? title : t("cowork.home")}
-                  pages={Object.values(plain)}
-                  read={read}
-                  kindOf={(id) => port.stored(id)?.kind}
-                  people={people.data ?? []}
-                  ours={space !== ""}
-                  failed={!read && failure !== undefined}
-                  again={changed}
-                  create={() => void newPage(null)}
-                  open={(id) => go(id)}
-                />
+                <>
+                  {home?.head}
+                  {home?.list ?? (
+                    <HomePane
+                      port={port}
+                      title={space === "" ? title : t("cowork.home")}
+                      pages={Object.values(plain)}
+                      read={read}
+                      kindOf={(id) => port.stored(id)?.kind}
+                      people={people.data ?? []}
+                      ours={space !== ""}
+                      failed={!read && failure !== undefined}
+                      again={changed}
+                      create={() => void newPage(null)}
+                      open={(id) => go(id)}
+                    />
+                  )}
+                </>
               )}
             </div>
           )}

@@ -151,6 +151,8 @@ export function PageTree({
     // Given, the tree is one part under this title: the folders at the
     // top are rows of it, in the person's order, folding and hiding.
     heading?: string;
+    // What the + of that title is called.
+    headingAdd?: string;
   };
   // Where given, "Move…" asks the app for the place, in place of the
   // row menu's in and out.
@@ -965,6 +967,7 @@ export function PageTree({
             }}
             label={sections.heading ?? t("pages")}
             add={sections.mayCreate ? makeEntries(null) : undefined}
+            addLabel={sections.headingAdd}
             menu={menuFor === "+" ? "add" : null}
             setMenu={(which) => setMenuFor(which ? "+" : null)}
             onDragOver={(e) => {

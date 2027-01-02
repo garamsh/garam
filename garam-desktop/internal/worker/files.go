@@ -72,7 +72,9 @@ type Folders interface {
 	// Take brings p from w's folder into the lead's.
 	Take(ctx context.Context, w Worker, p Pick) (Taking, error)
 	// Unsaved answers what of w's folder is nowhere else, ErrGone where
-	// the side Bot is. It is asked only once nothing of w runs.
+	// the side Bot is gone. A daemon that only finds no folder is not
+	// that: ErrGone leaves nothing to keep. It is asked only once
+	// nothing of w runs.
 	Unsaved(ctx context.Context, w Worker) (Unsaved, error)
 	// Remove deletes the side Bot with its folder, whatever is in it. One
 	// that is gone is no error.

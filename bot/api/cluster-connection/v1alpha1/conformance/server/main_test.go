@@ -101,6 +101,8 @@ var tests = []suite.Test{
 	{Name: "server/reports/refuses-malformed-routes", Run: refusesMalformedRoutes},
 	{Name: "server/reports/keeps-capabilities", Run: keepsCapabilities},
 	{Name: "server/reports/refuses-malformed-capabilities", Run: refusesMalformedCapabilities},
+	{Name: "server/reports/keeps-engines", Run: keepsEngines},
+	{Name: "server/reports/refuses-malformed-engines", Run: refusesMalformedEngines},
 	{Name: "server/declarations/carries-organizations-trust-policy", Run: carriesOrganizationsTrustPolicy},
 	{Name: "server/declarations/carries-writing-requests-traceparent", Run: carriesWritingRequestsTraceparent},
 	{Name: "server/declarations/carries-resource-grn", Run: carriesResourceGRN},

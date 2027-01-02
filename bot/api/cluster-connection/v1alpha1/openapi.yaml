@@ -461,6 +461,43 @@ components:
             for each name and version. Absent where the client could not read the announcement; a server then does not
             know what the cluster can do. Empty where the cluster announces none, which is the basic functions alone.
           items: { type: string, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*/v[1-9][0-9]*$" }
+        engines:
+          type: array
+          maxItems: 100
+          description: >-
+            The engines the client's place runs, by name (REP-18, release 0.22.0). Absent where the client cannot
+            tell; a server then does not know them, and never takes that for none.
+          items: { $ref: "#/components/schemas/Engine" }
+    Engine:
+      type: object
+      description: One engine the client's place runs (REP-18).
+      required: [name, skills]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+          description: The engine, as agent.harness names it, unique in the report. Open.
+        skills:
+          type: boolean
+          description: Whether a bot on the engine can be given applied skills.
+        routes:
+          type: array
+          maxItems: 1000
+          description: >-
+            The model routes the engine runs on. Absent, it runs on every route of the cluster; empty, on none.
+          items:
+            type: object
+            required: [name, models]
+            properties:
+              name:
+                type: string
+                pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+                description: The route's name, as REP-15 reports it, unique in the engine's entry.
+              models:
+                type: array
+                maxItems: 1000
+                description: The models of that route the engine runs.
+                items: { type: string, minLength: 1 }
     UsageEvent:
       type: object
       description: >-

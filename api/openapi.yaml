@@ -27828,6 +27828,14 @@ components:
           description: Why it waits; absent where it never did.
           items:
             $ref: '#/components/schemas/EmailWaitReason'
+        askedBy:
+          type: array
+          description: >-
+            Who asked in the run that asked for it, as it was asked, for
+            the card to show beside why it waits. Absent where nobody is
+            named, as of a send made with the bot's own credential.
+          items:
+            $ref: '#/components/schemas/EmailParty'
         createdAt:
           type: string
           format: date-time
@@ -38854,6 +38862,8 @@ components:
       description: >-
         How it stands with a bot starting on the thing by itself (ADR-0481).
         Absent where nothing of it waits for a bot or was begun by one.
+        Whoever reads the thing is told `state`, `since` and `until`, and
+        nothing of what the bot says or does in the run.
       properties:
         state:
           type: string
@@ -38865,12 +38875,15 @@ components:
         reason:
           type: string
           description: >-
-            Of `waiting`, the first thing that holds it, answered to who asked
-            alone: `turn` for work before it; `away` for a place that is not
-            there; `org_stopped` and `bot_off` for the two switches;
+            Of `waiting`, the first thing that holds it. `turn` for work
+            before it, `starting` for one handed to a place that has not
+            begun it yet, as while its workspace is made ready, `away` for a
+            place that is not there and `limit` for the limits on starts are
+            told to whoever reads the thing. Every other is answered to who
+            asked alone: `org_stopped` and `bot_off` for the two switches;
             `confirm` for one a party is to confirm (`confirmTask`), which
             every party is told; `not_allowed` for somebody who asked and may
-            not start the bot; `depth` and `limit` for the limits;
+            not start the bot; `depth` for the limit on a chain of bots;
             `confirm_outside` for a task with outside words that a run with
             its own tools wrote, which a party who may chat with the bot
             starts by `confirmTask`; and `outside` for any other thing with

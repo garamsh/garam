@@ -429,6 +429,18 @@ no page, with its comments, and its links drawn as previews. The desktop
 and the phone alone have these screens; what they look like is not
 decided.
 
+**Messages to one person or bot**
+([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+The Inbox's new message offers whom the server says the person may write
+to, in every organization, and beside them the bots of this PC that are
+in no organization; a name typed is looked for on the server. Against a
+garam without the routes, and signed out, the PC's bots alone are
+offered. A row of a conversation opens the messages of it, answered in a
+box of several lines, and one longer than what is read at once offers
+its older messages. A send carries a request ID that stays while the
+words and the recipient do, so one made again after no answer arrives
+once. The core and the page log no message's words.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
@@ -1247,8 +1259,14 @@ for the PC, and draws no choice while one kind is all there is.
   fetch when the person asks**
   ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
   The list of them and the code that fetches by it are in garam-bot
-  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
-  keeps the engines the person installs.
+  (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
+  engines, fetches one when the place's owner asks and runs its bots on
+  what is there, and turns no bot's isolation off
+  ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
+  Codex is one engine of four files, with the program it runs tools in,
+  codex-acp and the Node that runs it. The unit in garam's Linux does not
+  name the folder yet, and the app has no screen for it. A Linux PC keeps the engines the
+  person installs.
 
 ## Where a bot lives
 

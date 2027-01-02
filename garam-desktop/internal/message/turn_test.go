@@ -96,7 +96,7 @@ func TestDeliver_AChatAnEarlierAppDeletedIsNotGoneOnWith(t *testing.T) {
 	h := newHub(t)
 	first := h.send(t, "The word is plum.")
 	given := h.answer(t, first, "Kept.")
-	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{first.ID}))
+	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{first.ID}, ""))
 	_, err := h.kept.ChatConversation(t.Context(), "mira", "never given")
 	require.NoError(t, err)
 

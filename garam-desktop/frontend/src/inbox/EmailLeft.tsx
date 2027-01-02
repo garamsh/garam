@@ -86,7 +86,7 @@ function Left({
   const [people, setPeople] = useState<Choice[]>();
   const [chosen, setChosen] = useState<Choice>();
   const [unread, setUnread] = useState<string>();
-  const name = of.name || of.bot;
+  const name = written(of.name) || of.bot;
   const choices = (all: readonly EmailParty[]) => {
     // A team reads email beside somebody, and answers for none.
     const own = all.filter((one) => one.grn.includes("/iam/user/"));

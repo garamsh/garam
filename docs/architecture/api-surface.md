@@ -289,8 +289,8 @@ refused from the next request on a connection already open
 outside that: a bot's process presents its token as `Authorization:
 DPoP` with a proof of its key at `pollBotMailbox`,
 `ackBotMailbox`, `pollBotChat`, `replyBotChat`, `listBotChatForgets`,
-`ackBotChatForget` and `reportBotPresence` alone, which read the token
-themselves
+`ackBotChatForget`, `reportBotPresence` and `readBotChatEarlier` alone,
+which read the token themselves
 ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
 [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
 garam-server ADR-0360,
@@ -316,6 +316,13 @@ It also takes what the turn's task failed for as `failure`, which garam
 keeps with the message and a screen says in the reader's language
 ([ADR-0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)).
 
+For a turn in its hand a bot reads what was said before it at
+`readBotChatEarlier`: garam takes the conversation from the turn, and
+reading it marks the run with outside words as reading those messages
+does
+([ADR-0526](./adr/0526-a-new-clusters-bot-takes-the-default-engine-only-where-its-cluster-runs-it-and-garam-says-which-engine-takes-skills.md)
+decision 9).
+
 Beside the token, a fenced bot's execution token travels in a
 `Garam-Execution` header of its own, and an operation authority or
 reference in a `Garam-Operation` header, since the token takes
@@ -331,7 +338,8 @@ beside it; every operation but ten refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
 remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat`,
 `replyBotChat`, `listBotChatForgets`, `ackBotChatForget`,
-`reportBotPresence`, `reportBotChatWork` and `watchBotChatTurn` take a
+`reportBotPresence`, `reportBotChatWork`, `watchBotChatTurn` and
+`readBotChatEarlier` take a
 bot's token bound to its process's key, under `botDPoP`
 ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
 `getMessageSigningKeys` carries `security: []` and is authenticated by

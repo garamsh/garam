@@ -51,24 +51,33 @@ func (j *judge) known(ctx context.Context, home repository) (map[string]bool, er
 	return names, nil
 }
 
-// unname takes away each of names that the default branch does not know
-// and answers what was hidden so.
-func (j *judge) unname(ctx context.Context, home repository, names []*string) ([]Hidden, error) {
-	known, err := j.known(ctx, home)
-	if err != nil {
-		return nil, err
-	}
-	count := 0
-	for _, name := range names {
-		if !known[*name] {
-			*name = ""
-			count++
+// judged is the name of a check or a job, and why it may not be given
+// for its own sake, or nothing where it may.
+type judged struct {
+	name *string
+	why  Reason
+}
+
+// unname takes away each name that may not be given for its own sake and
+// that the default branch does not know, counted as hidden.
+func (j *judge) unname(ctx context.Context, home repository, names []judged) error {
+	var known map[string]bool
+	for _, n := range names {
+		if n.why == "" {
+			continue
+		}
+		if known == nil {
+			var err error
+			if known, err = j.known(ctx, home); err != nil {
+				return err
+			}
+		}
+		if !known[*n.name] {
+			*n.name = ""
+			j.hide(n.why)
 		}
 	}
-	if count == 0 {
-		return nil, nil
-	}
-	return []Hidden{{Count: count, Reason: OfFork}}, nil
+	return nil
 }
 
 // headHere says whether commit is the head of a branch of the

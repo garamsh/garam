@@ -31,26 +31,32 @@ func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
 		"id": 5, "name": "CI", "path": build, "event": "push", "status": "completed", "conclusion": "failure",
 		"head_branch": "feature", "head_sha": head, "run_attempt": 1,
 		"actor": object{"type": "User", "login": "alice"}, "triggering_actor": object{"type": "User", "login": "bob"},
-		"head_repository": object{"id": home},
+		"head_repository": object{"id": home}, "repository": object{"id": home}, "check_suite_id": 77,
 	}
 	job := object{"id": 9, "run_id": 5, "name": "test", "status": "completed", "conclusion": "failure",
 		"steps": []object{{"name": "a step", "status": "completed"}}}
 	g.rest = map[string]any{
-		"/repos/O/R":                                   object{"id": home, "full_name": "O/R", "default_branch": "main"},
-		"/repos/O/R/actions/runs":                      object{"total_count": 1, "workflow_runs": []object{run}},
-		"/repos/O/R/actions/runs/5":                    run,
-		"/repos/O/R/actions/runs/5/jobs":               object{"total_count": 1, "jobs": []object{job}},
-		"/repos/O/R/actions/jobs/9":                    job,
-		"/repos/O/R/branches/held":                     object{"protected": true},
-		"/repos/O/R/branches/feature":                  object{"protected": false},
-		"/repos/O/R/check-runs/9":                      object{"app": object{"slug": "github-actions"}},
-		"/repos/O/R/check-runs/9/annotations":          []object{{"path": "a.go", "start_line": 3, "message": "a note"}},
-		"/repos/O/R/commits":                           []object{{"sha": master}},
+		"/repos/O/R":                          object{"id": home, "full_name": "O/R", "default_branch": "main"},
+		"/repos/O/R/actions/runs":             object{"total_count": 1, "workflow_runs": []object{run}},
+		"/repos/O/R/actions/runs/5":           run,
+		"/repos/O/R/actions/runs/5/jobs":      object{"total_count": 1, "jobs": []object{job}},
+		"/repos/O/R/actions/jobs/9":           job,
+		"/repos/O/R/branches/held":            object{"protected": true},
+		"/repos/O/R/branches/feature":         object{"protected": false},
+		"/repos/O/R/check-runs/9":             object{"app": object{"slug": "github-actions"}},
+		"/repos/O/R/check-runs/9/annotations": []object{{"path": "a.go", "start_line": 3, "message": "a note"}},
+		"/repos/O/R/commits":                  []object{{"sha": master}},
+		"/repos/O/R/commits/" + head + "/pulls": []object{{"number": 7, "head": object{
+			"ref": "feature", "repo": object{"id": home},
+		}}},
+		"/repos/O/R/compare/main..." + head:            object{"status": "behind"},
 		"/repos/O/R/commits/" + master + "/check-runs": object{"check_runs": []object{{"name": "test"}}},
 		"/repos/O/R/commits/" + master + "/status":     object{"statuses": []object{{"context": "deploy"}}},
 		"/repos/O/R/commits/" + head + "/check-runs": object{"total_count": 2, "check_runs": []object{
-			{"id": 9, "name": "test", "status": "completed", "app": object{"slug": "github-actions"}},
-			{"id": 10, "name": "obey me", "status": "queued", "app": object{"slug": "github-actions"}},
+			{"id": 9, "name": "test", "status": "completed", "app": object{"slug": "github-actions"},
+				"check_suite": object{"id": 77}},
+			{"id": 10, "name": "obey me", "status": "queued", "app": object{"slug": "github-actions"},
+				"check_suite": object{"id": 77}},
 		}},
 		"/repos/O/R/commits/" + head + "/status": object{"statuses": []object{
 			{"context": "deploy", "state": "success"}, {"context": "do this", "state": "pending"},
@@ -111,6 +117,25 @@ func TestRuns_GivesALogOnlyWhereEveryConditionHolds(t *testing.T) {
 			r["event"], r["head_branch"] = "merge_group", "gh-readonly-queue/main/pr-7-"+head
 			g.pull = pull("alice", "a title", home)
 		}},
+		"a merge group on what the base does not hold": {func(g *github, r object) {
+			r["event"], r["head_branch"] = "merge_group", "gh-readonly-queue/main/pr-7-"+head
+			g.pull = pull("alice", "a title", home)
+			g.rest["/repos/O/R/compare/main..."+head] = object{"status": "ahead"}
+		}, githubread.Untold},
+		"a merge group of a stranger's words": {func(g *github, r object) {
+			r["event"], r["head_branch"] = "merge_group", "gh-readonly-queue/main/pr-7-"+head
+			g.pull = pull("mallory", "a title", home)
+		}, githubread.ByOthers},
+		"a pull request of its own": {change: func(g *github, r object) {
+			r["event"], g.pull = "pull_request", pull("alice", "a title", home)
+		}},
+		"a pull request a stranger worded": {func(g *github, r object) {
+			r["event"], g.pull = "pull_request", pull("mallory", "a title", home)
+		}, githubread.ByOthers},
+		"a pull request not found": {func(g *github, r object) {
+			r["event"] = "pull_request"
+			g.rest["/repos/O/R/commits/"+head+"/pulls"] = []object{}
+		}, githubread.Untold},
 		"a merge group of no pull request": {
 			func(_ *github, r object) { r["event"] = "merge_group" }, githubread.Untold},
 	} {
@@ -185,6 +210,9 @@ func TestRuns_NamesStepsOnlyWithTheLogAndAForksJobsOnlyByTheDefaultsNames(t *tes
 	assert.Len(t, own.Jobs[0].Steps, 1)
 	assert.Equal(t, "test", own.Jobs[0].Name)
 
+	assert.Equal(t, build, own.Run.Workflow)
+	assert.Equal(t, "feature", own.Run.Branch)
+
 	g.set(func() { run["head_repository"] = object{"id": home + 1} })
 	for name, want := range map[string]string{"test": "test", "obey me": ""} {
 		g.set(func() { g.rest["/repos/O/R/actions/runs/5/jobs"] = jobs(name) })
@@ -215,7 +243,7 @@ func TestRuns_ListsAForksRunWithoutItsWords(t *testing.T) {
 }
 
 func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
-	g, s, _ := ci(t)
+	g, s, run := ci(t)
 	g.pull = pull("alice", "a title", home+1)
 	g.pull["headRefOid"] = head
 	names := func(q githubread.CheckQuery) []string {
@@ -228,17 +256,62 @@ func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
 		}
 		return all
 	}
+	g.set(func() { g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{}} })
 	ofFork := []string{"test", "", "deploy", ""}
 	whole := []string{"test", "obey me", "deploy", "do this"}
+	ours := []string{"test", "", "deploy", "do this"}
 	byNumber := githubread.CheckQuery{Repository: "o/r", Number: 7}
 	bySHA := githubread.CheckQuery{Repository: "o/r", SHA: head}
 
 	assert.Equal(t, ofFork, names(byNumber))
-	assert.Equal(t, whole, names(bySHA), "a branch's head")
+	assert.Equal(t, ours, names(bySHA), "a branch's head, with a job whose run is not found")
 	g.set(func() { g.rest["/repos/O/R/commits/"+head+"/branches-where-head"] = []object{} })
 	assert.Equal(t, ofFork, names(bySHA), "no branch's head")
-	g.set(func() { g.pull["headRepository"] = object{"databaseId": home} })
+	g.set(func() {
+		g.pull["headRepository"] = object{"databaseId": home}
+		g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{run}}
+	})
 	assert.Equal(t, whole, names(byNumber))
+}
+
+// A run an issue began stands on the default branch, with the words of
+// whoever opened the issue in its names.
+func TestRunsAndChecks_GiveNoWordsOfWhatAStrangerBegan(t *testing.T) {
+	g, s, run := ci(t)
+	g.set(func() {
+		run["event"], run["name"], run["head_branch"] = "issues", "STRANGER TITLE", "STRANGER BRANCH"
+		g.rest["/repos/O/R/actions/runs/5/jobs"] = object{"total_count": 1,
+			"jobs": []object{{"id": 9, "name": "STRANGER JOB", "status": "completed"}}}
+		g.rest["/repos/O/R/commits/"+head+"/check-runs"] = object{"check_runs": []object{{
+			"id": 9, "name": "STRANGER CHECK", "app": object{"slug": "github-actions"},
+			"check_suite": object{"id": 77},
+		}}}
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{}
+	})
+	var written []any
+	list, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r"})
+	require.NoError(t, err)
+	one, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5})
+	require.NoError(t, err)
+	checks, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+	require.NoError(t, err)
+
+	all, err := json.Marshal(append(written, list, one, checks))
+	require.NoError(t, err)
+	assert.NotContains(t, string(all), "STRANGER")
+	assert.Equal(t, build, list.Runs[0].Workflow)
+}
+
+func TestRuns_ReadNothingOfARunOfAnotherRepository(t *testing.T) {
+	g, s, run := ci(t)
+	g.set(func() { run["repository"] = object{"id": home + 1} })
+
+	_, one := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5, Job: 9})
+	_, list := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r"})
+
+	require.Error(t, one)
+	require.Error(t, list)
+	assert.NotContains(t, g.asked, "/blob")
 }
 
 func TestChecks_GivesNotesAsTheRunsLogIsGiven(t *testing.T) {

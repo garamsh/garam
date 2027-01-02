@@ -25,8 +25,9 @@ const (
 
 var (
 	sha = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	// queued names the pull request of a merge group's branch.
-	queued = regexp.MustCompile(`^gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}$`)
+	// queued names the branch a merge group is to land on, the last pull
+	// request of it and the commit it is built on.
+	queued = regexp.MustCompile(`^gh-readonly-queue/(.+)/pr-([0-9]+)-([0-9a-f]{40})$`)
 
 	errSHA = errorx.New(errorx.KindInvalidArgument, "sha is a commit's 40 hex digits")
 	errJob = errorx.New(errorx.KindInvalidArgument, "that job is not of that run")
@@ -51,10 +52,14 @@ type ran struct {
 	HeadBranch      string     `json:"head_branch"`
 	HeadSHA         string     `json:"head_sha"`
 	Attempt         int        `json:"run_attempt"`
+	CheckSuite      int64      `json:"check_suite_id"`
 	Created         time.Time  `json:"created_at"`
 	Actor           *restActor `json:"actor"`
 	TriggeringActor *restActor `json:"triggering_actor"`
-	HeadRepository  *struct {
+	Repository      struct {
+		ID int64 `json:"id"`
+	} `json:"repository"`
+	HeadRepository *struct {
 		ID int64 `json:"id"`
 	} `json:"head_repository"`
 }
@@ -67,14 +72,29 @@ type jobbed struct {
 
 func (r ran) fork(id int64) bool { return r.HeadRepository == nil || r.HeadRepository.ID != id }
 
-// run is what of r every read of it gives.
-func (j *judge) run(r ran) Run {
+// file is where the run's workflow stands. GitHub answers a run's name
+// as the workflow worded it from what began it, so a run is told by the
+// file alone.
+func (r ran) file() string {
+	path, _, _ := strings.Cut(r.Path, "@")
+	if !workflowPath.MatchString(path) {
+		return ""
+	}
+	return path
+}
+
+// run is what of r every read of it gives, with its workflow and branch
+// where who began it may word them.
+func (j *judge) run(r ran, why Reason) Run {
 	run := Run{
 		ID: r.ID, Event: r.Event, Status: r.Status, Conclusion: r.Conclusion, SHA: r.HeadSHA,
 		Attempt: r.Attempt, Created: r.Created, Fork: r.fork(j.pick.ID),
 	}
 	if !run.Fork {
-		run.Workflow, run.Branch = r.Name, r.HeadBranch
+		run.Workflow = r.file()
+	}
+	if why == "" {
+		run.Branch = r.HeadBranch
 	}
 	return run
 }
@@ -103,24 +123,88 @@ func unread(err error) Reason {
 // printed answers why what the run r printed may not be given, or
 // nothing where every condition of ADR-0506 decision 3 is read and holds.
 func (j *judge) printed(ctx context.Context, home repository, r ran) Reason {
-	path, _, _ := strings.Cut(r.Path, "@")
 	switch {
 	case r.fork(j.pick.ID):
 		return OfFork
 	case !slices.Contains(events, r.Event):
 		return ByEvent
-	case !slices.Contains(j.pick.Workflows, path):
+	case !slices.Contains(j.pick.Workflows, r.file()):
 		return Unallowed
+	}
+	return j.began(ctx, home, r)
+}
+
+// began answers why the words of what began the run r may not be given:
+// its branch's name and its jobs'. It asks all of decision 3 but whether
+// the owner allowed the workflow.
+func (j *judge) began(ctx context.Context, home repository, r ran) Reason {
+	switch {
+	case r.fork(j.pick.ID):
+		return OfFork
+	case !slices.Contains(events, r.Event):
+		return ByEvent
 	}
 	for _, a := range []*restActor{r.Actor, r.TriggeringActor} {
 		if why := j.starter(ctx, home, r.HeadBranch, a); why != "" {
 			return why
 		}
 	}
-	if r.Event == "merge_group" {
+	switch r.Event {
+	case "merge_group":
 		return j.queuedHere(ctx, r.HeadBranch)
+	case "pull_request":
+		return j.pullsHere(ctx, r)
 	}
 	return ""
+}
+
+// pullsHere judges the title and body of the pull requests a run of a
+// pull request event is of, which a workflow may print.
+func (j *judge) pullsHere(ctx context.Context, r ran) Reason {
+	var all []struct {
+		Number int `json:"number"`
+		Head   struct {
+			Ref  string `json:"ref"`
+			Repo *struct {
+				ID int64 `json:"id"`
+			} `json:"repo"`
+		} `json:"head"`
+	}
+	if !sha.MatchString(r.HeadSHA) {
+		return Untold
+	}
+	if err := j.read(ctx, &all, of(j.pick.Repository, "commits", r.HeadSHA, "pulls"), nil); err != nil {
+		return unread(err)
+	}
+	found := false
+	for _, p := range all {
+		if p.Head.Ref != r.HeadBranch || p.Head.Repo == nil || p.Head.Repo.ID != j.pick.ID {
+			continue
+		}
+		found = true
+		if why := j.wrote(ctx, p.Number); why != "" {
+			return why
+		}
+	}
+	if !found {
+		return Untold
+	}
+	return ""
+}
+
+// wrote answers why a pull request's title or body was written by
+// someone it may not be.
+func (j *judge) wrote(ctx context.Context, number int) Reason {
+	n, err := j.single(ctx, Query{Number: number}, pullOverview, true, nil)
+	if err != nil {
+		return unread(err)
+	}
+	body, bodyTold := n.writers()
+	title, titleTold := n.Renames.renamers()
+	if !bodyTold || !titleTold {
+		return Untold
+	}
+	return j.every(ctx, append(body, title...)...)
 }
 
 // starter judges who began or re-ran a run of branch.
@@ -156,7 +240,7 @@ func (j *judge) queuedHere(ctx context.Context, branch string) Reason {
 	if m == nil {
 		return Untold
 	}
-	number, err := strconv.Atoi(m[1])
+	number, err := strconv.Atoi(m[2])
 	if err != nil {
 		return Untold
 	}
@@ -166,6 +250,21 @@ func (j *judge) queuedHere(ctx context.Context, branch string) Reason {
 	}
 	if n.fork(j.pick.ID) {
 		return OfFork
+	}
+	if why := j.wrote(ctx, number); why != "" {
+		return why
+	}
+	// The group holds what was queued before it too, which the branch
+	// does not name: it is given only once the base has it.
+	var compared struct {
+		Status string `json:"status"`
+	}
+	between := strings.Split(m[1]+"..."+m[3], "/")
+	if err := j.read(ctx, &compared, of(j.pick.Repository, append([]string{"compare"}, between...)...), nil); err != nil {
+		return unread(err)
+	}
+	if compared.Status != "behind" && compared.Status != "identical" {
+		return Untold
 	}
 	return ""
 }
@@ -184,12 +283,15 @@ func (s *service) Runs(ctx context.Context, asker string, q RunQuery) (CIAnswer,
 		return CIAnswer{}, err
 	}
 	if q.Run == 0 {
-		return j.runs(ctx, q)
+		return j.runs(ctx, q, home)
 	}
 	var r ran
 	id := strconv.FormatInt(q.Run, 10)
 	if err := j.read(ctx, &r, of(j.pick.Repository, "actions", "runs", id), nil); err != nil {
 		return CIAnswer{}, err
+	}
+	if r.Repository.ID != j.pick.ID {
+		return CIAnswer{}, errMoved
 	}
 	why := j.printed(ctx, home, r)
 	if q.Job != 0 {
@@ -198,7 +300,7 @@ func (s *service) Runs(ctx context.Context, asker string, q RunQuery) (CIAnswer,
 	return j.jobs(ctx, q, home, r, why)
 }
 
-func (j *judge) runs(ctx context.Context, q RunQuery) (CIAnswer, error) {
+func (j *judge) runs(ctx context.Context, q RunQuery, home repository) (CIAnswer, error) {
 	params, next, err := paged(q.After, 30)
 	if err != nil {
 		return CIAnswer{}, err
@@ -218,8 +320,16 @@ func (j *judge) runs(ctx context.Context, q RunQuery) (CIAnswer, error) {
 	}
 	a := CIAnswer{}
 	for _, r := range all.Runs {
-		a.Runs = append(a.Runs, j.run(r))
+		if r.Repository.ID != j.pick.ID {
+			return CIAnswer{}, errMoved
+		}
+		why := j.began(ctx, home, r)
+		if why != "" {
+			j.hide(why)
+		}
+		a.Runs = append(a.Runs, j.run(r, why))
 	}
+	a.Hidden = j.counted()
 	if (next-1)*30 < all.Total {
 		a.Next = strconv.Itoa(next)
 	}
@@ -242,25 +352,25 @@ func (j *judge) jobs(ctx context.Context, q RunQuery, home repository, r ran, wh
 	if err := j.read(ctx, &all, path, params); err != nil {
 		return CIAnswer{}, err
 	}
-	run := j.run(r)
+	began := j.began(ctx, home, r)
+	run := j.run(r, began)
 	a := CIAnswer{Run: &run, Jobs: all.Jobs}
 	if why != "" {
 		for i := range a.Jobs {
 			a.Jobs[i].Steps = nil
 		}
-		a.Hidden = []Hidden{{Count: len(a.Jobs), Reason: why}}
+		j.hidden[why] += len(a.Jobs)
 	}
-	if run.Fork {
-		var names []*string
+	if began != "" {
+		var names []judged
 		for i := range a.Jobs {
-			names = append(names, &a.Jobs[i].Name)
+			names = append(names, judged{&a.Jobs[i].Name, began})
 		}
-		unnamed, err := j.unname(ctx, home, names)
-		if err != nil {
+		if err := j.unname(ctx, home, names); err != nil {
 			return CIAnswer{}, err
 		}
-		a.Hidden = append(a.Hidden, unnamed...)
 	}
+	a.Hidden = j.counted()
 	if (next-1)*100 < all.Total {
 		a.Next = strconv.Itoa(next)
 	}

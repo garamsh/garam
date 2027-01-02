@@ -114,7 +114,8 @@ var githubTools = []Tool{
 		Name: ReadChecks,
 		Description: "Read the checks of a pull request's head or of a commit of a repository your owner picked. " +
 			"With check, a check's id, read its annotations, which are given only as its run's log is. " +
-			"Of a fork's commit a check is named only where the default branch has one of that name.",
+			"Where a fork or someone who may not write had a part in what a check ran from, it is named only " +
+			"where the default branch has a check of that name.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
@@ -127,7 +128,7 @@ var githubTools = []Tool{
 		Name: ReadCIRun,
 		Description: "Read GitHub Actions runs of a repository your owner picked. With no run list them, " +
 			"with run its jobs, and with job too the end of that job's log; next reads further back. " +
-			"A log and step names are given only for a run of the repository's own branch, begun by push, " +
+			"A run is told by its workflow's file. A log and step names are given only for a run of the repository's own branch, begun by push, " +
 			"pull_request, merge_group, schedule or workflow_dispatch, started and re-run by people who may write, " +
 			"of a workflow your owner allowed.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +

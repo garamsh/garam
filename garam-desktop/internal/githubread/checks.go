@@ -2,6 +2,7 @@ package githubread
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strconv"
 )
@@ -36,18 +37,55 @@ func (s *service) Checks(ctx context.Context, asker string, q CheckQuery) (CIAns
 		}
 	}
 	a, err := j.checks(ctx, q, commit)
-	if err != nil || ours {
-		return a, err
-	}
-	var names []*string
-	for i := range a.Checks {
-		names = append(names, &a.Checks[i].Name)
-	}
-	a.Hidden, err = j.unname(ctx, home, names)
 	if err != nil {
 		return CIAnswer{}, err
 	}
+	if err := j.named(ctx, home, commit, ours, a.Checks); err != nil {
+		return CIAnswer{}, err
+	}
+	a.Hidden = j.counted()
 	return a, nil
+}
+
+// named leaves each check of commit the name it may be given by. A job's
+// is judged as its run's are: a commit of the repository's own carries
+// the checks of runs that anyone began, and of a fork's with the same
+// commit. Any other is the commit's, which ours says is the
+// repository's.
+func (j *judge) named(ctx context.Context, home repository, commit string, ours bool, checks []Check) error {
+	var runs map[int64]ran
+	var names []judged
+	for i := range checks {
+		c := &checks[i]
+		why := Reason("")
+		if !ours {
+			why = OfFork
+		}
+		if c.App == ofActions {
+			if runs == nil {
+				var all struct {
+					Runs []ran `json:"workflow_runs"`
+				}
+				params := url.Values{"head_sha": {commit}, "per_page": {"100"}}
+				if err := j.read(ctx, &all, of(j.pick.Repository, "actions", "runs"), params); err != nil {
+					return err
+				}
+				runs = map[int64]ran{}
+				for _, r := range all.Runs {
+					if r.Repository.ID == j.pick.ID {
+						runs[r.CheckSuite] = r
+					}
+				}
+			}
+			if r, ok := runs[c.suite]; ok {
+				why = j.began(ctx, home, r)
+			} else {
+				why = Untold
+			}
+		}
+		names = append(names, judged{&c.Name, why})
+	}
+	return j.unname(ctx, home, names)
 }
 
 func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnswer, error) {
@@ -62,6 +100,9 @@ func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnsw
 			App struct {
 				Slug string `json:"slug"`
 			} `json:"app"`
+			Suite struct {
+				ID int64 `json:"id"`
+			} `json:"check_suite"`
 		} `json:"check_runs"`
 	}
 	if err := j.read(ctx, &runs, of(j.pick.Repository, "commits", commit, "check-runs"), params); err != nil {
@@ -70,7 +111,7 @@ func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnsw
 	a := CIAnswer{}
 	for _, r := range runs.Runs {
 		check := r.Check
-		check.App = r.App.Slug
+		check.App, check.suite = r.App.Slug, r.Suite.ID
 		a.Checks = append(a.Checks, check)
 	}
 	if (next-1)*100 < runs.Total {

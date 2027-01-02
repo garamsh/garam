@@ -380,11 +380,11 @@ final passwordTexts = <(String, double, int, int)>[
 ];
 
 // The first screen with Apple and Google (b-login-apple) and, on
-// Android, with a sign-in that did not finish (b-login-expired).
+// Android, with a sign-in that did not finish (b-login-expired). The
+// three faces drawn over the wordmark are left off, which puts the
+// wordmark in the middle of the room over the buttons.
 const startIos = <Drawn>[
-  ('face', 108, 247.8, 92, 92),
-  ('large face', 188, 215.8, 124, 124),
-  ('wordmark', null, 369.8, null, 37.5),
+  ('wordmark', null, 292.5, null, 37.5),
   ('apple', 24, 576, 452, 48),
   ('google', 24, 635, 452, 48),
   ('google mark', 133.7, 648, 22, 22),
@@ -395,9 +395,7 @@ const startIos = <Drawn>[
 ];
 
 const startAndroid = <Drawn>[
-  ('face', 108, 244, 92, 92),
-  ('large face', 188, 212, 124, 124),
-  ('wordmark', null, 366, null, 37.5),
+  ('wordmark', null, 288.5, null, 37.5),
   ('refusal', null, 575.5, null, 42.5),
   ('google', 24, 630, 452, 54),
   ('password', 24, 696, 452, 54),

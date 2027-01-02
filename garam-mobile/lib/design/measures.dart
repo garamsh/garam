@@ -458,7 +458,6 @@ abstract final class StartMeasures {
   static const double faceLarge = 124;
   static const double face = 92;
   static const double faceOverlap = 6;
-  static const double markTop = 30;
   static const double mark = 30;
   static const double markGap = 10;
   static const double buttonGap = 12;

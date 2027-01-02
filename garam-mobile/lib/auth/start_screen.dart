@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../design/crew.dart';
 import '../design/measures.dart';
 import '../design/provider_colours.dart';
 import '../design/theme.dart';
@@ -177,14 +176,10 @@ class _StartScreenState extends State<StartScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Crew(),
-              const SizedBox(height: StartMeasures.markTop),
-              const Wordmark(),
-            ],
+        // Shrunk where large letters would take it past a narrow screen.
+        const Expanded(
+          child: Center(
+            child: FittedBox(fit: BoxFit.scaleDown, child: Wordmark()),
           ),
         ),
         if (offers != null)
@@ -246,8 +241,8 @@ class _StartScreenState extends State<StartScreen> {
         StartMeasures.create.style(palette.foreground),
         _register,
       ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      Wrap(
+        alignment: WrapAlignment.center,
         spacing: StartMeasures.legalGap,
         children: [
           _legal(context, LegalPage.privacy, words.privacyShort),

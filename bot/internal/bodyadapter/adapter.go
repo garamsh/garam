@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -189,9 +188,9 @@ func (a *Adapter) Watch(ctx context.Context) {
 	}
 }
 
-// Info answers INFO-1. The body serves no service of a session, and ends what a task left.
+// Info answers INFO-1. The body gives a session the services it names and ends what a task left.
 func (a *Adapter) Info() v1alpha1.Info {
-	return v1alpha1.Info{Harness: harnessName, Version: a.cfg.Version, SpecRelease: v1alpha1.SpecRelease, SeesLeft: true}
+	return v1alpha1.Info{Harness: harnessName, Version: a.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: []string{v1alpha1.ServiceCodehub}, SeesLeft: true}
 }
 
 // Check refuses a session that asks for what a body has not (ADR 0153 decision 3).
@@ -242,6 +241,10 @@ func ReadSpec(text string) (*bodyv1.Spec, error) {
 
 // spec is the place's spec with the session's instructions and model in each brain.
 func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
+	text, err := instructions(spec)
+	if err != nil {
+		return nil, err
+	}
 	body := proto.CloneOf(a.cfg.Spec)
 	for _, plugin := range body.GetPlugins() {
 		if !plugin.GetRemembers() {
@@ -254,9 +257,7 @@ func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
 		if settings.Fields == nil {
 			settings.Fields = map[string]*structpb.Value{}
 		}
-		if text := instructions(spec); text != "" {
-			settings.Fields["instructions"] = structpb.NewStringValue(text)
-		}
+		settings.Fields["instructions"] = structpb.NewStringValue(text)
 		if spec.Model.Name == "" {
 			continue
 		}
@@ -276,15 +277,4 @@ func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
 		list.Values = slices.Insert(slices.Delete(list.Values, at, at+1), 0, chosen)
 	}
 	return body, nil
-}
-
-// instructions are the session's standing instructions: who the bot is, then how it works.
-func instructions(spec v1alpha1.SessionSpec) string {
-	var parts []string
-	if home := spec.Home; home != nil {
-		parts = append(parts, home.Soul, home.Instructions)
-	}
-	parts = append(parts, spec.Instructions)
-
-	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "\n\n")
 }

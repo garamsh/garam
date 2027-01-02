@@ -1,6 +1,7 @@
 package bodyadapter_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,7 +21,8 @@ func TestAdapter_ConfiguresTheBrainWithTheBotsInstructionsAndModel(t *testing.T)
 	configured := r.configured()
 
 	settings := configured.GetPlugins()[0].GetSettings().GetFields()
-	assert.Equal(t, "You are a careful bot.\n\nAnswer briefly.", settings["instructions"].GetStringValue())
+	told := settings["instructions"].GetStringValue()
+	assert.True(t, strings.HasSuffix(told, "\n\nYou are a careful bot.\n\nAnswer briefly."), "its own come last: %s", told)
 	models := settings["models"].GetListValue().GetValues()
 	require.Len(t, models, 2)
 	assert.Equal(t, "the-model", models[0].GetStructValue().GetFields()["name"].GetStringValue())

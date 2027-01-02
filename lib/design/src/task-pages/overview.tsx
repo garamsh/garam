@@ -128,7 +128,7 @@ export function TaskOverview({
       onClick={rowPress(() => open(task.id))}
       onContextMenu={openMore}
       className={cn(
-        "group relative rounded-row hover:bg-muted",
+        "group relative rounded-xl hover:bg-muted",
         busy.has(task.id) && "opacity-50",
       )}
     >
@@ -136,7 +136,7 @@ export function TaskOverview({
         task={task}
         open={open}
         // The menu's place is kept, so nothing moves as it appears.
-        className="pr-11"
+        className="gap-4 rounded-xl pr-11"
         badge={
           beside !== undefined && task.personal
             ? t("taskPages.personal")
@@ -285,10 +285,10 @@ export function TaskOverview({
               <section
                 key={group.stage}
                 aria-label={t(`taskPages.stage.${group.stage}`)}
-                className="mt-6"
+                className="mt-4"
               >
                 {!done && (
-                  <h2 className="mb-1 flex items-baseline gap-2 px-3 text-name font-semibold">
+                  <h2 className="mb-1 flex items-baseline gap-2 px-3 text-name font-bold">
                     {t(`taskPages.stage.${group.stage}`)}
                     {!partial && (
                       <span className="text-sm font-normal text-muted-foreground tabular-nums">

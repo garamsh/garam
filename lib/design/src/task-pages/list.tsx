@@ -395,7 +395,7 @@ export function Filter({
           variant={plain ? "ghost" : "outline"}
           className={cn(
             "h-9 rounded-row pr-2 pl-3 text-sm font-normal",
-            plain && "text-muted-foreground",
+            plain && "h-8 rounded-full border-0 pr-0 text-muted-foreground",
             chosen && "border-foreground font-choice text-foreground",
           )}
         >

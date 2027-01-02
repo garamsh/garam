@@ -136,7 +136,10 @@ export function TaskPage({
                 <Button
                   key={kind}
                   variant={side ? "secondary" : "outline"}
-                  className="h-9 rounded-row px-3 text-sm"
+                  className={cn(
+                    "rounded-row px-3 text-sm",
+                    side ? "h-8 font-semibold" : "h-9",
+                  )}
                   disabled={busy}
                   aria-busy={busy}
                   onClick={() => move(task, kind)}
@@ -248,7 +251,7 @@ export function TaskPage({
                     <span className="flex min-w-0 items-center gap-2">
                       <Assignee port={port} task={task} move={move} />
                       {!!task.helpers?.length && (
-                        <span className="text-xs font-semibold text-primary">
+                        <span className="text-xs font-semibold text-brand">
                           {t("taskPages.responsible")}
                         </span>
                       )}
@@ -308,51 +311,55 @@ export function TaskPage({
                 </p>
               )}
               {env.errand?.(task, changed)}
-              <Documents
-                of={`${task.id} ${task.links.join(" ")}`}
-                load={() => port.documents(task)}
-                open={env.openLink}
-                why={why}
-                remove={
-                  task.unlinks
-                    ? {
-                        label: (name) => t("taskPages.unlink", { title: name }),
-                        run: (link) => act(() => port.unlink(task, link)),
+              {/* A panel has no room for a heading over nothing. */}
+              {(!side || task.links.length > 0 || task.writes) && (
+                <Documents
+                  of={`${task.id} ${task.links.join(" ")}`}
+                  load={() => port.documents(task)}
+                  open={env.openLink}
+                  why={why}
+                  remove={
+                    task.unlinks
+                      ? {
+                          label: (name) =>
+                            t("taskPages.unlink", { title: name }),
+                          run: (link) => act(() => port.unlink(task, link)),
+                        }
+                      : undefined
+                  }
+                  words={{
+                    loading: t("taskPages.doc.loading"),
+                    retry: t("taskPages.retry"),
+                    hidden: t("taskPages.doc.hidden"),
+                    hiddenMany: (n) =>
+                      t("taskPages.doc.hiddenMany", { n: String(n) }),
+                  }}
+                  head={(count) => (
+                    <Heading
+                      name={t("taskPages.documents")}
+                      count={count}
+                      action={
+                        task.writes &&
+                        env.pickDocument && (
+                          <Button
+                            variant="outline"
+                            className="h-8 rounded-row px-3 text-sm"
+                            disabled={busy}
+                            onClick={() => {
+                              void env.pickDocument?.().then((picked) => {
+                                if (picked)
+                                  act(() => port.link(task, picked.link));
+                              });
+                            }}
+                          >
+                            {t("taskPages.link")}
+                          </Button>
+                        )
                       }
-                    : undefined
-                }
-                words={{
-                  loading: t("taskPages.doc.loading"),
-                  retry: t("taskPages.retry"),
-                  hidden: t("taskPages.doc.hidden"),
-                  hiddenMany: (n) =>
-                    t("taskPages.doc.hiddenMany", { n: String(n) }),
-                }}
-                head={(count) => (
-                  <Heading
-                    name={t("taskPages.documents")}
-                    count={count}
-                    action={
-                      task.writes &&
-                      env.pickDocument && (
-                        <Button
-                          variant="outline"
-                          className="h-8 rounded-row px-3 text-sm"
-                          disabled={busy}
-                          onClick={() => {
-                            void env.pickDocument?.().then((picked) => {
-                              if (picked)
-                                act(() => port.link(task, picked.link));
-                            });
-                          }}
-                        >
-                          {t("taskPages.link")}
-                        </Button>
-                      )
-                    }
-                  />
-                )}
-              />
+                    />
+                  )}
+                />
+              )}
               {!!task.history?.length && (
                 <>
                   <Heading

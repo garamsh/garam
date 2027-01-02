@@ -114,6 +114,9 @@ function Row({ person, open, actions, view }: Member & { view: HomeView }) {
   const says = useSays()(person);
   const name = person.name || person.id;
   const under = view === "list" ? says : person.doing || says;
+  // A list's rows are taller than a block's, and their second line larger.
+  const list = view === "list";
+  const size = list ? "text-sm" : "text-xs";
   return (
     <li
       onContextMenu={openMore}
@@ -122,19 +125,19 @@ function Row({ person, open, actions, view }: Member & { view: HomeView }) {
       <button
         type="button"
         onClick={open}
-        className="flex min-h-12.5 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={`flex min-w-0 flex-1 items-center rounded-[10px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${list ? "min-h-15 gap-3.5 px-3" : "min-h-12.5 gap-3 px-2.5"}`}
       >
         <Face person={person} size={BLOCK_FACE} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-name font-semibold">{name}</span>
           <span
-            className={`truncate text-xs ${view === "blocks" && person.doing ? "" : "text-muted-foreground"}`}
+            className={`truncate ${size} ${!list && person.doing ? "" : "text-muted-foreground"}`}
           >
             {under}
           </span>
         </span>
         {view === "list" && person.doing && (
-          <span className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground">
+          <span className="max-w-1/2 min-w-0 truncate text-sm text-muted-foreground">
             {person.doing}
           </span>
         )}
@@ -268,7 +271,7 @@ export function PeopleHome({
                   count={bots.length}
                   open={mine.open}
                 />
-                <ul className={blocks ? undefined : "-mx-2.5"}>
+                <ul className={blocks ? undefined : "-mx-3"}>
                   {(blocks
                     ? namedIn(bots.map(({ person }) => person)).flatMap((one) =>
                         bots.filter((bot) => bot.person === one),
@@ -304,7 +307,7 @@ export function PeopleHome({
                   {t("team.empty")}
                 </p>
               ) : (
-                <ul className={blocks ? undefined : "-mx-2.5"}>
+                <ul className={blocks ? undefined : "-mx-3"}>
                   {(blocks ? namedIn(members) : members).map((person) => (
                     <Row
                       key={person.id}

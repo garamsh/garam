@@ -15,6 +15,7 @@ import { linuxKo } from "./linux/messages.linux.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
+import { frameKo } from "./frame/messages.frame.ko";
 import { shellKo } from "./menu/messages.shell.ko";
 import { storeKo } from "./store/messages.store.ko";
 import { taskWordsKo } from "./cowork/messages.tasks.ko";
@@ -440,6 +441,7 @@ export const ko: Record<Word, string> = {
   ...tasksKo,
   ...arrivalsKo,
   ...shellKo,
+  ...frameKo,
   ...orgKo,
   ...seatsKo,
   ...coworkKo,

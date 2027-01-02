@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
@@ -66,6 +67,9 @@ type Machine struct {
 	let     context.CancelFunc
 	held    chan struct{}
 	turning sync.Mutex
+	// over says that no run of the distribution is to be started any more,
+	// as one would start it again.
+	over atomic.Bool
 	// left says that what may still run of the distribution was not ended.
 	left bool
 }
@@ -136,7 +140,8 @@ func (m *Machine) hold(ctx context.Context) {
 	defer close(m.held)
 	_, _ = m.Host.Run(ctx, nil, "--distribution", m.Name, "--user", "root", "--exec", "/bin/sleep", "infinity")
 	if ctx.Err() == nil {
-		// Where this fails, it ends by itself a little later.
+		m.over.Store(true)
+		// Where this fails, Stop says so.
 		_ = m.end(context.WithoutCancel(ctx))
 		m.gone()
 	}
@@ -159,11 +164,9 @@ func (m *Machine) Connect(_ context.Context, port uint32) (net.Conn, error) {
 	if port != bridge.Port {
 		return nil, fmt.Errorf("garam's Linux on Windows has nothing at port %d", port)
 	}
-	select {
-	case <-m.done:
-		// A run would start the distribution again.
+	// A run would start the distribution again.
+	if m.over.Load() {
 		return nil, errors.New("garam's Linux runs no more")
-	default:
 	}
 	args := append([]string{"--distribution", m.Name, "--user", "garam", "--exec", bridgeProgram}, bridgeArguments...)
 	return m.Host.Stream(args...)
@@ -172,6 +175,10 @@ func (m *Machine) Connect(_ context.Context, port uint32) (net.Conn, error) {
 // TurnOff asks the distribution to end in order, and does not wait for it.
 func (m *Machine) TurnOff() error {
 	if !m.turning.TryLock() {
+		return nil
+	}
+	if m.over.Load() {
+		m.turning.Unlock()
 		return nil
 	}
 	go func() {
@@ -186,6 +193,10 @@ func (m *Machine) TurnOff() error {
 
 // Stop ends the distribution at once, and returns once it runs no more.
 func (m *Machine) Stop() error {
+	m.over.Store(true)
+	// An asking in flight would start what is ended here.
+	m.turning.Lock()
+	m.turning.Unlock() //nolint:staticcheck // it only waits
 	// A Start that held nothing started nothing, and the name may be one
 	// that garam did not make.
 	if m.let != nil || m.left {

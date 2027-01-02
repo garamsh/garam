@@ -36,6 +36,8 @@ on:
       - garam-desktop/cmd/garam-linux-holder/**
       - garam-desktop/internal/thispc/**
       - garam-desktop/internal/wsl/**
+      - garam-desktop/internal/folders/**
+      - garam-desktop/internal/update/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
@@ -58,6 +60,8 @@ on:
       - garam-desktop/cmd/garam-linux-holder/**
       - garam-desktop/internal/thispc/**
       - garam-desktop/internal/wsl/**
+      - garam-desktop/internal/folders/**
+      - garam-desktop/internal/update/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**

@@ -50,6 +50,13 @@ func run() (told bool, err error) {
 	if !holder.Stays(os.Args[1:], at.Removing(), at.LoginOff()) {
 		return false, nil
 	}
+	// What fails before the log is open is read by nobody but the app.
+	logging := false
+	defer func() {
+		if err != nil && !logging {
+			err = errors.Join(err, holder.Say(at.Why(), err))
+		}
+	}()
 	for _, dir := range []string{at.Disks, at.Systems, at.Programs, at.Bridge, filepath.Dir(at.Log)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return false, err
@@ -66,6 +73,7 @@ func run() (told bool, err error) {
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
 	log := slog.New(slog.NewTextHandler(file, nil))
+	logging = true
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	ctx, end := context.WithCancel(ctx)
@@ -82,6 +90,7 @@ func run() (told bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	exe.Said = file
 	distributions := wsl.Distributions{WSL: exe, Folder: at.Disks, Development: version == "", Locations: wsl.Locations}
 	systems := update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version)
 	free := func() (int64, error) { return linuxsetup.FreeAt(at.Disks) }

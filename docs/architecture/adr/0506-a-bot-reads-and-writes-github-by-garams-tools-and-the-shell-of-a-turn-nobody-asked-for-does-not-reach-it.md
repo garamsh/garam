@@ -127,8 +127,8 @@
    - A workflow starts only where the owner allowed it, on the default
      branch.
    - A forced push goes only to a branch of the bot's own and names the
-     commit it replaces. No push goes to the default or a protected
-     branch by force.
+     commit it replaces. No push goes to the default branch, forward or
+     forced, and none to a protected branch by force.
 
 ### The shell
 
@@ -143,9 +143,10 @@
      refused where that cannot be written.
    - A connection of an earlier turn carries nothing in a later one.
    - A connection goes only to the place it named.
-   - While the owner holds the bot's browser, that browser reaches
-     GitHub for the owner, recorded for no task. A page of GitHub's is
-     shown to the bot only as a connection there would be let through.
+   - Once the owner who holds the bot's browser has put an input to it,
+     that browser reaches GitHub for the owner, recorded for no task. A
+     page of GitHub's is shown to the bot only as a connection there
+     would be let through.
    - Once a task has ended, no connection is opened until another
      begins.
    - The daemon says on each tool call and on a message's answer that
@@ -165,11 +166,19 @@
 - A build that downloads from GitHub by itself is refused in a turn the
   owner did not ask for.
 - A `git fetch` in the shell marks the owner's turn.
+- The history a fetch brings holds its commits' messages whole, those
+  of a pull request from a fork once merged among them; decision 2's
+  withholding is of what the tools answer, and a turn that fetched bears
+  at least the narrow mark.
 - A connection to a public address named by the address alone counts as
   one to GitHub, `ssh` to such an address among them.
 - Between a bot's tasks its workspaces reach no GitHub. Its browser
-  does, for the person who takes it over, and while its owner holds it,
-  whatever the task.
+  does, for the person who takes it over, and from its owner's first
+  input in a hold to the hold's end, whatever the task.
+- The daemon judges a connection by the names and the address it is
+  opened with, and does not read what passes inside it.
+- A tab is judged by the addresses of what it draws, and not by what a
+  page's scripts fetched into it.
 
 ## Signs the decision was wrong
 

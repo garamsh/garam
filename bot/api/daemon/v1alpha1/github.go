@@ -7,8 +7,8 @@ type GitHubFetchRequest struct {
 	Folder string `json:"folder"`
 	// Repository is `owner/name` of github.com's.
 	Repository string `json:"repository"`
-	// Branches are those to fetch, every branch where none is named.
-	Branches []string `json:"branches,omitempty"`
+	// Branches are those to fetch, one at least.
+	Branches []string `json:"branches"`
 	// Token is the sign-in for this request alone (GIT-2).
 	Token string `json:"token"`
 }
@@ -30,6 +30,8 @@ type GitHubPushRequest struct {
 	Folder     string `json:"folder"`
 	Repository string `json:"repository"`
 	Branch     string `json:"branch"`
+	// Commit is the one commit to push, empty for the one the branch is at when it is read.
+	Commit string `json:"commit,omitempty"`
 	// Replaces is the commit of the repository's branch that a forced push replaces, empty for a push
 	// that only makes the branch or moves it forward.
 	Replaces string `json:"replaces,omitempty"`
@@ -49,6 +51,7 @@ const (
 	ErrGitHubNotFound      = "github_not_found"
 	ErrGitHubNoSandbox     = "github_no_sandbox"
 	ErrGitHubDefaultBranch = "github_default_branch"
+	ErrGitHubBranchClash   = "github_branch_clash"
 	ErrGitHubPushRejected  = "github_push_rejected"
 	ErrGitHubUnreachable   = "github_unreachable"
 )

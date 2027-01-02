@@ -40,9 +40,11 @@ whose decision 15 put a single bot off, and decision 5 of
    | a person's own | chosen bots of theirs, or all of them | the person |
    | an organization's | bots and teams of it, or the whole of it | who may apply it, as now |
 
-   An organization names at most 50 bots and teams together. The whole
-   organization is not given together with a list, which would add
-   nothing.
+   An organization names at most 50 bots and teams together, and may
+   name none: the skill stays on, no bot of the organization's is given
+   it, and what members added to their own bots goes on. That holds for
+   the first application too. The whole organization is not given
+   together with a list, which would add nothing.
 2. **Every bot in a place has the skill**, and who is in the place is
    read at each call.
    - The whole organization is the bots declared on its clusters and
@@ -95,8 +97,12 @@ whose decision 15 put a single bot off, and decision 5 of
      kept becomes the reference. No second copy of the text stays.
    - For a person who may not give in the organization, its places are
      shown, cannot be chosen, and say why.
-   - Taking every place of the organization away is the skill's whole
-     switch, off. The screens show it as given to nobody yet.
+   - Taking a place away takes that place away and nothing else. Where
+     none is left the skill is shown as given to nobody yet, and is not
+     switched off, since other members may use it on bots of their own.
+   - The whole switch is kept apart, under the skill's further actions,
+     and says before the press that what members use on their own bots
+     stops with it.
    - Where one part succeeds and another fails, as the organization's
      and not a bot of the person's, the window says which did and which
      did not, and offers the press again.

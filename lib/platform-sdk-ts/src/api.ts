@@ -13602,7 +13602,7 @@ export interface components {
             /** @description Every applied version, the newest first. Answered by `getOrgSkill` alone, to a caller who may apply skills. */
             versions?: components["schemas"]["OrgSkillApplied"][];
         };
-        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name 1 to 50 (ADR-0523). */
+        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523). */
         OrgSkillTarget: {
             /** @description Every bot declared on a cluster of the organization or in one of its seats. */
             all?: boolean;

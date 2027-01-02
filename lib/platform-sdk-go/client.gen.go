@@ -13622,7 +13622,7 @@ type OrgSkillChange struct {
 	// Seen The version in use the caller saw, 0 where there was none. Required unless the body is `on: false` alone.
 	Seen *int `json:"seen,omitempty"`
 
-	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name 1 to 50 (ADR-0523).
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 	Target *OrgSkillTarget `json:"target,omitempty"`
 
 	// Version An applied version to take up.
@@ -13699,7 +13699,7 @@ type OrgSkillSource struct {
 	Version int `json:"version"`
 }
 
-// OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name 1 to 50 (ADR-0523).
+// OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 type OrgSkillTarget struct {
 	// All Every bot declared on a cluster of the organization or in one of its seats.
 	All *bool `json:"all,omitempty"`
@@ -14425,7 +14425,7 @@ type PublicSkillAddition struct {
 	// Skill The public skill's ID in the list.
 	Skill string `json:"skill"`
 
-	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name 1 to 50 (ADR-0523).
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 	Target OrgSkillTarget `json:"target"`
 
 	// Version The list's number the caller was shown.

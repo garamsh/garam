@@ -1,6 +1,7 @@
 # ADR 0505: Each piece of a bot's work has processes and rights of its own, so a bot has several chats and workers at once
 
-> Status: accepted, built in part (workers; no further chat of a bot);
+> Status: accepted, built in part (workers, and further chats of a bot
+> of this PC; the chats of an organization's bot take turns as the bot);
 > supersedes
 > [ADR-0265](./0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
 > (decision 1, that a bot has one chat) and in part

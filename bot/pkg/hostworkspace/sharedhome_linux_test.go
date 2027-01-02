@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -264,6 +265,53 @@ func TestSharedHome_RemovingAChatsFolderKeepsWhatItShared(t *testing.T) {
 			require.NoError(t, p.RemoveFolder(t.Context(), "chat", Removal{Permanent: permanent}))
 
 			assert.Equal(t, "kept\nkept\nkept\n", inside(t, p, "lead", "cat /workspace/memory /workspace/.home/seen /workspace/.claude/own"))
+		})
+	}
+}
+
+// Deleting a chat forgets its messages and then removes its workspace for good. What each engine
+// keeps of the chat is in the chat's own folders and goes; what the chat made in the home stays.
+func TestSharedHome_RemovingAChatLeavesNoEngineRecordOfItAndKeepsWhatItMadeInTheHome(t *testing.T) {
+	requireSandbox(t)
+	const said = "SAID-IN-THE-CHAT"
+	for harness, records := range map[string][]string{
+		ClaudeHarness: {
+			".home/.claude/projects/-workspace-conversations-c1/s1.jsonl",
+			".home/.claude/history.jsonl",
+			".claude/conversations/s1.jsonl",
+			".claude-adapter/s1.json",
+		},
+		"codex":    {".home/.codex/sessions/2027/rollout-1.jsonl", ".home/.codex/history.jsonl", ".home/.codex/state_5.sqlite"},
+		"opencode": {".home/.local/share/opencode/" + openCodeDatabase, ".home/.local/share/opencode/tool-output/tool_1"},
+	} {
+		t.Run(harness, func(t *testing.T) {
+			cfg := loginsConfig(t, anOwner(t))
+			cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint}
+			p := newTestProvider(t, cfg)
+			running(t, p, "lead", engineSpec(harness, ""))
+			chat := engineSpec(harness, "")
+			chat.HomeOf = "lead"
+			running(t, p, "chat", chat)
+			for _, record := range records {
+				at := "/workspace/" + record
+				inside(t, p, "chat", "mkdir -p $(dirname "+at+") && echo "+said+" > "+at)
+			}
+			inside(t, p, "chat", "mkdir -p /workspace/conversations/c1 && echo made > /workspace/conversations/c1/made")
+			stop(t, p, "chat")
+
+			require.NoError(t, p.ForgetRuns(t.Context(), "chat", nil, []string{"c1"}))
+			require.NoError(t, p.RemoveFolder(t.Context(), "chat", Removal{Permanent: true, Conversations: true}))
+
+			require.NoError(t, filepath.WalkDir(p.cfg.StateDir, func(path string, entry fs.DirEntry, err error) error {
+				if err != nil || !entry.Type().IsRegular() {
+					return err
+				}
+				body, err := os.ReadFile(path)
+				assert.NotContains(t, string(body), said, path)
+
+				return err
+			}))
+			assert.Equal(t, "made\n", inside(t, p, "lead", "cat /workspace/conversations/c1/made"))
 		})
 	}
 }

@@ -106,9 +106,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   asked is told it in the reply. It answers the chat
   between any two participants and every chat one takes part in, latest
   first, and the mail one exchanged, sent and received, its Inbox
-  threads (ADR 0289). A bot has one chat with the owner (ADR 0265, which
-  supersedes ADR 0230's topic conversations; migration 0039 folded the
-  topics kept into it), and a bot's `send_chat` answers it. The
+  threads (ADR 0289). A bot has a first chat with the owner (ADR 0265,
+  which supersedes ADR 0230's topic conversations; migration 0039 folded
+  the topics kept into it) and may have further ones (§Several chats and
+  workers). The
   owner's chat may quote an earlier one of the same chat, theirs or the
   bot's, which the task's input then holds before the words; one in the
   same words as the owner's own says it again, and quotes what that
@@ -1880,16 +1881,17 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-The desktop app has the workers below, and shows a bot one chat and
-begins no further one. The hub keeps each chat as a row of its own, a
-bot's first under the bot's
-ID, and each message, question and change says its chat. It can begin a
+The desktop app has the workers below and further chats of a bot. The
+hub keeps each chat as a row of its own, a bot's first under the bot's
+ID, and each message, question and change says its chat. It begins a
 further chat by the chat's first message, named by that message's first
 words until the bot names its first work, and it puts the answer of an
-organization's call into the chat that asked for it. The app's service
-begins, sends in, reads, names, archives and deletes one chat of a bot,
-and deleting it drops that chat's questions alone. The page calls none
-of it for a further chat, and the hub refuses to begin one.
+organization's call into the chat that asked for it. The page begins,
+sends in, reads, names, archives and deletes one chat of a bot of this
+PC, and deleting it drops that chat's questions alone. It begins one
+from the list of a bot's chats, and where the owner picks, to start a
+chat with, a bot there already is one with. A bot on a cluster or on
+another PC has no further chat begun here.
 
 The hub gives one task at a time to each lane, which is the side Bot of
 the task's chat and else the bot. A further chat's side Bot is written as
@@ -1901,7 +1903,8 @@ the hub's tools are put on it, and a turn waits until each of these is
 done. While the keyring is locked the turn says it waits for the keys. Its call is its bot's call, made in a turn
 of its own chat and no other, and it lists its own chat's waits alone.
 The chats of a bot an organization registered, of one outside the host
-sandbox and of one on a daemon before release 0.72.0 take turns as the
+sandbox and of one on a daemon before release 0.73.0, the first with
+which a chat shares its bot's screen, take turns as the
 bot, and no side Bot of theirs is given its secrets. A chat that has a
 turn with the bot unended waits for it before its side Bot is given the
 next, and a turn the side Bot already holds is not given again. A side
@@ -1913,6 +1916,13 @@ bot by an organization is its first chat's and waits on no other lane.
 A wait's wake is a turn of the chat the wait was made in, and one wake is
 one chat's. What the bot is yet to be told of its calls, the note that a
 card is still open and a suggested reply are each of one chat.
+
+A further chat's side Bot is stopped once its chat had no turn for 10
+minutes, and its next turn starts it again. One that has a turn to come,
+an open card or a wait is not stopped, nor is one of which the daemon
+reports a task in hand or a subagent running, which is asked again. The
+daemon reports nothing of a process that a task left behind, so such a
+one ends with the side Bot.
 
 Deleting a bot with its conversations deletes every chat of it, and
 keeping them archives every one. A deletion takes what the chat held
@@ -1927,7 +1937,10 @@ tried again after waits that grow. What the finished one left at the
 engine, the bot's chat says once. A deletion that answered with a
 failure is the owner's to ask again (ADR-0413 §Errata). Deleting a further chat drops its waits,
 removes its side Bot and takes back what that was given, and a run of
-the app removes the side Bots of chats it no longer holds.
+the app removes the side Bots of chats it no longer holds. What an
+engine keeps of a further chat's turns is in its side Bot's own folders
+and goes with it, so the chat's deletion says no engine keeps them; the
+files its turns made in the bot's home stay.
 
 `internal/app/` passes the tools for workers what keeps and runs them
 where its `HubParts.WorkerTools` is set, as the desktop app sets it.

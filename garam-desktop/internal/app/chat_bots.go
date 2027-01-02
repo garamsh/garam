@@ -20,6 +20,7 @@ type chatPlace interface {
 	Start(ctx context.Context, name string) (place.Bot, error)
 	SidesOf(ctx context.Context, bot string) ([]place.Side, error)
 	DeleteSide(ctx context.Context, name string) error
+	RestSide(ctx context.Context, name string) (bool, error)
 }
 
 // chatBots has a further chat of a bot run apart, in a side Bot of its
@@ -115,6 +116,16 @@ func (c *chatBots) sides(ctx context.Context) (map[string][]string, error) {
 		}
 	}
 	return all, nil
+}
+
+// rest stops the side Bot of a chat that rests. It implements
+// message.ChatRest.
+func (c *chatBots) rest(ctx context.Context, side string) (bool, error) {
+	if c.place == nil {
+		return true, nil
+	}
+	rested, err := c.place.RestSide(ctx, side)
+	return rested, fromDaemon(err)
 }
 
 // gone removes the side Bot of a deleted chat, and takes back what it was

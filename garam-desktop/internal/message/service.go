@@ -354,6 +354,10 @@ type service struct {
 	chatSweep ChatSweep
 	swept     atomic.Bool
 	chatBots  ChatBots
+	// chatRest is WithChatRest's, and rested the side Bots it stopped, by
+	// when each chat's rest began.
+	chatRest ChatRest
+	rested   sync.Map
 
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)

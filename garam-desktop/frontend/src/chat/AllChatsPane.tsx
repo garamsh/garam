@@ -13,12 +13,15 @@ export function AllChatsPane({
   open,
   choose,
   port,
+  newChat,
 }: {
   bot: Participant;
   chats: readonly WholeChat[];
   open?: string;
   choose: (chat: string) => void;
   port: BotChatsPort;
+  // Absent where no further chat is begun.
+  newChat?: () => void;
 }) {
   const t = useT();
   const count = chats.filter((one) => !one.archived).length;
@@ -37,6 +40,7 @@ export function AllChatsPane({
         chats={chats}
         open={open}
         port={port}
+        newChat={newChat}
         row={(chat, { className, current, children }) => (
           <button
             type="button"
@@ -50,7 +54,7 @@ export function AllChatsPane({
         words={{
           list: t("chat.several.list", { name: bot.name }),
           search: t("chat.several.search"),
-          newChat: "",
+          newChat: t("chat.new"),
           archived: t("chat.several.archived"),
           noMatch: t("chat.several.noMatch"),
           noArchived: t("chat.several.noArchived"),

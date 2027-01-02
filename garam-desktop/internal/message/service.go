@@ -350,6 +350,7 @@ type service struct {
 	// untold is WithUntold's; nil adds nothing.
 	untold func(ctx context.Context, bot, body string) (Untold, error)
 	// stopped is WithStopped's; nil tells nobody.
+	over    func(id string)
 	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.

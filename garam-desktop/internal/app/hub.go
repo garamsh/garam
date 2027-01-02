@@ -73,6 +73,8 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// EndTransfers stops what the tools fetch and push, as the app ends.
+	EndTransfers func()
 	// TaskWakes is nil on a PC that keeps no Cowork.
 	TaskWakes *bottool.TaskWakes
 	// taskRecords are the personal tasks once tasksMoved says so, nil
@@ -371,6 +373,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
 		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
 	}
+	// Made after the messages, which end its transfers.
+	var hubTools bottool.Service
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
@@ -415,6 +419,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return asking.untold(ctx, bot, body)
 		}),
 		message.WithStopped(func(ctx context.Context, id string) error { return asking.stopped(ctx, id) }),
+		message.WithOver(func(id string) {
+			if hubTools != nil {
+				hubTools.EndTransfers(id)
+			}
+		}),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot)
 		}))
@@ -648,7 +657,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Place: outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
 		Automations: automations, Name: errand.NewName,
 	})
-	hubTools := bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
+	hubTools = bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 		restricted, toolOptions...)
 	automations.Watch(awaited)
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
@@ -656,6 +665,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	botRuns.ready = tools.Ready
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		EndTransfers:     hubTools.Close,
 		TaskWakes:        taskWakes,
 		TellRuns:         botRuns.Pass,
 		GivenWork:        given,

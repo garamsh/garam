@@ -47,6 +47,7 @@ func (s *service) SetStopSwitch(ctx context.Context, on bool) error {
 		if !task.Message.ByItself {
 			continue
 		}
+		s.tellOver(task.Message.ID)
 		s.refused.Delete(task.Message.ID)
 		if err := waits(task, s.stopOwed(ctx, task)); err != nil {
 			slog.WarnContext(ctx, "a task was not stopped by the stop switch",

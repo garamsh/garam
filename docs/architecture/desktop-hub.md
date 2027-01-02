@@ -1987,9 +1987,12 @@ waits while any worker's secrets cannot be taken back.
   writes. An approval and the other heavy writes are not made at all.
 - **A fetch or a push outlasts its call.** A call that runs out of time
   is answered that it is still going on, and the same call in the same
-  turn waits for the same one. A cancelled call stops it.
+  turn waits for the same one. A cancelled call stops it, and so do the
+  turn's end, the owner's stop and the app's closing: none goes on past
+  the turn that asked for it.
 - **Work given to the bot stays given work** where the owner's press runs
-  it again.
+  it again: what it asks is what others asked, so its turn is not the
+  owner's for a write or for a worker (ADR-0505 decision 22).
 - **A CI run is run again** only where a pull request began it, or a push
   to a branch other than the default one. Any run is cancelled.
 - **A read or a fetch marks its turn** with the narrow mark of that

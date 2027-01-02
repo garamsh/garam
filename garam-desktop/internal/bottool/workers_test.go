@@ -394,6 +394,25 @@ func TestWorkers_SaysWhyWorkGivenWithOthersUsesNone(t *testing.T) {
 	assert.Contains(t, answer.Text, "others than your owner asked")
 }
 
+// The owner's press over given work asks what others asked, so the turn
+// gives no worker anything and says nothing to one.
+func TestWorkers_APressOverGivenWorkUsesNone(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	l.turns.turn = turnBy(byOwner)
+	l.turns.turn.OfGiven = true
+
+	for _, c := range [][2]string{
+		{"start_worker", `{"name":"a","work":"w"}`},
+		{"tell_worker", `{"id":"` + w.ID + `","words":"w"}`},
+	} {
+		answer := l.call(c[0], c[1])
+
+		assert.True(t, answer.Failed, c[0])
+		assert.Contains(t, answer.Text, "others than your owner asked", c[0])
+	}
+}
+
 func TestWorkers_ATurnTheHubKnowsNothingOfUsesNone(t *testing.T) {
 	l := newLead(t)
 	w := l.start(leadDraft(byOwner))

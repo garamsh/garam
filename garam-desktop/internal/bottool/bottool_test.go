@@ -31,6 +31,8 @@ type messages struct {
 	happened []string
 	// woken says the turn is one a wake started.
 	woken bool
+	// stopAsked says the turn in hand is asked to stop.
+	stopAsked bool
 	// work says the turn is of work given to the bot.
 	work bool
 	// turns are the turns marked, by bot and task, and items what was.
@@ -220,6 +222,10 @@ func (m *messages) InHandOf(context.Context, string) (message.Message, bool, err
 		return message.Message{}, false, nil
 	}
 	return *m.handles, true, nil
+}
+
+func (m *messages) StopAsked(context.Context, string) (bool, error) {
+	return m.stopAsked, nil
 }
 
 func (m *messages) UseTool(_ context.Context, bot, tool string) error {

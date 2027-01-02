@@ -451,7 +451,7 @@ func (s *service) leadTurn(ctx context.Context, c Call) (markedTurn, error) {
 		t.Sole = stands.Workers[0]
 	}
 	switch {
-	case stands.Beginner.Kind == worker.BeginnerGiven && !stands.OnlyOwner:
+	case stands.OfGiven, stands.Beginner.Kind == worker.BeginnerGiven && !stands.OnlyOwner:
 		t.Beginner, t.Refused = worker.Beginner{}, "others than your owner asked for this work."
 	case !stands.IsolationKnown:
 		t.Beginner, t.Refused = worker.Beginner{}, "how your isolation stands in this task is not known."

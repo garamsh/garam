@@ -371,6 +371,8 @@ const BY_REASON: Record<string, () => string> = {
     "Another of your bots has this task. Take it back from that one first.",
   "task.errand_off": () =>
     "This organization doesn't let your own bot do its tasks.",
+  "task.helpers": () =>
+    "A task has up to 5 helpers, each once, and its assignee isn't one of them.",
   "task.links": () => "A task holds a limited number of links, each once.",
   "task.mention": () => "You can mention only someone who is in the task.",
   "task.move": () => "The task can't do that now. Look at where it stands.",

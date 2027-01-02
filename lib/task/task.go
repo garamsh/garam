@@ -11,7 +11,9 @@
 package task
 
 import (
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -30,7 +32,13 @@ var (
 		"the move names who the task goes to, and that is not whoever makes it", nil)
 	ErrNote = errorx.NewWithCode(errorx.KindInvalidArgument, "task.note",
 		"the move says why in a note, and only an assign and an ask carry a question", nil)
+	ErrHelpers = errorx.NewWithCode(errorx.KindInvalidArgument, "task.helpers",
+		fmt.Sprintf("a task has at most %d helpers, each once, and none is its assignee", MaxHelpers),
+		map[string]string{"max": strconv.Itoa(MaxHelpers)})
 )
+
+// MaxHelpers is how many helpers a task holds beside its assignee.
+const MaxHelpers = 5
 
 // Status is where the work on a task stands.
 type Status string
@@ -78,6 +86,9 @@ type Task struct {
 	Next string
 	// RequestedBy is whoever first gave the task to someone.
 	RequestedBy string
+	// Helpers work on the task beside its assignee, who alone is
+	// responsible for it (ADR-0521). The assignee is not among them.
+	Helpers []string
 }
 
 // Move is one step a party takes on a task.
@@ -103,6 +114,11 @@ const (
 	MoveFinish Move = "finish"
 	// MoveReopen is a task that was done being delivered again.
 	MoveReopen Move = "reopen"
+	// MoveJoin and MoveLeave are a helper's coming and going in the
+	// task's record. Nobody makes them as a move: [Task.Rehelp] changes
+	// the helpers, and they are not among [Moves].
+	MoveJoin  Move = "join"
+	MoveLeave Move = "leave"
 )
 
 // party is what a principal is to a task.
@@ -111,6 +127,7 @@ type party uint8
 const (
 	partyAssignee party = 1 << iota
 	partyRequester
+	partyHelper
 )
 
 // moveRule is what a move asks of the task and of whoever makes it. A
@@ -121,6 +138,16 @@ type moveRule struct {
 	to   Status
 	// note is that the move carries one.
 	note bool
+}
+
+// helperMoves are the moves a helper makes: at any status but done,
+// leaving the task as it is.
+var helperMoves = []Move{MoveProgress, MoveAsk}
+
+// helps reports whether the move m on a task at status s is one its
+// helper makes as a helper.
+func helps(m Move, s Status) bool {
+	return slices.Contains(helperMoves, m) && s != StatusDone
 }
 
 var open = []Status{StatusPlanned, StatusDoing, StatusWaiting}
@@ -199,12 +226,13 @@ func (t Task) Calls(viewer string, asked bool) bool {
 }
 
 // Parties are the people the task names, each once: its assignee,
-// whoever asked for it, whoever is accountable and whoever it waits on.
+// whoever asked for it, whoever is accountable, whoever it waits on and
+// its helpers.
 // Those asked in it and the readers added are in the task too, and its
 // keeper knows them.
 func (t Task) Parties() []string {
 	out := []string{}
-	for _, who := range []string{t.Assignee, t.RequestedBy, t.Accountable, t.Next} {
+	for _, who := range append([]string{t.Assignee, t.RequestedBy, t.Accountable, t.Next}, t.Helpers...) {
 		if who != "" && !slices.Contains(out, who) {
 			out = append(out, who)
 		}
@@ -214,10 +242,54 @@ func (t Task) Parties() []string {
 
 // Writes reports whether who may give the task on and write its title,
 // text, due date, links and readers: its assignee, whoever asked for it
-// and whoever is accountable, and not who is only asked or added to
-// read.
+// and whoever is accountable, and not who only helps, is only asked or
+// is added to read. They are also who add and take off helpers.
 func (t Task) Writes(who string) bool {
-	return t.parties(who) != 0
+	return t.parties(who)&(partyAssignee|partyRequester) != 0
+}
+
+// Helps reports whether who is a helper of the task.
+func (t Task) Helps(who string) bool {
+	return who != "" && slices.Contains(t.Helpers, who)
+}
+
+// CheckHelpers refuses too many helpers, a repeated one, an empty one
+// and the assignee among them.
+func (t Task) CheckHelpers(helpers []string) error {
+	if err := each(helpers, MaxHelpers, MaxLinkRunes, ErrHelpers); err != nil {
+		return err
+	}
+	if t.Assignee != "" && slices.Contains(helpers, t.Assignee) {
+		return ErrHelpers
+	}
+	return nil
+}
+
+// Rehelp is the task after who made helpers its helpers. Whoever may
+// give the task on sets any list, and a helper takes themselves off it
+// and changes nothing else. Rehelp does not say whether a helper may be
+// named, which the task's keeper checks as it checks an assignee.
+func (t Task) Rehelp(who string, helpers []string) (Task, error) {
+	if t.Assignee == "" {
+		return Task{}, ErrNoAssignee
+	}
+	if !t.Writes(who) {
+		left := slices.DeleteFunc(slices.Clone(t.Helpers), func(h string) bool { return h == who })
+		if !t.Helps(who) || !sameSet(left, helpers) {
+			return Task{}, ErrParty
+		}
+	}
+	if err := t.CheckHelpers(helpers); err != nil {
+		return Task{}, err
+	}
+	t.Helpers = slices.Clone(helpers)
+	return t, nil
+}
+
+// sameSet reports whether a and b hold the same values, none of which a
+// holds twice.
+func sameSet(a, b []string) bool {
+	return len(a) == len(b) && !slices.ContainsFunc(a, func(v string) bool { return !slices.Contains(b, v) })
 }
 
 // Deletes reports whether who may delete the task: whoever asked for it
@@ -246,6 +318,9 @@ func (t Task) parties(who string) party {
 	if who == t.RequestedBy || who == t.Accountable {
 		p |= partyRequester
 	}
+	if t.Helps(who) {
+		p |= partyHelper
+	}
 	return p
 }
 
@@ -261,7 +336,9 @@ func (t Task) MovesOf(who string) []Move {
 			continue
 		}
 		rule := moves[m]
-		if t.Assignee != "" && slices.Contains(rule.from, t.status()) && t.parties(who)&rule.by != 0 && !(m == MoveReturn && t.RequestedBy == who) {
+		p := t.parties(who)
+		byRule := slices.Contains(rule.from, t.status()) && p&rule.by != 0 && (m != MoveReturn || t.RequestedBy != who)
+		if t.Assignee != "" && (byRule || p&partyHelper != 0 && helps(m, t.status())) {
 			out = append(out, m)
 		}
 	}
@@ -270,8 +347,10 @@ func (t Task) MovesOf(who string) []Move {
 
 // Apply is the task after who makes the move m. to is whom an assign
 // gives it to and whom an ask asks; an ask that names nobody, and a
-// return, go to whoever asked for the task. Apply does not say whether
-// to may be named, which the task's keeper checks.
+// return, go to whoever asked for the task. A helper's progress and ask
+// leave the task as it is, and what a helper asks goes to the assignee,
+// so their ask names nobody else. Apply does not say whether to may be
+// named, which the task's keeper checks.
 func (t Task) Apply(m Move, who, to string) (Task, error) {
 	if t.Assignee == "" {
 		return Task{}, ErrNoAssignee
@@ -283,7 +362,17 @@ func (t Task) Apply(m Move, who, to string) (Task, error) {
 	if !ok {
 		return Task{}, ErrMove
 	}
-	if t.parties(who)&rule.by == 0 {
+	p := t.parties(who)
+	if p&partyHelper != 0 && slices.Contains(helperMoves, m) {
+		if !helps(m, t.status()) {
+			return Task{}, ErrMove
+		}
+		if to != "" && (m != MoveAsk || to != t.Assignee) {
+			return Task{}, ErrTo
+		}
+		return t, nil
+	}
+	if p&rule.by == 0 {
 		return Task{}, ErrParty
 	}
 	if !slices.Contains(rule.from, t.status()) {
@@ -318,6 +407,7 @@ func (t Task) assign(who, to string) (Task, error) {
 		t.RequestedBy = who
 	}
 	t.Assignee = to
+	t.Helpers = slices.DeleteFunc(slices.Clone(t.Helpers), func(h string) bool { return h == to })
 	if t.status() != StatusDone {
 		t.Status, t.Next = StatusPlanned, ""
 	}
@@ -325,13 +415,17 @@ func (t Task) assign(who, to string) (Task, error) {
 }
 
 // Answers reports whether who may answer an open question askedBy asked
-// with the task: in review, whoever it waits on answers what the
-// assignee asked, and otherwise the assignee answers what others asked.
+// with the task: the assignee answers what a helper asked; in review,
+// whoever it waits on answers what the assignee asked, and otherwise the
+// assignee answers what others asked.
 // They need only read the task, nobody answers in their place, and
 // nobody answers their own question or one of a task that is done.
 func (t Task) Answers(who, askedBy string) bool {
 	if t.Assignee == "" || who == "" || who == askedBy {
 		return false
+	}
+	if t.status() != StatusDone && t.Helps(askedBy) {
+		return who == t.Assignee
 	}
 	switch t.status() {
 	case StatusDone:
@@ -346,13 +440,17 @@ func (t Task) Answers(who, askedBy string) bool {
 // Answered is the task after who answered askedBy's question and no
 // other one who [Task.Answers] is open: the assignee's turn again where
 // they had asked, and otherwise the turn of whoever asked for the task,
-// or of askedBy where the assignee asked for it themselves.
+// or of askedBy where the assignee asked for it themselves. Answering a
+// helper leaves the task as it is.
 func (t Task) Answered(who, askedBy string) (Task, error) {
 	if t.Assignee == "" {
 		return Task{}, ErrNoAssignee
 	}
 	if !t.Answers(who, askedBy) {
 		return Task{}, ErrParty
+	}
+	if t.Helps(askedBy) {
+		return t, nil
 	}
 	if t.status() == StatusReview {
 		t.Status, t.Next = StatusPlanned, ""
@@ -369,12 +467,12 @@ func (t Task) Answered(who, askedBy string) (Task, error) {
 // an open question askedBy asked. A task that goes to someone else
 // takes back every one of them, so that nobody answers what another was
 // asked. One that leaves review takes back what its assignee asked
-// (ADR-0380).
+// (ADR-0380), and a helper who is taken off takes theirs with them.
 func (t Task) Withdraws(after Task, askedBy string) bool {
 	if t.Assignee == "" {
 		return false
 	}
-	if t.Assignee != after.Assignee {
+	if t.Assignee != after.Assignee || t.Helps(askedBy) && !after.Helps(askedBy) {
 		return true
 	}
 	return askedBy == t.Assignee && t.status() == StatusReview && after.status() != StatusReview

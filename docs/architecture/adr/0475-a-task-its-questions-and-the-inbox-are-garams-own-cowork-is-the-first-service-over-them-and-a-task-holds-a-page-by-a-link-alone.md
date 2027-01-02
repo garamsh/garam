@@ -15,7 +15,11 @@
 > (a bot's email is a row of its responsible person's Inbox too);
 > decision 5 qualified by
 > [ADR-0490](./0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
-> (every member is told that a task of an organization's bot is there)
+> (every member is told that a task of an organization's bot is there);
+> decision 5 qualified and decision 16 superseded by
+> [ADR-0521](./0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)
+> (every organization has Cowork, a task may have helpers, and a page's
+> readers see the line of a task made in it)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that garam is the base, that

@@ -86,3 +86,12 @@ func (t Task) ErrandCalls(e ErrandState, viewer string, asked bool) bool {
 func (t Task) EndsErrand(after Task) bool {
 	return t.Assignee != after.Assignee || after.status() == StatusDone
 }
+
+// EndsRun reports whether the change that left t as after stops the turn
+// a bot who has on the task: the task is done or goes to someone else,
+// which stops every turn on it, or who was a helper and is taken off.
+// Deleting a task stops every turn too.
+func (t Task) EndsRun(after Task, who string) bool {
+	return t.Assignee != after.Assignee || after.status() == StatusDone ||
+		t.Helps(who) && !after.Helps(who)
+}

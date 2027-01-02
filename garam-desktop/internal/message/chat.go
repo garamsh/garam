@@ -53,6 +53,34 @@ const (
 // ErrUnknownChat is an ID that is no chat of the bot it is used for.
 var ErrUnknownChat = errorx.New(errorx.KindNotFound, "there is no such chat")
 
+// ErrNoNewChats is a new chat asked of a hub that makes none.
+var ErrNoNewChats = errorx.New(errorx.KindFailedPrecondition, "a bot has one chat here")
+
+// WithNewChats lets the owner begin further chats with a bot.
+func WithNewChats() Option {
+	return func(s *service) { s.newChats = true }
+}
+
+// firstWords names a chat by what began it: its first line, cut short.
+func firstWords(body string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
+	line = strings.TrimSpace(line)
+	if utf8.RuneCountInString(line) <= firstWordsMax {
+		return line
+	}
+	return strings.TrimSpace(string([]rune(line)[:firstWordsMax])) + "…"
+}
+
+const firstWordsMax = 40
+
+// AskedCall implements Service.
+func (s *service) AskedCall(ctx context.Context, bot, task, call string) error {
+	if _, err := s.inHand(ctx, bot, task, "keep the call"); err != nil {
+		return err
+	}
+	return s.repository.KeepCall(ctx, task, call)
+}
+
 // Chats implements Service.
 func (s *service) Chats(ctx context.Context, bot string) ([]Chat, error) {
 	return s.repository.Chats(ctx, bot)

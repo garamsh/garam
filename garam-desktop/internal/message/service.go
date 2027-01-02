@@ -229,6 +229,9 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// AskedCall records that bot, in the task it has in hand, asked for a
+	// call of the organization that a person is yet to allow.
+	AskedCall(ctx context.Context, bot, task, call string) error
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -293,6 +296,9 @@ type Service interface {
 }
 
 type service struct {
+	// newChats says the owner may begin further chats.
+	newChats bool
+
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)
 	isolation func(ctx context.Context, bot string) (string, error)
@@ -432,8 +438,11 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 			return Message{}, ErrBody
 		}
 	}
-	if d.Chat != "" && (d.Kind != KindChat || d.Sender != participant.OwnerID) {
+	if (d.Chat != "" || d.NewChat) && (d.Kind != KindChat || d.Sender != participant.OwnerID) {
 		return Message{}, ErrUnknownChat
+	}
+	if d.NewChat && !s.newChats {
+		return Message{}, ErrNoNewChats
 	}
 	uploads, err := checkFiles(d)
 	if err != nil {
@@ -454,6 +463,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	recipient, err := s.participants.Resolve(ctx, d.Recipient)
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the recipient %q", d.Recipient))
+	}
+
+	if d.NewChat && (d.Chat != "" || d.Again != "" || recipient.Kind != participant.KindBot || recipient.ID != d.Recipient) {
+		return Message{}, ErrUnknownChat
 	}
 
 	// Asked before the lock below: whoever answers may decide on messages.
@@ -533,7 +546,13 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
-	if err := s.repository.Add(ctx, m, bot); err != nil || told.Told == nil {
+	if d.NewChat {
+		m.Chat = rand.Text()
+		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), m, bot)
+	} else {
+		err = s.repository.Add(ctx, m, bot)
+	}
+	if err != nil || told.Told == nil {
 		return m, err
 	}
 	// The message is kept: at worst the bot is told twice.

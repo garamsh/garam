@@ -273,6 +273,9 @@ type Draft struct {
 	// first. Only the owner's chat to a bot names one, and another bot's
 	// chat is ErrUnknownChat.
 	Chat string
+	// NewChat has the message begin another chat of the recipient bot
+	// instead. It is refused with ErrNoNewChats unless the hub makes chats.
+	NewChat bool
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload

@@ -250,6 +250,12 @@ func (s *service) readConnectionCall(ctx context.Context, c Call) Answer {
 // asking once more changes nothing.
 func (s *service) connectionAnswer(ctx context.Context, c Call, reads bool, made hubtool.ConnectionCall) Answer {
 	said := connectionSaid(reads, made)
+	if made.Waiting() {
+		// Not kept, its answer goes to the bot's first chat.
+		if err := s.messages.AskedCall(ctx, c.Bot, c.Task, made.ID); err != nil {
+			slog.WarnContext(ctx, "the chat that asked for a call is not kept", "bot", c.Bot, "error", err)
+		}
+	}
 	if made.Answer == "" && made.Words == "" {
 		return said
 	}

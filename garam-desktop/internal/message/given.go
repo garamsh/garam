@@ -110,6 +110,15 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 	if outside {
 		m.Marks |= MarkOutside
 	}
+	if work.Owners {
+		// The answer is a turn of the chat that asked for it, and else of
+		// the first.
+		chat, err := s.repository.CallChat(ctx, bot, work.Calls)
+		if err != nil {
+			return err
+		}
+		m.Chat = chat
+	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err
 	}

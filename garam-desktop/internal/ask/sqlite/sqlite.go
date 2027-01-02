@@ -83,7 +83,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var choices, facts, answer string
 	var askedAt, endedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press, &endedAt); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press, &endedAt, &r.Chat); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()
@@ -104,7 +104,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 
 // Get implements ask.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
-	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+", ended_at FROM cards WHERE id = ?", id))
+	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+", ended_at, chat FROM cards WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return ask.Row{}, ask.ErrUnknown
 	}
@@ -116,7 +116,7 @@ func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
 
 func (r *Repository) list(ctx context.Context, where string, args ...any) (all []ask.Row, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", ended_at FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
+		"SELECT "+columns+", ended_at, chat FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the cards")
 	}

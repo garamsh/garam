@@ -31,6 +31,15 @@ const (
 	PropertyOrigin PropertyID = "origin"
 )
 
+// The facts of a page a query may sort by beside its properties
+// (ADR-0388). No property's ID holds a dot. A filter, a write and a
+// sheet's view that name one are refused.
+const (
+	SortChanged PropertyID = ".changed"
+	SortSize    PropertyID = ".size"
+	SortType    PropertyID = ".type"
+)
+
 // Builtins are the built-in properties, in the order a table shows
 // them. The title is read from the page rather than its values, and a
 // filter and a sort name it as they name the rest.

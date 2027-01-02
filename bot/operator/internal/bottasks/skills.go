@@ -12,13 +12,13 @@ type skills struct{ as tasks }
 
 var _ hubtool.Skills = skills{}
 
-func (s skills) read(ctx context.Context, told func(int) (error, bool), out any, route string, ids ...string) error {
+func (s skills) read(ctx context.Context, told func(int) (error, bool), out any, scope []string, route string, ids ...string) error {
 	path, err := s.as.path(route, ids...)
 	if err != nil {
 		return err
 	}
 	return s.as.send(ctx, call{
-		method: http.MethodGet, path: path, scope: []string{scopeSkills}, by: garamItself,
+		method: http.MethodGet, path: path, scope: scope, by: garamItself,
 		absent: hubtool.ErrSkillsNotAnswered, told: told,
 	}, out)
 }
@@ -28,7 +28,8 @@ func (s skills) List(ctx context.Context) ([]hubtool.Skill, error) {
 	var out struct {
 		Items []hubtool.Skill `json:"items"`
 	}
-	err := s.read(ctx, hubtool.SkillsFailed, &out, "/bot-skills")
+	// The second scope is what naming the teams they came from needs.
+	err := s.read(ctx, hubtool.SkillsFailed, &out, []string{scopeSkills, scopeGroups}, "/bot-skills")
 	return out.Items, err
 }
 
@@ -41,6 +42,6 @@ func (s skills) Read(ctx context.Context, id string) (hubtool.SkillText, error) 
 			return hubtool.ErrUnknownSkill, true
 		}
 		return hubtool.SkillsFailed(status)
-	}, &out, "/bot-skills/{}", id)
+	}, &out, []string{scopeSkills}, "/bot-skills/{}", id)
 	return out, err
 }

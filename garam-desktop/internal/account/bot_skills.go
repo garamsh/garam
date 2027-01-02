@@ -30,11 +30,15 @@ func (p RegisteredBots) Skills(acting Acting) bottool.Skills {
 	return BotSkills{Client: p.Client, Acting: acting}
 }
 
-// skillScope is what reading the skills a bot is given needs.
-const skillScope = "iam:bot.read"
+// skillScope is what reading the skills a bot is given needs, and
+// teamNameScope what naming the teams they came from needs besides.
+const (
+	skillScope    = "iam:bot.read"
+	teamNameScope = "iam:group.read"
+)
 
-func (b BotSkills) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
-	api, a, err := BotTasks(b).as(ctx, bot, skillScope)
+func (b BotSkills) as(ctx context.Context, bot string, scope ...string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
+	api, a, err := BotTasks(b).as(ctx, bot, scope...)
 	// A garam of before the routes knows no such scope to give.
 	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == codeScopeUnknown {
 		return nil, a, hubtool.ErrSkillsNotAnswered
@@ -55,7 +59,7 @@ func unreadSkills(resp *http.Response, body []byte) error {
 
 // List implements bottool.Skills.
 func (b BotSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error) {
-	api, a, err := b.as(ctx, bot)
+	api, a, err := b.as(ctx, bot, skillScope, teamNameScope)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +78,7 @@ func (b BotSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 // Read implements bottool.Skills.
 func (b BotSkills) Read(ctx context.Context, bot, id string) (hubtool.SkillText, error) {
 	var out hubtool.SkillText
-	api, a, err := b.as(ctx, bot)
+	api, a, err := b.as(ctx, bot, skillScope)
 	if err != nil {
 		return out, err
 	}

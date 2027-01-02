@@ -35,12 +35,18 @@ func RunSkills(t *testing.T, serve Serve) {
 		_ = json.NewEncoder(w).Encode(object{"id": skill, "name": "Refunds", "body": "When one asks.\n\n<!-- kept -->\n> Pay it.", "version": 2})
 	})
 	// One call for each subject: an implementation may ask a token for each call.
-	for _, c := range []struct{ tool, arguments, route, want string }{
+	for _, c := range []struct {
+		tool, arguments, route, want string
+		// scopes is what the token is for: naming a team needs reading it.
+		scopes []string
+	}{
 		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks.",` +
-			`"places":[{"kind":"bot"},{"kind":"team","name":"Sales"},{"kind":"team"}]},` + garamEntry + `]}`},
+			`"places":[{"kind":"bot"},{"kind":"team","name":"Sales"},{"kind":"team"}]},` + garamEntry + `]}`,
+			[]string{"iam:bot.read", "iam:group.read"}},
 		// The text is what was applied: nothing marks it as material and nothing quotes it.
 		{hubtool.ReadSkill, `{"skill":"` + skill + `"}`, skillsRoute + "/" + skill,
-			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`},
+			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`,
+			[]string{"iam:bot.read"}},
 	} {
 		t.Run(c.tool, func(t *testing.T) {
 			g := &garam{every: applied}
@@ -51,7 +57,7 @@ func RunSkills(t *testing.T, serve Serve) {
 			require.NoError(t, err)
 			assert.Equal(t, c.want, said)
 			assert.Equal(t, []taken{{route: c.route}}, g.seen())
-			assert.Equal(t, [][]string{{"iam:bot.read"}}, subject.Scopes())
+			assert.Equal(t, [][]string{c.scopes}, subject.Scopes())
 		})
 	}
 	t.Run("what names no skill", func(t *testing.T) {

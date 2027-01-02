@@ -35,6 +35,9 @@ func another(t *testing.T, a *pc, v *viewer) (bot, first, second string) {
 	}
 	require.NotEmpty(t, first)
 	require.NotEmpty(t, second)
+	for _, one := range all.Chats {
+		assert.Equal(t, one.ID == second, one.Further, "what says which chat is the bot's first")
+	}
 	return bot, first, second
 }
 

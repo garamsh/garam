@@ -415,7 +415,8 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 		}
 		one := format.Chat{
 			ID: v.names.Chat[chat.Chat], Title: conceal(title), Bots: []string{v.names.Bot[chat.Bot]},
-			Change: told[chat.Chat].Change, Unread: int64(len(unread)), Archived: chat.Archived, Last: last,
+			Further: chat.Chat != chat.Bot,
+			Change:  told[chat.Chat].Change, Unread: int64(len(unread)), Archived: chat.Archived, Last: last,
 		}
 		add(func(p *format.ViewData) { p.Chats = append(p.Chats, one) })
 		have("chat", one.ID)

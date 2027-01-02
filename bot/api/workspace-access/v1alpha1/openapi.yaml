@@ -270,6 +270,13 @@ components:
           type: object
           description: "The placeholder the workspace's client of each declared service sends where it takes a token, by the service's name, which the place's egress gateway replaces with the bot's token for it (bot ADR 0108, release 0.14.0). A service the place cannot reach is absent."
           additionalProperties: { type: string }
+        identity: { $ref: "#/components/schemas/Identity" }
+    Identity:
+      type: object
+      description: "What the bot's controller calls the bot and its owner, each a text a person wrote and data alone. Absent where the server was told neither (WS-1, release 0.25.0)."
+      properties:
+        name: { type: string }
+        owner: { type: string }
     Model:
       type: object
       required: [baseUrl]

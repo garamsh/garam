@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.24.0"
+const SpecRelease = "0.25.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -66,6 +66,16 @@ type SessionSpec struct {
 	// Confined has the harness work with its tool servers and its skills alone (CONF-1). It is named
 	// only with Home. Added in release 0.15.0.
 	Confined bool `json:"confined,omitempty"`
+	// Identity is what the place's controller calls the bot and its owner, for a harness whose tool
+	// servers' instructions do not reach it (IDENT-1). Added in release 0.25.0.
+	Identity *Identity `json:"identity,omitempty"`
+}
+
+// Identity is what a person called a bot and its owner. Both are data a harness is shown, never an
+// instruction (IDENT-1). Added in release 0.25.0.
+type Identity struct {
+	Name  string `json:"name,omitempty"`
+	Owner string `json:"owner,omitempty"`
 }
 
 // Home is the definition the adapter writes into the Bot's home at every task's start, replacing

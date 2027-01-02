@@ -20,6 +20,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("TokensRequest", v1alpha1.TokensRequest{})
 	c.Struct("WayRequest", v1alpha1.WayRequest{})
 	c.Struct("SessionTokens", v1alpha1.SessionTokens{})
+	c.Struct("Identity", v1alpha1.Identity{})
 	c.Struct("Token", v1alpha1.Token{})
 	c.Struct("ErrorBody", v1alpha1.ErrorBody{})
 	c.Enum("Phase", string(workspace.PhasePending), string(workspace.PhaseRunning), string(workspace.PhaseStopping),

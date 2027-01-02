@@ -313,35 +313,36 @@ func (r errandRun) Task(ctx context.Context) (tasktool.Detail, *errand.Asked, er
 	if err != nil {
 		return tasktool.Detail{}, nil, err
 	}
-	out, err := taskDetail(ctx, api, org, t)
+	w := new(taskWords)
+	out, err := taskDetail(ctx, api, org, t, w)
 	if err != nil {
 		return tasktool.Detail{}, nil, err
 	}
-	out.Links = errandLinks(t)
+	out.Links = errandLinks(t, w)
 	// What the bot before asked is that errand's.
 	if t.Errand == nil || t.Errand.Id != r.errand.ID || t.Errand.Question == nil {
 		return out, nil, nil
 	}
-	asked := askedOwner(*t.Errand.Question)
+	asked := askedOwner(*t.Errand.Question, w)
 	return out, &asked, nil
 }
 
 // errandLinks is what the task links as an errand's token is answered
 // it: its own read of the task carries the previews, and a link with
 // none is told as unavailable.
-func errandLinks(t platformsdk.Task) []tasktool.Link {
+func errandLinks(t platformsdk.Task, w *taskWords) []tasktool.Link {
 	if t.Previews == nil {
 		return unavailable(t.Links)
 	}
-	return linksOf(*t.Previews)
+	return w.links(*t.Previews)
 }
 
 // askedOwner is a question on an errand, with garam's own words for one
 // that has none of the bot's.
-func askedOwner(q platformsdk.TaskErrandQuestion) errand.Asked {
+func askedOwner(q platformsdk.TaskErrandQuestion, w *taskWords) errand.Asked {
 	out := errand.Asked{
 		Kind: errand.Kind(q.Kind), Skill: text(q.Skill),
-		Question: tasktool.Question{ID: q.Id, Text: text(q.Text), By: taskPerson(q.By), At: q.At},
+		Question: tasktool.Question{ID: q.Id, Text: text(q.Text), By: w.person(q.By), At: q.At},
 	}
 	if q.Length != nil {
 		out.Length = *q.Length
@@ -364,7 +365,7 @@ func askedOwner(q platformsdk.TaskErrandQuestion) errand.Asked {
 		}
 	}
 	if a := q.Answer; a != nil {
-		by := taskPerson(a.By)
+		by := w.person(a.By)
 		by.Standing = tasktool.StandingOwner
 		answer := tasktool.Answer{Button: a.Button, Label: text(a.Label), Words: text(a.Words), By: by, At: a.At}
 		if a.Press != nil {
@@ -385,7 +386,7 @@ func (r errandRun) Move(ctx context.Context, d tasktool.MoveDraft) (tasktool.Tas
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return routeMove(ctx, api, r.errand.Org, r.errand.Page, d)
+	return routeMove(ctx, api, r.errand.Org, r.errand.Page, d, new(taskWords))
 }
 
 // childrenRead is how many of a page's children are read.

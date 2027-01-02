@@ -17,6 +17,9 @@ func SetUploadLimit(c *Client, limit time.Duration) { c.uploadLimit = limit }
 // SetSignOutLimit makes c give up on garam after limit as it signs out.
 func SetSignOutLimit(c *Client, limit time.Duration) { c.signOutLimit = limit }
 
+// SetClock has c go by now for how old a list of members is.
+func SetClock(c *Client, now func() time.Time) { c.now = now }
+
 // Quiet has r's stream end once it said nothing for limit.
 func Quiet(r Remote, limit time.Duration) Remote {
 	r.idle = limit

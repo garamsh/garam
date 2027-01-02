@@ -460,6 +460,42 @@ func TestCall_WhatAnOrganizationsToolsAnswerIsGivenAndMarks(t *testing.T) {
 	}
 }
 
+// saidTasks are an organization's tasks of which garam-server says
+// whether outside words are in what they answer.
+type saidTasks struct {
+	answeringTasks
+	outside bool
+}
+
+func (s saidTasks) As(string, string) tasktool.Tasks { return s }
+
+func (s saidTasks) Outside() bool { return s.outside }
+
+// TestCall_AnOrganizationsTasksMarkAsGaramSays holds ADR-0481 decision 17
+// for a list, a read and a write, and that work given to the bot is given
+// a task that a marked turn of this PC wrote, which garam-server judged.
+func TestCall_AnOrganizationsTasksMarkAsGaramSays(t *testing.T) {
+	for name, arguments := range map[string]string{
+		tasktool.ListTasks:  `{}`,
+		tasktool.ReadTask:   `{"id":"t9"}`,
+		tasktool.AnswerTask: `{"id":"t9","question":"q1","button":0,"over":"e1"}`,
+	} {
+		for _, outside := range []bool{false, true} {
+			sent := &messages{owners: "t1"}
+			s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
+				bottool.Coworks{OrganizationTasks: saidTasks{answeringTasks{&orgTasks{}}, outside}}, &servers{}, nil, always)
+			succeeded(t, s.Call(t.Context(), in("t1", name, arguments)))
+			assert.Equal(t, outside, markedTurn(t, sent, "t1"), "%s, outside: %t", name, outside)
+		}
+	}
+
+	sent := &messages{work: true, items: map[string]message.Marks{"t9": message.MarkOutside}}
+	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
+		bottool.Coworks{OrganizationTasks: saidTasks{answeringTasks{&orgTasks{}}, false}}, &servers{}, nil, always)
+	succeeded(t, s.Call(t.Context(), in("t1", tasktool.ReadTask, `{"id":"t9"}`)))
+	assert.True(t, markedTurn(t, sent, "t1"))
+}
+
 // TestCall_TheMemoryOfARegisteredBotIsNotOutside holds that the
 // memory of a registered bot, which this PC keeps, marks nothing.
 func TestCall_TheMemoryOfARegisteredBotIsNotOutside(t *testing.T) {

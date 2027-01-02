@@ -1456,6 +1456,16 @@ refuse such a bot when they are built (decision 16).
     a page's shared copy, an organization's skill, a registered bot's
     contacts and what a site answered a request with a secret. All the
     turn then sends and its result carry the mark.
+  - An organization's tasks mark the turn by what garam-server says of
+    them ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+    decision 17): a task, a question, an answer or a comment that it
+    does not say holds no outside words marks it, and in a list one
+    does. What a link's preview says marks it always, as its mark is not
+    answered. A person is named as the list of the organization's
+    members has them, read by the owner's session at most once a minute,
+    and anybody not on it, or where it cannot be read, by the app's own
+    words in place of a name. `account.taskWords` holds all of this, and
+    its test names what covers each field a bot reads.
   - A list or a search of what is on this PC (the Inbox, tasks,
     documents, the Cowork's pages, memory and notices) does not give a
     marked item's words: it answers the item's ID, says that it is

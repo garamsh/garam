@@ -1,6 +1,6 @@
 import type { inboxEn } from "./messages.inbox.en";
 
-// 받은 편지함, 그 메시지와 알림, 스토어의 말입니다. messages.ko.ts에서
+// 인박스, 그 메시지와 알림, 스토어의 말입니다. messages.ko.ts에서
 // `ko`에 합칩니다.
 export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.row.decide": "결정 요청",

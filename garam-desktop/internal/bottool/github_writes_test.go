@@ -400,3 +400,20 @@ func TestCall_AFetchIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// A call of a turn that reached GitHub by its shell acts on the mark.
+func TestCall_ATurnThatReachedGitHubIsMarkedBeforeTheCall(t *testing.T) {
+	kept, github := &messages{handles: ownersWords()}, &writing{}
+	s := writingService(kept, github)
+	comment := call(bottool.CommentOnGitHub, aComment)
+	comment.GitHubReached = true
+
+	assert.True(t, s.Call(t.Context(), comment).Failed)
+	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
+
+	kept.turnFails = assert.AnError
+	fetch := call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`)
+	fetch.GitHubReached = true
+	assert.True(t, s.Call(t.Context(), fetch).Failed)
+	assert.Empty(t, github.made)
+}

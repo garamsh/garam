@@ -106,6 +106,14 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Marked before anything of the turn is kept or passed on (ADR-0506
+	// decision 7). A narrow mark becomes broad by it.
+	if result.GitHubReached && (!task.Bearing().Marks.Outside() || task.Bearing().Narrow()) {
+		if err := s.MarkTurn(ctx, task.Bot, id, MarkOutside); err != nil {
+			return nil, err
+		}
+		task.Marks, task.Writers = task.Marks|MarkOutside, 0
+	}
 	if !reasonWord.MatchString(result.Reason) {
 		result.Reason = ""
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -49,8 +50,9 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 // fakeDaemon serves discovery at release and takes each message,
 // keeping the bodies it was given.
 type fakeDaemon struct {
-	mu     sync.Mutex
-	bodies []v1alpha1.NewMessage
+	reached bool
+	mu      sync.Mutex
+	bodies  []v1alpha1.NewMessage
 	// suggestion is what every message read back suggests.
 	suggestion string
 	// busyWith holds the Retry-After of each next PUT the daemon answers 503.
@@ -62,6 +64,13 @@ func (d *fakeDaemon) busy(retryAfter []string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.busyWith = retryAfter
+}
+
+// reaches has each message read back say its task reached GitHub.
+func (d *fakeDaemon) reaches() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.reached = true
 }
 
 // ends has each message read back suggest suggestion.
@@ -86,7 +95,7 @@ func startDaemon(t *testing.T, release string) *fakeDaemon {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		suggestion, _ := json.Marshal(d.suggestion)
-		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z","suggestion":` + string(suggestion) + `}`))
+		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","githubReached":` + strconv.FormatBool(d.reached) + `,"givenAt":"2026-12-12T00:00:00Z","suggestion":` + string(suggestion) + `}`))
 	})
 	mux.HandleFunc("GET "+v1alpha1.VersionsPath, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"` + v1alpha1.Version + `","specRelease":"` + release + `"}]}`))
@@ -133,6 +142,15 @@ func TestRead_AnswersWhyTheTaskFailed(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, message.Result{Ended: true, Failed: true, Reason: message.ReasonSignInLost, MovedTo: "team@example.com"}, result)
+}
+
+func TestRead_AnswersThatTheTaskReachedGitHub(t *testing.T) {
+	startDaemon(t, "0.71.0").reaches()
+
+	result, err := daemon.New(place.New(nil)).Read(t.Context(), "bob", "m1")
+
+	require.NoError(t, err)
+	assert.True(t, result.GitHubReached)
 }
 
 // No message carries an environment, so no secret reaches a bot as a

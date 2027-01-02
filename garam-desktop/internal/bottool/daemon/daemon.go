@@ -506,7 +506,7 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			if bottool.IsWorkerTool(call.Name) {
 				return bottool.Answer{Text: "This task cannot use workers. Go on alone: it has no tool for them.", Failed: true}
 			}
-			return s.tools.Call(ctx, bottool.Call{Bot: owner, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+			return s.tools.Call(ctx, made(owner, call))
 		}
 	}
 	// The hub's tools treat a caller they do not know as a bot of the
@@ -514,7 +514,14 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 	if err := s.participant(ctx, call.Bot); err != nil {
 		return bottool.Answer{Text: err.Error(), Failed: true}
 	}
-	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+	return s.tools.Call(ctx, made(call.Bot, call))
+}
+
+// made is call as the hub's tools take it, of the bot it is made as.
+func made(bot string, call v1alpha1.ToolCall) bottool.Call {
+	return bottool.Call{
+		Bot: bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments, GitHubReached: call.GitHubReached,
+	}
 }
 
 // participant says why bot's call is not made as a bot of the hub's: it

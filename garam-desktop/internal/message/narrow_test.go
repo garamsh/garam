@@ -109,3 +109,21 @@ func TestDeliver_AWorkerWidenedMeanwhileWidensItsWake(t *testing.T) {
 
 	assert.Equal(t, message.Bearing{Marks: message.MarkOutside}, h.bearing(t, turn.ID))
 }
+
+// A shell that reached GitHub read what may be anyone's words, so the
+// turn's mark is broad and its reply bears it.
+func TestDeliver_ATurnThatReachedGitHubIsMarkedBroadly(t *testing.T) {
+	for name, narrow := range map[string]bool{"unmarked": false, "marked narrowly": true} {
+		t.Run(name, func(t *testing.T) {
+			h, start := working(t)
+			if narrow {
+				require.NoError(t, h.MarkWriters(t.Context(), "mira", start.ID, 100))
+			}
+			h.reached = true
+
+			h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+			assert.Equal(t, message.Bearing{Marks: message.MarkOutside}, h.bearing(t, start.ID))
+		})
+	}
+}

@@ -42,6 +42,9 @@ type Call struct {
 	Task      string
 	Name      string
 	Arguments json.RawMessage
+	// GitHubReached says that the turn's shell or browser had reached
+	// GitHub when the call arrived.
+	GitHubReached bool
 	// seen keeps what one call has already asked of a bot with no sandbox.
 	seen *seen
 }

@@ -637,6 +637,8 @@ type Result struct {
 	StoppedForMemory bool
 	// Began says that the task's conversation began with it.
 	Began bool
+	// GitHubReached says that the turn's shell or browser reached GitHub.
+	GitHubReached bool
 	// Cancelled says the task ended stopped.
 	Cancelled bool
 	// NewsAt is when the daemon last heard of anything the task did, zero

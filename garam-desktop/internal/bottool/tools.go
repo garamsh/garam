@@ -10,6 +10,8 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // The names of the hub's tools.
@@ -81,6 +83,14 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 			return failed("The run this task is could not be read, so " + c.Name + " was not called.")
 		}
 		ctx = named
+	}
+	// What was read past garam's tools may be anyone's words, so the turn
+	// is marked before the call acts (ADR-0506 decision 7).
+	if c.GitHubReached {
+		if err := s.messages.MarkTurn(ctx, c.Bot, c.Task, message.MarkOutside); err != nil {
+			slog.WarnContext(ctx, "a turn that reached GitHub was not marked", "bot", c.Bot, "task", c.Task, "error", err)
+			return failed("This turn reached GitHub and could not be marked for it, so " + c.Name + " was not called.")
+		}
 	}
 	if refused, ok := s.unallowed(ctx, c); ok {
 		return refused

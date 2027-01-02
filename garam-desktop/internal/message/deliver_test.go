@@ -87,6 +87,8 @@ type hub struct {
 	restarted bool
 	// stoppedForMemory is what the daemon says of every task.
 	stoppedForMemory bool
+	// reached has every turn read back say it reached GitHub.
+	reached bool
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
@@ -225,6 +227,7 @@ func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) 
 	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
 	_, result.Began = h.began.Load(id)
 	result.StoppedForMemory = h.stoppedForMemory
+	result.GitHubReached = h.reached
 	return result, err
 }
 

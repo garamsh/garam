@@ -5,7 +5,9 @@
 > [ADR-0501](./0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md);
 > the part of decision 5 that has the engines fetched by the daemon as on
 > Linux superseded, on macOS, by
-> [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+> [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md);
+> decisions 5 and 9 superseded in part, on Windows, by
+> [ADR-0507](./0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
 > Date: 2026-12-28
 
 Drafted for #3008. It answers the sandbox on macOS and on Windows that
@@ -597,3 +599,21 @@ Each is filled in here before the part that first writes it is merged.
     `removing` that a removal of all of it has not ended.
   - `holder.lock` in the bridge's folder holds the process number of the
     program that holds the Linux, and nothing once it ended.
+- 2027-01-02 — §Hard to change after release says that each row is filled
+  in before its part is merged, and a merged body is frozen, so the first
+  three rows, which are of part 6, are filled in here.
+  - The distribution's name is `garam-linux-<snapshot>`, where
+    `<snapshot>` is the date of the system it was made from, as the
+    signed list writes it. A development build's is
+    `garam-linux-dev-<snapshot>`.
+  - The mark is `/etc/garam/mark.json`, root's, mode 0644:
+    `{"product":"garam-linux","form":1,"build":…,"setup":…}`, where
+    `build` is `release` or `development` and `setup` is 32 hexadecimal
+    digits drawn once for the PC's setup and kept in the file `setup`
+    beside the disks. It goes into the distribution as the first files of
+    what WSL imports, so that none of garam's is ever without it. A build
+    touches a distribution only where all four members are its own.
+  - The disk file of each distribution is in a folder of its own,
+    `<name>-<digits>`, under `%USERPROFILE%\.garam\linux`. Only the
+    person's account, the system and the administrators have access to
+    that folder and what is in it.

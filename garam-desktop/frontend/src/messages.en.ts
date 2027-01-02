@@ -361,6 +361,17 @@ export const en = {
   "error.app.unanswered": "no answer in time",
   "error.task.assignee_changed":
     "The assignee has changed, so nothing was shared.",
+  "error.email.address_reserved":
+    "Email services use this name. Choose another.",
+  "error.email.address_used":
+    "This name has been used already. Choose another.",
+  "error.email.domain_state":
+    "Email has stopped on this domain. An administrator has to check it again.",
+  "error.email.reader": "Someone you added is no longer in the organization.",
+  "error.email.registration_ended":
+    "The bot is no longer registered with the organization.",
+  "error.email.settings_changed":
+    "Somebody else changed this. Look again and try once more.",
   "error.skill.changed": "The text changed since you saw it. Read it again.",
   "error.skill.tooMany": "You keep as many skills as can be kept.",
   "error.skill.botFull": "A bot is given as many skills as it can take.",

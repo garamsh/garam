@@ -359,6 +359,15 @@ export const ko: Record<Word, string> = {
   "error.app.unanswered": "제때 답이 없습니다",
   "error.task.assignee_changed":
     "담당자가 바뀌어 아무것도 공유하지 않았습니다.",
+  "error.email.address_reserved":
+    "메일 서비스가 쓰는 이름입니다. 다른 이름을 골라 주세요.",
+  "error.email.address_used": "이미 쓴 이름입니다. 다른 이름을 골라 주세요.",
+  "error.email.domain_state":
+    "이 도메인의 메일이 멈췄습니다. 관리자가 도메인을 다시 확인해야 합니다.",
+  "error.email.reader": "더한 사람 가운데 조직에 없는 사람이 있습니다.",
+  "error.email.registration_ended": "봇이 더는 조직에 등록되어 있지 않습니다.",
+  "error.email.settings_changed":
+    "그사이 다른 사람이 바꿨습니다. 다시 보고 한 번 더 해 주세요.",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
   "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
   "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",

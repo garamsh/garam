@@ -21,7 +21,7 @@ func (s *LinuxSystems) Progress() (got, total int64, err error) {
 	if err != nil {
 		return 0, 0, fmt.Errorf("read the list of garam's Linux: %w", err)
 	}
-	files, err := l.files()
+	files, err := l.files(s.system())
 	if err != nil {
 		return 0, 0, fmt.Errorf("%w: %w", ErrRefused, err)
 	}

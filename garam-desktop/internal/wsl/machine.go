@@ -60,6 +60,8 @@ type Machine struct {
 	let     context.CancelFunc
 	held    chan struct{}
 	turning sync.Mutex
+	// left says that what may still run of the distribution was not ended.
+	left bool
 }
 
 // NewMachine is the machine of name, which nothing has started.
@@ -79,8 +81,10 @@ func (m *Machine) Start(ctx context.Context) error {
 		return err
 	}
 	if err := m.end(ctx); err != nil {
+		m.left = true
 		return err
 	}
+	m.left = false
 	holding, let := context.WithCancel(context.WithoutCancel(ctx))
 	m.let, m.held = let, make(chan struct{})
 	go m.hold(holding)
@@ -91,6 +95,13 @@ func (m *Machine) Start(ctx context.Context) error {
 	defer cancel()
 	if err := m.Distributions.asRoot(ctx, m.Name, units, nil); err != nil {
 		return fmt.Errorf("start garam's programs in %s: %w", m.Name, err)
+	}
+	select {
+	case <-m.done:
+		// What mounted or started after the hold was lost may have started
+		// the distribution again, which Stop ends.
+		return fmt.Errorf("%s was not held while its programs were started", m.Name)
+	default:
 	}
 	return nil
 }
@@ -153,10 +164,12 @@ func (m *Machine) TurnOff() error {
 func (m *Machine) Stop() error {
 	// A Start that held nothing started nothing, and the name may be one
 	// that garam did not make.
-	if m.let != nil {
+	if m.let != nil || m.left {
 		if err := m.end(context.Background()); err != nil {
 			return err
 		}
+	}
+	if m.let != nil {
 		m.let()
 		<-m.held
 	}

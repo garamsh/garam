@@ -1,4 +1,4 @@
-import { CheckIcon, UserPlusIcon } from "lucide-react";
+import { UserPlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Face } from "../arrivals/face";
@@ -88,6 +88,7 @@ export function GiveLine({
                 value={one.id}
                 keywords={[one.name]}
                 onSelect={() => toggle(one.id)}
+                data-checked={picked.includes(one.id)}
                 aria-checked={picked.includes(one.id)}
               >
                 <Face sender={one} size={24} />
@@ -96,9 +97,6 @@ export function GiveLine({
                   <span className="text-caption font-semibold text-brand">
                     {t("taskPages.responsible")}
                   </span>
-                )}
-                {picked.includes(one.id) && (
-                  <CheckIcon aria-hidden className="ml-auto size-4" />
                 )}
               </CommandItem>
             ))}

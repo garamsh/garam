@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds garam's Linux for this machine's architecture (ADR-0477 decisions 5 to 7), from Ubuntu's
-# snapshot of the date in `snapshot`:
+# Builds garam's Linux for this machine's architecture (ADR-0477 decisions 5 to 7), from Debian 13 at
+# the time of snapshot.debian.org in `snapshot` (ADR-0511):
 #
 #   <out>/macos/system.img      the read-only system, its dm-verity hashes after it
 #   <out>/macos/vmlinuz         the kernel, not compressed
@@ -15,7 +15,7 @@
 # The same inputs make the same files. It fails, after building, where the packages are not those of lock-<arch>, with
 # <out>/lock left to read. Given a date of a snapshot, it builds from that one instead and compares no
 # packages: the weekly build and the release build do. Runs as root on Ubuntu, with mmdebstrap,
-# squashfs-tools, cryptsetup-bin, cpio and zstd.
+# squashfs-tools, cryptsetup-bin, cpio, gpg, xz and zstd.
 set -eu
 
 test $# = 1 || test $# = 2 || { echo "usage: build.sh <out> [<snapshot>]" >&2; exit 2; }
@@ -44,7 +44,10 @@ esac
 export LC_ALL=C.UTF-8 TZ=UTC
 SOURCE_DATE_EPOCH=$(date -u -d "$(echo "$snapshot" | sed -E 's/^(....)(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/')" +%s)
 export SOURCE_DATE_EPOCH
-mirror="https://snapshot.ubuntu.com/ubuntu/$snapshot"
+debian=https://snapshot.debian.org/archive/debian/$snapshot
+security=https://snapshot.debian.org/archive/debian-security/$snapshot
+keys=$("$here/keys.sh" "$work/keys")
+chmod 755 "$work/keys"
 
 root=$work/root
 # A snapshot's indexes are past the date they were valid until, which is what a snapshot is.
@@ -59,10 +62,10 @@ mmdebstrap --mode=root --variant=apt --format=directory --architectures="$arch" 
 	--include="$(grep -v '^#' "$here/packages" | grep . | paste -s -d ,)" \
 	--skip=essential/unlink \
 	--customize-hook="\"$here/record.sh\" \"\$1\" \"$work\"" \
-	noble "$root" \
-	"deb $mirror noble main universe" \
-	"deb $mirror noble-updates main universe" \
-	"deb $mirror noble-security main universe"
+	trixie "$root" \
+	"deb [signed-by=$keys] $debian trixie main" \
+	"deb [signed-by=$keys] $debian trixie-updates main" \
+	"deb [signed-by=$keys] $security trixie-security main"
 
 cp "$work/lock" "$out/lock"
 # Every package installed is one written down.
@@ -73,6 +76,25 @@ if [ -s "$work/unrecorded" ]; then
 	cat "$work/unrecorded" >&2
 	exit 1
 fi
+# The sources the system says it was made from, held to the keys of its own keyring: the build's
+# paths are not the system's.
+signed=/usr/share/keyrings/debian-archive-keyring.pgp
+test -f "$root$signed" || { echo "build.sh: the system holds no $signed" >&2; exit 1; }
+rm -f "$root"/etc/apt/sources.list.d/*
+{
+	echo "deb [signed-by=$signed] $debian trixie main"
+	echo "deb [signed-by=$signed] $debian trixie-updates main"
+	echo "deb [signed-by=$signed] $security trixie-security main"
+} >"$root/etc/apt/sources.list"
+# The system does not carry Debian's name as its own, and says to tools what it is made of
+# (ADR-0511 decision 8).
+{
+	echo "NAME=\"garam's Linux\""
+	echo "PRETTY_NAME=\"garam's Linux\""
+	grep -E '^(ID|VERSION_ID|VERSION_CODENAME)=' "$root/usr/lib/os-release"
+} >"$work/os-release"
+install -m 644 "$work/os-release" "$root/usr/lib/os-release"
+
 # What both systems are.
 cp -a --no-preserve=ownership "$here/files/both/." "$root/"
 install -d "$root/etc/garam-bot/declarations" "$root/etc/garam-bot/bindings" "$root/etc/garam-bot/admit.d"
@@ -83,7 +105,8 @@ install -m 644 "$repo/bot/packaging/garam-bot-daemon.service" "$repo/bot/packagi
 	"$repo/bot/packaging/garam-bots.slice" "$root/usr/lib/systemd/user/"
 install -m 644 "$repo"/bot/packaging/tmpfiles/*.conf "$root/usr/lib/tmpfiles.d/"
 install -D -m 644 "$repo/packaging/packages-key.asc" "$root/usr/share/garam/packages-key.asc"
-# The copy of bubblewrap that Ubuntu's AppArmor lets make a user namespace, as the .deb has it.
+# garam's copy of bubblewrap and its AppArmor profile, which the daemon starts sandboxes with, as the
+# .deb has them.
 install -D -m 644 "$repo/packaging/apparmor/garam-bwrap" "$root/etc/apparmor.d/garam-bwrap"
 install -D -m 644 "$repo/packaging/apparmor/garam-bot-daemon-bwrap.conf" \
 	"$root/usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf"
@@ -141,13 +164,11 @@ macos() {
 	install -m 644 /dev/null "$system/etc/fstab"
 	# The initial RAM disk mounts their release's image of garam's programs (ADR-0501).
 	programs_of "$system"
-	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
-	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
+	systemctl --root="$system" enable systemd-networkd.service systemd-resolved.service \
 		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service
 	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
-	# The modules the system is opened with: busybox does not read zstd, so the initial RAM disk has
-	# them unpacked, in the order they have to be loaded.
+	# The modules the system is opened with: the initial RAM disk has them unpacked, in the order they have to be loaded.
 	initrd=$work/initrd
 	mkdir -p "$initrd"/proc "$initrd"/sys "$initrd"/dev "$initrd"/newroot "$initrd"/modules \
 		"$initrd"/usr/bin "$initrd"/usr/sbin "$initrd"/usr/lib
@@ -165,9 +186,9 @@ macos() {
 		modprobe -d "$kroot" -S "$release" --show-depends "$module"
 	done | awk '$1 == "insmod" && !seen[$2]++ { print $2 }' >"$work/modules"
 	while read -r path; do
-		name=$(basename "$path" .zst)
+		name=$(basename "$path" .xz)
 		case $path in
-		*.zst) zstd -q -d "$path" -o "$initrd/modules/$name" ;;
+		*.xz) xz -d -c "$path" >"$initrd/modules/$name" ;;
 		*) cp "$path" "$initrd/modules/$name" ;;
 		esac
 		echo "/modules/$name" >>"$initrd/modules/order"
@@ -182,7 +203,7 @@ macos() {
 	else
 		cp "$kroot/boot/vmlinuz-$release" "$dir/vmlinuz"
 	fi
-	# Ubuntu's own is root's alone to read.
+	# Whatever the package's file allows, the app and the tests read it.
 	chmod 644 "$dir/vmlinuz"
 
 	image=$dir/system.img
@@ -208,6 +229,8 @@ windows() {
 	cp -a --no-preserve=ownership "$here/files/windows/." "$system/"
 	# Root in the distribution mounts it, as the app has it do (ADR-0507).
 	programs_of "$system"
+	# /tmp stays on the disk, whose memory the PC's other distributions share.
+	systemctl --root="$system" mask tmp.mount
 	# WSL gives the network and the names.
 	systemctl --root="$system" disable systemd-networkd.service systemd-resolved.service \
 		systemd-networkd-wait-online.service
@@ -244,10 +267,12 @@ sources_of() {
 		--mode='u+rwX,go+rX,go-w' --format=posix --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
 		-cf - . | zstd -q -19 -T1 >"$dir/licenses.tar.zst"
 	{
-		echo "# The sources of the Ubuntu packages this system is made of. Each line is: package version"
+		echo "# The sources of the Debian packages this system is made of. Each line is: package version"
 		echo "# source source-version [what else was built in]. The files of a source are at"
 		echo "#   ${SOURCES:?build.sh: SOURCES is unset}/<source>/<source-version, its : written _>/"
 		echo "# and <source>_<source-version without its epoch>.dsc there names the others."
+		echo "# The system is made from Debian 13, with files of garam's added. garam is not affiliated with"
+		echo "# Debian. Debian is a registered trademark owned by Software in the Public Interest, Inc."
 		cat "$work/sources"
 	} >"$dir/sources"
 }

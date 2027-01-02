@@ -10,3 +10,5 @@ User=garam
 ExecStart=/usr/lib/garam/garam-linux-bridge --vsock --daemon=/run/user/1000/garam-bot/api.sock --egress=/run/garam-egress/sock/control --token-broker=/run/garam-egress/sock/token-broker --lists=/run/garam-egress/sock --told=/run/garam-pc
 Restart=always
 NoNewPrivileges=yes
+# It starts no sandbox, so it makes no namespace (ADR-0511 decision 5).
+RestrictNamespaces=yes

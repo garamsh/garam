@@ -7,10 +7,10 @@ work=$2
 
 mkdir -p "$work/kernel"
 cd "$work/kernel"
-image=$(APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-cache depends linux-image-virtual |
+image=$(APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-cache depends "linux-image-cloud-$(dpkg --print-architecture)" |
 	awk '$1 == "Depends:" && $2 ~ /^linux-image-[0-9]/ { print $2; exit }')
 test -n "$image"
-APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-get download "$image" "linux-modules-${image#linux-image-}"
+APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-get download "$image"
 
 for deb in "$root"/var/cache/apt/archives/*.deb "$work"/kernel/*.deb; do
 	name=$(dpkg-deb -f "$deb" Package)

@@ -470,3 +470,22 @@ func TestPush_OwnOnlyMovesNoOtherBranch(t *testing.T) {
 	g.at("new", third)
 	assert.Error(t, only("new", first), "another moved it")
 }
+
+// What was judged of one repository reaches no other that its name was
+// picked again for.
+func TestOf_ReachesTheRepositoryOfThatNumberAlone(t *testing.T) {
+	g, s, _ := writable(t)
+	var got []sent
+	g.takes(&got, "/repos/O/R/issues/7/comments", http.StatusCreated)
+	comment := githubread.Comment{Repository: "o/r", Number: 7, Body: "done"}
+	id, err := s.Identify(t.Context(), "mira", "o/r")
+	require.NoError(t, err)
+
+	_, err = s.Comment(githubread.Of(t.Context(), id+1), "mira", comment)
+	require.Error(t, err)
+	assert.Empty(t, got)
+	_, err = s.Comment(githubread.Of(t.Context(), id), "mira", comment)
+
+	require.NoError(t, err)
+	assert.Len(t, got, 1)
+}

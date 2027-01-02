@@ -1087,3 +1087,24 @@ func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *te
 
 	assert.Equal(t, "src", l.detail(w).Questions[0].Answer)
 }
+
+// A worker marked again since its lead was woken by it is narrow no more,
+// though its mark reads the same.
+func TestWorkers_TheWakeByAWidenedWorkerIsNotNarrow(t *testing.T) {
+	const r = 100
+	l := newLead(t)
+	d := leadDraft(byOwner)
+	d.Marks, d.Writers = message.MarkOutside, r
+	w := l.start(d)
+	w = l.end(w, l.begin(w), "done", message.MarkOutside)
+	require.Zero(t, l.detail(w).Writers)
+	require.NoError(t, l.messages.MarkWriters(t.Context(), "mira", "t1", r))
+	l.turns.turn.Workers, l.turns.turn.WorkersMark = []string{w.ID}, true
+
+	answer := l.call("read_worker", byID(w.ID))
+
+	require.False(t, answer.Failed, answer.Text)
+	said, err := l.messages.TurnBearing(t.Context(), "mira", "t1")
+	require.NoError(t, err)
+	assert.Zero(t, said.Writers)
+}

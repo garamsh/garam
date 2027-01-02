@@ -88,3 +88,24 @@ func TestDeliver_AWorkersWakeKeepsANarrowMarkOfOneRepository(t *testing.T) {
 		})
 	}
 }
+
+// A wake judged again takes what its worker bears by then, though the
+// mark reads the same.
+func TestDeliver_AWorkerWidenedMeanwhileWidensItsWake(t *testing.T) {
+	const r = 100
+	h, start := working(t)
+	require.NoError(t, h.MarkWriters(t.Context(), "mira", start.ID, r))
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	w := started(start, theOwner, "docs")
+	w.Marks, w.Writers = message.MarkOutside, r
+	e := h.ended(t, w)
+	h.deliver(t) // the wake is made, and not given yet
+	require.Len(t, h.wakes(t, "mira"), 1)
+	w.Writers = 0
+	h.workers[e.Turn] = w
+	h.deliver(t) // it is judged again
+
+	turn, _ := h.woken(t)
+
+	assert.Equal(t, message.Bearing{Marks: message.MarkOutside}, h.bearing(t, turn.ID))
+}

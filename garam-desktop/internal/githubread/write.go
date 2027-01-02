@@ -41,6 +41,18 @@ type Writes interface {
 	Push(ctx context.Context, bot string, p Push) (Pushed, error)
 }
 
+type seenKey struct{}
+
+// Of has what is asked with the context reach only the repository of
+// GitHub's number id, the one Identify answered.
+func Of(ctx context.Context, id int64) context.Context { return context.WithValue(ctx, seenKey{}, id) }
+
+// Seen is the number Of held the context to, zero for none.
+func Seen(ctx context.Context) int64 {
+	id, _ := ctx.Value(seenKey{}).(int64)
+	return id
+}
+
 // PullWrite is a pull request to make, or with a Number what of one to
 // change. A nil member is left as it is.
 type PullWrite struct {

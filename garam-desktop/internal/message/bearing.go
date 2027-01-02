@@ -32,6 +32,10 @@ func (s Bearing) And(o Bearing) Bearing {
 	return all
 }
 
+// Covers says whether s already bears all that o does. The marks alone
+// do not tell a narrow mark from the broad one it has become.
+func (s Bearing) Covers(o Bearing) bool { return s.And(o) == s }
+
 // narrow says whether said is marked narrowly and bot has a sandbox: a
 // bot with none counts a narrow mark as any other.
 func (s *service) narrow(ctx context.Context, bot string, said Bearing) (bool, error) {

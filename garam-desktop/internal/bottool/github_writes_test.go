@@ -16,6 +16,8 @@ import (
 // writing is what the GitHub tools wrote, and what each write answers.
 type writing struct {
 	made []any
+	// seen is the number the last one was held to.
+	seen int64
 	err  error
 }
 
@@ -53,12 +55,14 @@ func (w *writing) ControlRun(_ context.Context, _ string, c githubread.RunContro
 	return w.take(c)
 }
 
-func (w *writing) Fetch(_ context.Context, _ string, f githubread.Fetch) (githubread.Fetched, error) {
+func (w *writing) Fetch(ctx context.Context, _ string, f githubread.Fetch) (githubread.Fetched, error) {
+	w.seen = githubread.Seen(ctx)
 	w.made = append(w.made, f)
 	return githubread.Fetched{DefaultBranch: "main"}, w.err
 }
 
-func (w *writing) Push(_ context.Context, _ string, p githubread.Push) (githubread.Pushed, error) {
+func (w *writing) Push(ctx context.Context, _ string, p githubread.Push) (githubread.Pushed, error) {
+	w.seen = githubread.Seen(ctx)
 	w.made = append(w.made, p)
 	return githubread.Pushed{Branch: p.Branch, Commit: p.Commit}, w.err
 }
@@ -281,6 +285,7 @@ func TestCall_AFetchMarksItsTurn(t *testing.T) {
 
 	succeeded(t, s.Call(t.Context(), fetch))
 
+	assert.Equal(t, pickedNumbers["o/r"], github.seen)
 	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
 	succeeded(t, s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment)))
 	assert.True(t, s.Call(t.Context(),
@@ -330,6 +335,9 @@ func TestCall_AGitHubWriteUnderANarrowMark(t *testing.T) {
 			assert.Equal(t, c.made, len(github.made) == 1)
 			if p, ok := last(github.made).(githubread.Push); ok {
 				assert.Equal(t, len(c.before) > 0, p.OwnOnly, "a marked turn moves its own branches alone")
+				if p.OwnOnly {
+					assert.Equal(t, pickedNumbers["o/r"], github.seen)
+				}
 			}
 		})
 	}

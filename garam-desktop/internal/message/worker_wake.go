@@ -337,7 +337,7 @@ func (s *service) stillByWorkers(ctx context.Context, task Task, events []WakeEv
 			return false, err
 		}
 		if told == toldNow {
-			holds = holds && of.marks&^task.Message.Marks == 0
+			holds = holds && Bearing{task.Message.Marks, task.Message.Writers}.Covers(Bearing{of.marks, of.writers})
 			continue
 		}
 		holds = false
@@ -369,7 +369,7 @@ func (s *service) workersContent(ctx context.Context, m Message, by *WokeWorkers
 			return "", errorx.Wrap(err, "read what a worker said")
 		}
 		// The wake is judged anew with the next pass.
-		if of.Marks&^m.Marks != 0 {
+		if !(Bearing{m.Marks, m.Writers}).Covers(Bearing{of.Marks, of.Writers}) {
 			return "", fmt.Errorf("%w: a worker was marked as its wake began", ErrUnreachable)
 		}
 		ended[i] = of

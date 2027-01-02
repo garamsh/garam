@@ -84,13 +84,13 @@ export function BotIsolationSetting({
             );
           } else {
             const left = [
-              answer.loginLeft?.length ? "unisolate.loginLeft" : undefined,
-              answer.workersLeft?.length ? "unisolate.workersLeft" : undefined,
-            ].filter((key) => key !== undefined);
+              answer.loginLeft?.length &&
+                t("unisolate.loginLeft", { name: called }),
+              answer.workersLeft?.length &&
+                t("unisolate.workersLeft", { name: called }),
+            ].filter(Boolean);
             if (left.length) {
-              setFailure(
-                left.map((key) => t(key, { name: called })).join(" "),
-              );
+              setFailure(left.join(" "));
             } else {
               setAfter(true);
             }

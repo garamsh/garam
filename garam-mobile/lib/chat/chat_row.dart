@@ -48,13 +48,17 @@ class ChatRow extends StatelessWidget {
       BotState.working => words.botWorking,
       BotState.off => words.botOff,
     };
+    final name = switch (chat.chatName) {
+      null => chat.botName,
+      final own => '${chat.botName} · $own',
+    };
     return Semantics(
       container: true,
       button: true,
       onTap: onOpen,
       excludeSemantics: true,
       label: [
-        chat.botName,
+        name,
         ?space,
         state,
         time,
@@ -91,7 +95,7 @@ class ChatRow extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                chat.botName,
+                                name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: ChatRowMeasures.name.style(

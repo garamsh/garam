@@ -30,7 +30,37 @@ class _Many extends UnlinkedHost {
   );
 }
 
+class _Two extends UnlinkedHost {
+  const _Two();
+
+  @override
+  Stream<ChatList> watchChats() => Stream.value(
+    HostChats([
+      for (final own in [null, 'lunch'])
+        ChatSummary(
+          id: own ?? 'first',
+          botName: 'Mira',
+          chatName: own,
+          look: const BotLook(BotColor.teal),
+          state: BotState.idle,
+          space: const Organization('가람'),
+          latest: const LatestMessage('done'),
+          at: demoNow,
+        ),
+    ]),
+  );
+}
+
 void main() {
+  testWidgets('a bot’s further chat is listed by its own name too', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await pumpApp(tester, host: const _Two(), startTab: AppTab.chat);
+    expect(find.text('Mira'), findsOneWidget);
+    expect(find.text('Mira · lunch'), findsOneWidget);
+  });
+
   testWidgets('a long list builds only the rows near the screen', (
     tester,
   ) async {

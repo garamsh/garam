@@ -847,6 +847,12 @@ class _Host {
         }
       }
     }
+    final of = <Object?, int>{};
+    for (final chat in chats.values) {
+      if (chat['archived'] == true) continue;
+      final bots = chat['bots'] as List<Object?>? ?? const [];
+      if (bots.isNotEmpty) of[bots.first] = (of[bots.first] ?? 0) + 1;
+    }
     for (final chat in chats.values) {
       if (chat['archived'] == true) continue;
       final chatId = chat['id']! as String;
@@ -856,9 +862,14 @@ class _Host {
       if (question == null && last == null) continue;
       final in_ = chat['bots'] as List<Object?>? ?? const [];
       final bot = in_.isEmpty ? null : bots[in_.first! as String];
+      final name = bot?['name'] as String? ?? chat['title']! as String;
+      final several = in_.isNotEmpty && of[in_.first]! > 1;
       yield ChatSummary(
         id: _held(id, chatId),
-        botName: bot?['name'] as String? ?? chat['title']! as String,
+        botName: name,
+        chatName: several && chat['title'] != name
+            ? chat['title']! as String
+            : null,
         look: _look(bot?['look']),
         state: _state(bot),
         space: _space(bot?['space']),

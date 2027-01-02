@@ -181,15 +181,15 @@ type Registrations interface {
 
 // Turns are the turns of this PC's bots, those of their side Bots among
 // them.
-type Turns interface {
-	WorksOf(ctx context.Context, messages []string) ([]message.Work, error)
-	StopWork(ctx context.Context, message string) error
-}
+type Turns = message.RunTurns
 
 // Service keeps the runs of this PC's bots as garam knows them. It is
 // the message.Runs of the hub.
 type Service interface {
 	message.Runs
+	// ReadTurns has the turns read and stopped through wrap of what they
+	// were read through. It is called before the Service is used.
+	ReadTurns(wrap func(Turns) Turns)
 	// In is ctx naming the run of bot's turn to what asks garam with it,
 	// and ctx itself where the turn has none that stands.
 	In(ctx context.Context, bot, turn string) (context.Context, error)

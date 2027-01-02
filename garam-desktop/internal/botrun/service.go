@@ -78,6 +78,9 @@ func NewService(repository Repository, platform Platform, registrations Registra
 	return &service{repository: repository, platform: platform, registrations: registrations, turns: turns, now: now}
 }
 
+// ReadTurns implements Service.
+func (s *service) ReadTurns(wrap func(Turns) Turns) { s.turns = wrap(s.turns) }
+
 // lane names the turns of which a bot is at one at a time: the side
 // Bot's, and else the bot's own.
 func lane(bot, side string) string { return cmp.Or(side, bot) }

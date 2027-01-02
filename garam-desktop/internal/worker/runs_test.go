@@ -23,7 +23,11 @@ type garam struct {
 	// onOutside runs inside Outside, as a stop garam asks for does.
 	onOutside func()
 	stopped   []string
+	// read is what NewService had the runs read turns through.
+	read message.RunTurns
 }
+
+func (g *garam) ReadTurns(wrap func(message.RunTurns) message.RunTurns) { g.read = wrap(g) }
 
 func (g *garam) Begin(_ context.Context, _, turn string, start message.RunStart) error {
 	g.turns, g.begun = append(g.turns, turn), append(g.begun, start)
@@ -206,7 +210,7 @@ func TestRunTurns_SaysHowAWorkersTurnStands(t *testing.T) {
 			id := p.lastTurn(t, w).ID
 			tc.reach(t, p, w)
 
-			works, err := p.service.RunTurns(g).WorksOf(t.Context(), []string{id})
+			works, err := g.read.WorksOf(t.Context(), []string{id})
 
 			require.NoError(t, err)
 			require.Len(t, works, 1)
@@ -221,9 +225,9 @@ func TestRunTurns_LeavesTheLeadsTurnsToThem(t *testing.T) {
 	p, g := withGaram(t)
 	w := p.start(t, "mira", "one")
 
-	works, err := p.service.RunTurns(g).WorksOf(t.Context(), []string{"lead-turn", p.lastTurn(t, w).ID})
+	works, err := g.read.WorksOf(t.Context(), []string{"lead-turn", p.lastTurn(t, w).ID})
 	require.NoError(t, err)
-	require.NoError(t, p.service.RunTurns(g).StopWork(t.Context(), "lead-turn"))
+	require.NoError(t, g.read.StopWork(t.Context(), "lead-turn"))
 
 	require.Len(t, works, 2)
 	assert.Equal(t, []string{"lead-turn"}, g.stopped)
@@ -238,11 +242,11 @@ func TestRunTurns_StoppingAWorkersTurnStopsTheWorker(t *testing.T) {
 	p.round(t)
 	id := p.lastTurn(t, w).ID
 
-	require.NoError(t, p.service.RunTurns(g).StopWork(t.Context(), id))
+	require.NoError(t, g.read.StopWork(t.Context(), id))
 
 	got, err := p.repository.Worker(t.Context(), w.ID)
 	require.NoError(t, err)
 	assert.Equal(t, worker.StateStopped, got.State)
 	assert.Empty(t, g.stopped)
-	assert.ErrorIs(t, p.service.RunTurns(g).StopWork(t.Context(), id), message.ErrEnded)
+	assert.ErrorIs(t, g.read.StopWork(t.Context(), id), message.ErrEnded)
 }

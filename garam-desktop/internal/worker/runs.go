@@ -16,28 +16,29 @@ const retrySignedOut = 30 * time.Second
 // Option changes a Service.
 type Option func(*Service)
 
+// Runs are the runs of this PC's bots, which also read and stop the
+// turns they are told of.
+type Runs interface {
+	message.Runs
+	// ReadTurns has the runs read and stop turns through wrap of what
+	// they read them through before. It is called before they are used.
+	ReadTurns(wrap func(message.RunTurns) message.RunTurns)
+}
+
 // WithRuns has each turn of a worker begin with garam's word, asked of r,
-// under a run of its own beside its lead's (ADR-0481).
-func WithRuns(r message.Runs) Option {
+// under a run of its own beside its lead's (ADR-0481). NewService has r
+// read the workers' turns, so that none is wired without that.
+func WithRuns(r Runs) Option {
 	return func(s *Service) { s.runs = r }
 }
 
-// Works says how turns stand and stops them, as the runs ask.
-type Works interface {
-	WorksOf(ctx context.Context, turns []string) ([]message.Work, error)
-	StopWork(ctx context.Context, turn string) error
-}
-
-// RunTurns answers others with the workers' turns among them, for the
-// runs to read and stop.
-func (s *Service) RunTurns(others Works) Works { return runTurns{workers: s, others: others} }
-
+// runTurns answers others with the workers' turns among them.
 type runTurns struct {
 	workers *Service
-	others  Works
+	others  message.RunTurns
 }
 
-// WorksOf implements Works.
+// WorksOf implements message.RunTurns.
 func (r runTurns) WorksOf(ctx context.Context, turns []string) ([]message.Work, error) {
 	var (
 		works []message.Work
@@ -87,7 +88,7 @@ func workOf(w Worker, t Turn) message.Work {
 	return work
 }
 
-// StopWork implements Works. Stopping a worker's turn stops the worker.
+// StopWork implements message.RunTurns. Stopping a worker's turn stops the worker.
 func (r runTurns) StopWork(ctx context.Context, turn string) error {
 	t, found, err := r.workers.repository.Turn(ctx, turn)
 	if err != nil {

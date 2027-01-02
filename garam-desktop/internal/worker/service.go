@@ -90,7 +90,7 @@ type Service struct {
 	now    func() time.Time
 	touch  chan struct{}
 	// runs is WithRuns's, nil for none.
-	runs message.Runs
+	runs Runs
 
 	// mu holds one change at a time, a round of the loop among them, so
 	// that none gives a turn another is stopping.
@@ -113,6 +113,9 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 	}
 	for _, o := range opts {
 		o(s)
+	}
+	if s.runs != nil {
+		s.runs.ReadTurns(func(others message.RunTurns) message.RunTurns { return runTurns{workers: s, others: others} })
 	}
 	return s
 }

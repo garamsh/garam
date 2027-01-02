@@ -36,6 +36,13 @@ type Runs interface {
 	Outside(ctx context.Context, bot, turn string) error
 }
 
+// RunTurns says how turns stand and stops them, as the runs of this PC's
+// bots are read and stopped by.
+type RunTurns interface {
+	WorksOf(ctx context.Context, turns []string) ([]Work, error)
+	StopWork(ctx context.Context, turn string) error
+}
+
 // WithRuns has each turn begin with garam's word, asked of r.
 func WithRuns(r Runs) Option {
 	return func(s *service) { s.runs = r }

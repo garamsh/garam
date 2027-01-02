@@ -7,7 +7,9 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { forgetHeld, HeldFor } from "../../hooks/use-held";
 
 import { type ArrivalsEnv, ArrivalsProvider } from "../env";
 import type { InboxRead, InboxRow, LinkPreview } from "../model";
@@ -59,10 +61,14 @@ function show(
     mark: vi.fn(async () => {}),
     ...over,
   };
+  // Held under an account, as in the apps, so that what is written
+  // outlives its window.
   render(
-    <ArrivalsProvider env={env}>
-      <InboxScreen port={port} />
-    </ArrivalsProvider>,
+    <HeldFor account="me">
+      <ArrivalsProvider env={env}>
+        <InboxScreen port={port} />
+      </ArrivalsProvider>
+    </HeldFor>,
   );
   return port;
 }
@@ -72,6 +78,8 @@ const pane = () =>
   within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
+  afterEach(() => forgetHeld());
+
   it("opens a message as the exchange it is one of", async () => {
     const mail = row({
       id: "m",
@@ -1071,6 +1079,7 @@ describe("InboxScreen", () => {
         next.window.getByRole("button", { name: "arrivals.new.send" }),
       ).toHaveProperty("disabled", false);
       await act(async () => sends[0]![end]());
+      expect(screen.getByRole("dialog")).toBeTruthy();
       expect(next.text).toHaveProperty("value", "second");
       expect(next.window.queryByRole("alert")).toBeNull();
     },

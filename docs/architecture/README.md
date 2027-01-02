@@ -3633,8 +3633,3 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
-- [0524](./adr/0524-a-release-tag-takes-the-phone-app-to-testflight-and-play-internal-testing-signing-and-uploading-in-jobs-of-their-own.md)
-  — a release tag takes the phone app to TestFlight and Play's internal
-  testing and nowhere further; signing and uploading are separate jobs
-  in separate environments, Google is reached with no key, and each
-  store is off until switched on; accepted, not built

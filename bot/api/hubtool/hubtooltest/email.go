@@ -207,7 +207,7 @@ func RunEmail(t *testing.T, serve Serve) {
 				"it is set to ask about every email of yours, and it has an attachment, and it goes as it is once they allow it. End your turn now",
 			`"waiting"`: "The person who answers for your email is asked first, and it goes",
 			`"sending"`: "Sent.", `"returned"`: "Sent.", `"delayed"`: "Not sent yet: your domain",
-			`"refused"`: "said no", `"lapsed"`: "nobody answered in time", `"failed"`: "Not sent", `"unclear"`: "Not known", `"new"`: "Not known",
+			`"refused"`: "said no", `"lapsed"`: "nobody answered in time", `"failed"`: "it could not go", `"unclear"`: "not known", `"new"`: "not known",
 		} {
 			said, err := serve(t, emailSending(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusCreated)

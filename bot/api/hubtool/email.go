@@ -617,7 +617,7 @@ const (
 )
 
 // errSendUnknown is a send nobody can tell of.
-var errSendUnknown = errors.New("Not known: nobody can tell whether garam took the email. Do not write it again: " +
+var errSendUnknown = errors.New("not known: nobody can tell whether garam took the email. Do not write it again: " +
 	"tell who gave you the work, who can look in the app")
 
 func sendEmail(ctx context.Context, e Email, r EmailRequest) (Answer, error) {
@@ -674,11 +674,11 @@ func (s EmailSend) said() (Answer, error) {
 		return Answer{Text: "Not sent yet: your domain is being looked at again, and garam sends it by itself once that is " +
 			"good. Do not write it again. Its id is " + s.ID + "."}, nil
 	case "refused":
-		return Answer{}, errors.New("Refused: the person who answers for your email said no, so nothing was sent. Do not write it again")
+		return Answer{}, errors.New("nothing was sent: the person who answers for your email said no. Do not write it again")
 	case "lapsed":
-		return Answer{}, errors.New("Refused: nobody answered in time, so nothing was sent")
+		return Answer{}, errors.New("nothing was sent: nobody answered in time")
 	case "failed":
-		return Answer{}, errors.New("Not sent: it could not go")
+		return Answer{}, errors.New("nothing was sent: it could not go")
 	}
 	return Answer{}, errSendUnknown
 }

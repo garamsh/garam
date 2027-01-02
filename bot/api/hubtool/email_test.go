@@ -58,7 +58,7 @@ func TestSendEmail_SaysThatNobodyKnowsOfOneWithNoAnswer(t *testing.T) {
 
 				_, err := mailed(t, l, hubtool.SendEmail, sendHi)
 
-				require.ErrorContains(t, err, "Not known")
+				require.ErrorContains(t, err, "not known")
 				assert.ErrorContains(t, err, "Do not write it again")
 				require.Len(t, l.sent, test.tries)
 				for _, one := range l.sent {

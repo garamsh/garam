@@ -2256,6 +2256,23 @@ hub decides is how a bot reaches them:
   Cowork's pins, the personal
   space's and each organization's, are this PC's, in
   `cowork-pins.json` beside `hub.db` (ADR 0291).
+- **Decided, not built: the personal Cowork, its tasks and the owner's
+  own skills are the same on all of their devices**
+  ([ADR-0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)).
+  - The PC keeps its whole store as now, sealed, and works without a
+    connection. Beside each page, task, comment and skill it keeps the
+    account it is of, the version and the content last agreed with
+    garam, and the write that waits for an answer. A bot reads the
+    store and never garam.
+  - What to do with an item, how two changes are merged and which PC
+    starts a bot are `lib/space`'s, held to its `vectors/`.
+  - It asks once before it sends what it has. Turning it off deletes
+    what garam has, and garam takes that from a computer that has
+    everything.
+  - A shared personal page is then the item itself, and
+    `cowork_share.go`'s copies go.
+  - A bot's memory and folder, secrets, chats, pins, unsaved writing and
+    the versions of a page stay on the PC.
 - Every bot is served the Cowork's tools in its own Cowork
   (`bottool.Coworks`): a personal bot the personal Cowork through
   `bottool.PersonalCowork` over the disk store, as its participant, on

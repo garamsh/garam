@@ -3,7 +3,9 @@
 > Status: accepted; superseded in part by
 > [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
 > (decision 8's comments, and the copy's comments deleted with it in
-> decision 3)
+> decision 3) and by
+> [ADR-0522](./0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
+> (the copy of a shared personal page)
 > Date: 2026-12-14
 
 Drafted for #2888, under #2460 and the owner's mockup 14 (screen `09`)

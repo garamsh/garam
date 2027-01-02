@@ -194,6 +194,12 @@ tags:
       list the devices sign, carries what they seal for each other and
       can read none of it. `specs/remote-devices/` says what the
       documents and envelopes hold.
+  - name: space
+    description: >-
+      The person's own documents, tasks and skills, the same on all of
+      their devices (ADR-0522). garam keeps each item encrypted and
+      gives it a version and a place in the order of changes; the
+      devices merge, by the rules and the vectors of `lib/space`.
 paths:
   /v1/auth/login/{provider}:
     get:
@@ -8240,6 +8246,475 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/space:
+    get:
+      operationId: getMySpace
+      tags: [space]
+      summary: Read where the caller's own space stands.
+      description: >-
+        What a device reads before it sends or takes anything of the
+        person's own documents, tasks and skills (ADR-0522): whether garam
+        keeps them, in which `epoch`, up to which change, how much room they
+        take and the limits.
+
+
+        Every route of this tag is for the session of an app the person
+        signed in to on a computer or a phone, which is bound to a key. A
+        browser's and a CLI's session answer 403, and a bot's or a delegated
+        token names no session and answers 401. Nobody else is answered
+        anything of a space, and no organization, its administrators among
+        them, is told that one is there. Each route names the `account` the
+        device holds these items for, and answers 409 `space.other_account`
+        where the session is another's. A garam of before, and one where
+        this is not turned on for the account, answers 404 at each of them,
+        which a device never reads as a deletion.
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+      responses:
+        '200':
+          description: The space.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpace'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/open:
+    post:
+      operationId: openMySpace
+      tags: [space]
+      summary: Have garam keep the caller's own documents, tasks and skills.
+      description: >-
+        Sent once the person said yes to the question that says they are
+        kept encrypted on garam's server. Before it, garam takes nothing but
+        a page that is shared. Asked again, it answers the space as it is.
+        Only a session on a computer opens one: a phone's answers 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceOpening'
+      responses:
+        '200':
+          description: The space, open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpace'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/close:
+    post:
+      operationId: closeMySpace
+      tags: [space]
+      summary: Delete what garam keeps of the caller's own space.
+      description: >-
+        Turns it off for the account: garam deletes every item and file, and
+        every share of a page ends. The devices then find the space closed;
+        each computer keeps what it has, and a phone shows none of it any
+        more.
+
+
+        It is taken from a computer alone that holds its lease and has
+        everything: `epoch`, `head` and `whole` are compared with garam's
+        own in the transaction that deletes, and where one differs nothing
+        is deleted, 409 `space.not_whole`. `whole` is the digest `Whole` of
+        `lib/space` answers. A phone's session answers 403. An account that
+        is deleted takes its space with it and needs none of this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceClosing'
+      responses:
+        '204':
+          description: Nothing of it is kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/changes:
+    get:
+      operationId: listMySpaceChanges
+      tags: [space]
+      summary: List what changed in the space after a change the device has.
+      description: >-
+        The items whose last change comes after `after`, each once and as it
+        is now, in the order of their changes, as many as fit in 100 items
+        and 4 MiB. A device keeps the `next` of a page once it has kept the
+        page's items, and asks from there again while `more` is true. An
+        item that is deleted stays in the list with `gone` and no content,
+        so that a device that was away for long learns of it.
+
+
+        It is paged by the change and not by a `pageToken`, since a device
+        asks from the same place again days later. An `epoch` that is not
+        garam's own is 409 `space.epoch`: garam was brought back from a
+        backup, and the device asks again from 0.
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+        - $ref: '#/components/parameters/spaceEpoch'
+        - $ref: '#/components/parameters/spaceAfter'
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceChanges'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/writes:
+    post:
+      operationId: writeMySpace
+      tags: [space]
+      summary: Write items of the space.
+      description: >-
+        Each write is taken or refused by itself, in the order given, and
+        names the version it was made `over`: 0 for an item garam does not
+        have. Where garam has another version the write is `stale` and
+        answers the item as it is, and the device merges and writes again.
+        garam never merges.
+
+
+        A write is known by its `write`, which the device draws: the same
+        one sent again within 30 days answers what the first did and writes
+        nothing, and one with other content is refused with
+        `space.write_used`. Writes to one item are done one after another.
+        `outside` only raises the item's mark of outside words: a write that
+        leaves it out leaves the mark.
+
+
+        A write is `refused` with a reason where the item is too large
+        (`space.item_size`), the space has no room (`space.full`,
+        `space.items`), its file is not finished (`space.file_missing`), its
+        kind is not the item's (`space.kind`), the item it is under is not
+        there (`space.under`), or the space is not open and the page not
+        shared (`space.not_open`). Deleting is taken however full the space
+        is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceWrites'
+      responses:
+        '200':
+          description: What became of each write, in their order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceWritten'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/files/{file}:
+    put:
+      operationId: beginMySpaceFile
+      tags: [space]
+      summary: Begin or go on with sending a file.
+      description: >-
+        The device draws the file's ID. garam reserves room for the whole
+        file and answers the size of its parts and which are kept, so the
+        same call is what an interrupted device goes on from. What is not
+        finished lapses 24 hours after its last part. An ID already used for
+        another size or digest is 409 `space.file_used`.
+
+
+        Refused with 409 `space.files_unconfigured` where garam has no file
+        store, 413 `space.file_size` with `limit` for a file past the most
+        one holds, and 429 `space.files_full` with `left` where the person's
+        files have no room.
+      parameters:
+        - $ref: '#/components/parameters/spaceFile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceFileDraft'
+      responses:
+        '200':
+          description: The file, with the parts kept so far.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceFile'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getMySpaceFile
+      tags: [space]
+      summary: Read the bytes of a finished file.
+      description: >-
+        Answers a file an item of the space names, whole or a single `Range`
+        of it. One that no item has named for seven days is deleted, and is
+        404 `space.file_missing`.
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+        - $ref: '#/components/parameters/spaceFile'
+        - name: Range
+          in: header
+          schema:
+            type: string
+          description: A single range of bytes.
+      responses:
+        '200':
+          description: The whole file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: The range asked for.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '416':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/files/{file}/parts/{part}:
+    put:
+      operationId: putMySpaceFilePart
+      tags: [space]
+      summary: Send one part of a file.
+      description: >-
+        The body is the part's bytes: `partSize` of them, and in the last
+        part what is left of the file. Parts are numbered from 0, and
+        sending a part again replaces it. A number the file does not have,
+        or a body of another length, is 400 `space.file_part`. Parts share
+        their places with the parts of an organization's files and wait as
+        those do (429 or 503 with `Retry-After`).
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+        - $ref: '#/components/parameters/spaceFile'
+        - name: part
+          in: path
+          required: true
+          description: The part's number, from 0.
+          schema:
+            type: integer
+            minimum: 0
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: The part is kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/files/{file}/finish:
+    post:
+      operationId: finishMySpaceFile
+      tags: [space]
+      summary: Finish a file, so that an item can name it.
+      description: >-
+        Once every part is there, garam reads them through and compares
+        their SHA-256 with the `digest` the file was begun with. A part that
+        is missing is 409 `space.file_incomplete`. Another digest is 409
+        `space.file_digest`, and the file begins again. Asked again, it
+        answers the same file.
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+        - $ref: '#/components/parameters/spaceFile'
+      responses:
+        '200':
+          description: The finished file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceFile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/pcs/{pc}:
+    put:
+      operationId: leaseMySpacePC
+      tags: [space]
+      summary: Hold the lease of a PC.
+      description: >-
+        A bot lives on one PC, and where a disk was copied two computers
+        hold one PC's ID. Only the computer that holds the lease starts a
+        bot for what it read from garam. The app draws `run` at each start
+        and asks again every 30 seconds; a lease ends 90 seconds after it
+        was last asked for, or when its session ends. While another `run`
+        holds it, it is 409 `space.pc_taken`, and the app tells the person,
+        who can make this computer one of its own, with a new ID.
+      parameters:
+        - $ref: '#/components/parameters/spacePC'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceLeaseDraft'
+      responses:
+        '200':
+          description: The lease.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceLease'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/space/items/{item}/shares:
+    get:
+      operationId: listMySpaceShares
+      tags: [space]
+      summary: List who a page of the space is shared with.
+      description: >-
+        Told to the page's owner alone.
+      parameters:
+        - $ref: '#/components/parameters/spaceAccount'
+        - $ref: '#/components/parameters/spaceItem'
+      responses:
+        '200':
+          description: The shares.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceShares'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setMySpaceShares
+      tags: [space]
+      summary: Set who a page of the space is shared with.
+      description: >-
+        The list replaces who the page is shared with, each a member or an
+        active registered bot of an organization the caller is in, at most
+        50. `listedOnly` and the role `manage` are refused. Those it is
+        shared with read its title, its body and the comments under it by
+        the `/v1/me/cowork/shared` routes, and nothing else of its content,
+        of the space or of the pages above and under it. What one of them
+        writes raises the mark of outside words. A page that was
+        `sharedOnly` and is shared with nobody any more is `withdrawn` from
+        garam.
+      parameters:
+        - $ref: '#/components/parameters/spaceItem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MySpaceShareList'
+      responses:
+        '200':
+          description: The shares.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySpaceShares'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
   /v1/me/chats:
     get:
@@ -24971,6 +25446,58 @@ components:
         `resourceType`.
       schema:
         type: string
+    spaceAccount:
+      name: account
+      in: query
+      required: true
+      description: The GRN of the person whose items the device holds.
+      x-go-name: SpaceAccount
+      schema:
+        type: string
+        maxLength: 512
+    spaceEpoch:
+      name: epoch
+      in: query
+      required: true
+      description: The `epoch` the device read last.
+      x-go-name: SpaceEpoch
+      schema:
+        type: string
+        maxLength: 64
+    spaceAfter:
+      name: after
+      in: query
+      required: true
+      description: The `next` the device kept last, and 0 for all of it.
+      x-go-name: SpaceAfter
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    spaceItem:
+      name: item
+      in: path
+      required: true
+      description: An item's ID.
+      x-go-name: SpaceItemIdPath
+      schema:
+        $ref: '#/components/schemas/MySpaceID'
+    spaceFile:
+      name: file
+      in: path
+      required: true
+      description: A file's ID.
+      x-go-name: SpaceFileIdPath
+      schema:
+        $ref: '#/components/schemas/MySpaceID'
+    spacePC:
+      name: pc
+      in: path
+      required: true
+      description: The PC's ID.
+      x-go-name: SpacePCPath
+      schema:
+        $ref: '#/components/schemas/PCID'
     remoteList:
       name: list
       in: path
@@ -33866,6 +34393,19 @@ components:
             `remote.pc_off`, on the 409 of a request whose PC gave no
             answer; `remote.ask_limit`, on the 429 of the sixth request of
             an hour.
+            Of a person's own space (ADR-0522): `space.other_account`,
+            on the 409 of a session that is another account's;
+            `space.not_open`, `space.epoch`, `space.not_whole` and
+            `space.pc_taken`, on the 409s of a space that is closed, was
+            brought back from a backup, is not all on the computer that
+            closes it, or is another copy's of the same PC;
+            `space.item_size`, `space.full`, `space.items`,
+            `space.kind`, `space.under`, `space.write_used` and
+            `space.file_missing`, of a refused write, the last on a 404
+            too; `space.files_unconfigured`, `space.file_used`,
+            `space.file_incomplete` and `space.file_digest`, on 409s of
+            a file; `space.file_size`, on its 413; `space.files_full`,
+            on its 429; and `space.file_part`, on the 400 of a part.
             Access log: `undo_none`, on the 409 that refuses undoing a
             line that has no reverse, that was already undone (with
             `changedBy` and `changedAt`), that undid another, or that was
@@ -34158,6 +34698,361 @@ components:
           minimum: 1
           description: >-
             The `sequence` of the last entry.
+    MySpaceID:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+      description: An ID a device drew.
+    MySpace:
+      type: object
+      required: [open, epoch, head, items, textBytes, fileBytes, limits]
+      properties:
+        open:
+          type: boolean
+          description: Whether garam keeps the person's own space.
+        openedAt:
+          type: string
+          format: date-time
+          description: >-
+            When it was opened, and absent while it is closed. Another
+            opening has another time, and a backup brought back keeps it.
+            A computer keeps the one its owner said yes to, and where this
+            is not that one it sends nothing but shared pages and asks
+            again.
+        epoch:
+          type: string
+          maxLength: 64
+          description: >-
+            Drawn anew each time garam is brought back from a backup and
+            each time the space is closed. Versions compare within one.
+        head:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The last change of the space, and 0 in one with none.
+        items:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many items it holds, those that are gone left out.
+        textBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What their contents take.
+        fileBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What its files take, those being sent included.
+        limits:
+          $ref: '#/components/schemas/MySpaceLimits'
+    MySpaceLimits:
+      type: object
+      required: [itemBytes, items, textBytes, oneFileBytes, fileBytes]
+      properties:
+        itemBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most the content of one item takes.
+        items:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most items.
+        textBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most all contents take.
+        oneFileBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most one file takes.
+        fileBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most all files take.
+    MySpaceOpening:
+      type: object
+      required: [account]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+    MySpaceClosing:
+      type: object
+      required: [account, pc, run, epoch, head, whole]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+        pc:
+          $ref: '#/components/schemas/PCID'
+        run:
+          type: string
+          maxLength: 64
+          description: The one that holds the PC's lease.
+        epoch:
+          type: string
+          maxLength: 64
+        head:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The last change the computer has.
+        whole:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: The digest of every item and file it has.
+    MySpaceItemKind:
+      type: string
+      enum: [page, task, comment, skill]
+      x-enum-varnames: [MySpacePage, MySpaceTask, MySpaceComment, MySpaceSkill]
+    MySpaceGone:
+      type: string
+      enum: [deleted, withdrawn]
+      x-enum-varnames: [MySpaceDeleted, MySpaceWithdrawn]
+      description: >-
+        `deleted` takes the item from every device. `withdrawn` says that
+        garam keeps it no longer, and a computer that has it keeps it.
+    MySpaceItem:
+      type: object
+      required: [id, kind, version, epoch, seq, outside, changedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/MySpaceID'
+        kind:
+          $ref: '#/components/schemas/MySpaceItemKind'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Counts the writes of the item, from 1.
+        epoch:
+          type: string
+          maxLength: 64
+          description: The epoch it was last written in.
+        seq:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Its last change's place among the space's changes.
+        under:
+          $ref: '#/components/schemas/MySpaceID'
+        content:
+          type: string
+          maxLength: 2097152
+          description: >-
+            The JSON object `lib/space` describes for the kind. Absent from
+            an item that is gone.
+        file:
+          $ref: '#/components/schemas/MySpaceID'
+        outside:
+          type: boolean
+          description: Whether outside words are in it. Never taken back.
+        gone:
+          $ref: '#/components/schemas/MySpaceGone'
+        changedAt:
+          type: string
+          format: date-time
+          description: When garam took its last write, by garam's clock.
+    MySpaceChanges:
+      type: object
+      required: [epoch, items, next, more]
+      properties:
+        epoch:
+          type: string
+          maxLength: 64
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MySpaceItem'
+        next:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What the device sends as `after` next.
+        more:
+          type: boolean
+    MySpaceWrite:
+      type: object
+      required: [write, item, kind, over]
+      description: Carries either `content` or `gone`.
+      properties:
+        write:
+          $ref: '#/components/schemas/MySpaceID'
+        item:
+          $ref: '#/components/schemas/MySpaceID'
+        kind:
+          $ref: '#/components/schemas/MySpaceItemKind'
+        over:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The version it was made over.
+        under:
+          allOf:
+            - $ref: '#/components/schemas/MySpaceID'
+          description: The page or task a comment is on, and only a comment's.
+        content:
+          type: string
+          maxLength: 2097152
+        file:
+          allOf:
+            - $ref: '#/components/schemas/MySpaceID'
+          description: The finished file the content names.
+        outside:
+          type: boolean
+          description: True raises the item's mark of outside words. False says nothing of it.
+        gone:
+          $ref: '#/components/schemas/MySpaceGone'
+        sharedOnly:
+          type: boolean
+          description: >-
+            The page is sent to be shared and for nothing else, from a
+            computer whose owner did not say yes to the rest. No other
+            device of theirs is told of it.
+    MySpaceWrites:
+      type: object
+      required: [account, epoch, writes]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+        epoch:
+          type: string
+          maxLength: 64
+        writes:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MySpaceWrite'
+    MySpaceWriteState:
+      type: string
+      enum: [taken, stale, refused]
+      x-enum-varnames: [MySpaceWriteTaken, MySpaceWriteStale, MySpaceWriteRefused]
+    MySpaceWriteResult:
+      type: object
+      required: [write, state]
+      properties:
+        write:
+          $ref: '#/components/schemas/MySpaceID'
+        state:
+          $ref: '#/components/schemas/MySpaceWriteState'
+        item:
+          allOf:
+            - $ref: '#/components/schemas/MySpaceItem'
+          description: >-
+            The item as it is: without its content where the write was
+            taken, and absent where it was refused or garam has no such
+            item.
+        reason:
+          type: string
+          description: Why it was refused.
+    MySpaceWritten:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MySpaceWriteResult'
+    MySpaceFileDraft:
+      type: object
+      required: [account, size, digest]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The file's exact size in bytes.
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: The SHA-256 of its bytes.
+    MySpaceFile:
+      type: object
+      required: [id, size, partSize, parts, finished]
+      properties:
+        id:
+          $ref: '#/components/schemas/MySpaceID'
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The file's size in bytes.
+        partSize:
+          type: integer
+          minimum: 1
+          description: The bytes of each part but the last.
+        parts:
+          type: array
+          description: The numbers of the parts kept, in order. Empty once it is finished.
+          items:
+            type: integer
+            minimum: 0
+        finished:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it lapses unless another part is sent. Absent once it is finished.
+    MySpaceLeaseDraft:
+      type: object
+      required: [account, run]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+        run:
+          type: string
+          minLength: 16
+          maxLength: 64
+          description: Drawn at random at each start of the app.
+    MySpaceLease:
+      type: object
+      required: [seconds]
+      properties:
+        seconds:
+          type: integer
+          minimum: 1
+          description: How long it lasts from this answer, which needs no clock to agree.
+    MySpaceShareList:
+      type: object
+      required: [account, shares]
+      properties:
+        account:
+          type: string
+          maxLength: 512
+          description: The GRN of the person whose items the device holds.
+        shares:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/CoworkShareDraft'
+    MySpaceShares:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/CoworkShare'
     RemoteState:
       type: object
       description: >-

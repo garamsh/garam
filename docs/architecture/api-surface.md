@@ -460,6 +460,16 @@ branches on these answers, each carrying the header:
 `api/machine.yaml` is authoritative for the wire, and
 garam-server's `messaging.md` for what the budget decides.
 
+**A person's own space.** Decided, not built
+([ADR-0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)).
+`/v1/me/space` takes the session of an app alone, bound to its key, and
+only for the accounts the deployment opens it to: a browser's and a
+CLI's session answer 403, a token that names no session 401, and any
+other account 404 as for a path that does not exist. A bot's token
+reaches none of it, whatever a policy grants. Each request names the
+account the items are of. `api/openapi.yaml` is authoritative for the
+wire, and `lib/space` for what the devices do with it.
+
 **Policy engine.** Removed. The platform no longer serves a decision
 surface; the policy service is a service of its own with its own
 contract ([ADR-0177](./adr/0177-the-earlier-policy-engine-its-serve-command-its-protobuf-module-and-its-tables-are-removed.md)).

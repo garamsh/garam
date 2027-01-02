@@ -1,0 +1,32 @@
+[
+  {
+    "name": "never asked, or no",
+    "yes": "",
+    "openedAt": "2027-01-02T01:00:00Z",
+    "want": false
+  },
+  {
+    "name": "never asked and closed",
+    "yes": "",
+    "openedAt": "",
+    "want": false
+  },
+  {
+    "name": "the opening agreed to, a backup brought back or not",
+    "yes": "2027-01-02T01:00:00Z",
+    "openedAt": "2027-01-02T01:00:00Z",
+    "want": true
+  },
+  {
+    "name": "turned off since",
+    "yes": "2027-01-02T01:00:00Z",
+    "openedAt": "",
+    "want": false
+  },
+  {
+    "name": "turned off and on again while the PC was away",
+    "yes": "2027-01-02T01:00:00Z",
+    "openedAt": "2027-01-03T01:00:00Z",
+    "want": false
+  }
+]

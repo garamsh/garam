@@ -1,6 +1,8 @@
 # ADR 0431: A skill reaches a bot through hub, a person's own are kept on their PC, and a public one is text pinned to the version a person added
 
-> Status: accepted, not built; adds to ADR-0429
+> Status: accepted, not built; adds to ADR-0429; superseded in part by
+> [ADR-0522](./0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
+> (that a person's own skills are on one PC alone)
 > Date: 2026-12-26
 
 ## Contents

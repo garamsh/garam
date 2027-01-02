@@ -18,6 +18,7 @@ use (
 	./lib/remote
 	./lib/session
 	./lib/skilltext
+	./lib/space
 	./lib/task
 	./lib/tracing
 	./lib/versions

@@ -3,8 +3,6 @@
 > Status: accepted, not built; supersedes decisions 5, 7 and 11 of [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md) and decision 4 of [ADR-0493](./0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md) in part
 > Date: 2027-01-02
 
-The PM gave the number and decided the points below.
-
 ## Context
 
 garam's Linux (ADR-0477) is made from Ubuntu 24.04's packages and no system
@@ -21,6 +19,25 @@ Debian 13 (trixie) has a 6.12 kernel. Its `linux-image-cloud-amd64` and
 vsock, dm-verity, dm-crypt, squashfs with zstd, overlay, nftables,
 seccomp, Landlock, Yama and AppArmor. They are about a third of the size
 of the general images.
+
+A Mac's machine is given, by garam's holder, a Linux boot loader, virtio
+block disks, a virtio console, a virtio entropy device, a virtio network
+device, a virtio socket and a virtio memory balloon, and no shared folder.
+The configuration of `linux-image-6.12.123+deb13-cloud-arm64` holds each,
+`=y` built in and `=m` a module:
+
+| What the Mac gives or the system needs | Setting |
+|---|---|
+| the boot loader's kernel and initial RAM disk | `ARM64=y`, `EFI_STUB=y`, `BLK_DEV_INITRD=y`, `DEVTMPFS=y` |
+| the virtio bus | `VIRTIO=y`, `VIRTIO_PCI=y`, `PCI_HOST_GENERIC=y` |
+| disks | `VIRTIO_BLK=m` |
+| the console `hvc0` | `VIRTIO_CONSOLE=y`, `HVC_DRIVER=y` |
+| entropy | `HW_RANDOM_VIRTIO=m` |
+| network | `VIRTIO_NET=m` |
+| socket | `VSOCKETS=m`, `VIRTIO_VSOCKETS=m` |
+| memory balloon | `VIRTIO_BALLOON=m` |
+| the clock, which `garam-clock` reads | `RTC_DRV_PL031=y` |
+| a shared folder, not used | `VIRTIO_FS=y` |
 
 Debian's kernel has no `kernel.apparmor_restrict_unprivileged_userns`,
 which is a change of Ubuntu's: any program may make a user namespace.

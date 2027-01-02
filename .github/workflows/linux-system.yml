@@ -3,8 +3,8 @@ name: linux-system
 # garam's Linux, the one its bots run in on macOS and Windows (ADR-0477):
 # it is built for both architectures, built again to see that the same
 # inputs make the same files, and the x86-64 one is booted on KVM. The
-# arm64 one, for which GitHub has no KVM, is started once by emulation in
-# the weekly run and before a publication.
+# arm64 one, for which GitHub has no KVM, is started once by emulation the weekly run, in a run by hand and before
+# a publication.
 #
 # It runs where what goes into the system changes. The daemon's tests run
 # inside it here, and a change to the daemon alone runs them in bot-ci.

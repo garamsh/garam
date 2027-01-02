@@ -4,8 +4,12 @@ The Linux garam's bots work in on macOS and Windows
 ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
 On a Linux PC there is none: the bots run on the PC itself.
 
-`build.sh` makes it from Ubuntu 24.04's packages at the snapshot `snapshot`
-names, for the architecture it runs on. `packages` says what is asked for, and
+`build.sh` makes it from Debian 13's `main` at the time of
+[snapshot.debian.org](https://snapshot.debian.org/) that `snapshot` names, for
+the architecture it runs on
+([ADR-0511](../../docs/architecture/adr/0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)).
+apt trusts Debian's published keys of `keys/` alone, which `keys.sh` holds to
+their fingerprints. `packages` says what is asked for, and
 `lock-amd64` and `lock-arm64` every package that comes of it, by name, version
 and SHA-256. A build whose packages are not those fails and leaves what it got
 in `<out>/lock`: moving the snapshot or the packages is a change of the two
@@ -13,7 +17,7 @@ lock files with it. The same inputs make the same files, which `make
 reproducible` checks.
 
 ```sh
-make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
+make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio, gpg, xz and zstd
 make reproducible   # a second build, compared with the first
 make programs       # the image of garam's programs of this commit, which the boot tests run
 make test           # boots the x86-64 system on KVM
@@ -31,12 +35,17 @@ make test-boot      # starts the system once without KVM, by emulating its proce
 | `macos/cmdline` | the kernel's command line, with the root hash and where the hashes begin |
 | `windows/system.tar.zst` | the file system WSL imports, once unpacked from zstd |
 
-The system holds Ubuntu's packages, the units of
+The system holds Debian's packages, the units of
 [`bot/packaging`](../../bot/packaging) as they are, and what they are told
 beside them in drop-ins. It holds none of garam's programs: on macOS the daemon,
 its adapters, `sluice` and the bridge are in an image of their release, below,
 which both systems mount at `/usr/lib/garam/programs` and run from by the same
-units.
+units. Its kernel on macOS is Debian's `linux-image-cloud`.
+
+garam's Linux is made from Debian 13, with files of garam's added. garam is not
+affiliated with Debian. Debian is a registered trademark owned by Software in the
+Public Interest, Inc. Debian's terms for its marks are at
+<https://www.debian.org/trademark>.
 
 ## garam's programs
 
@@ -109,7 +118,7 @@ A system that replaces another meets the work and the logins the other left
 | The work | `/home/garam` |
 | The logins | `/home/garam/.local/state/garam-bot/logins` |
 | The form of the work and of the logins | `1`, in `.garam-data` at the root of each; a greater number is not opened and nothing is written |
-| File system of each on macOS | ext4, labelled as its disk is named |
+| File system of each on macOS | ext4, labelled as its disk is named, without `orphan_file` and `metadata_csum_seed` |
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`, `garam-programs`; the system is the first disk, `/dev/vda` |
 | A new disk on macOS | says `garam-data: making` in its last 4096 bytes, zeros after it, which the holder writes as it makes one. The system gives it its file system, as the PC cannot make ext4. No other disk is given one, however empty it looks |
 | The last MiB of a disk on macOS | is never part of its file system, so that only the system and the holder write it, and `garam-data: making` stands there until the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not. A disk that the PC made larger has its file system grown to that MiB, or is used at its size where that fails. A disk that still says it is new is not made larger, as its mark would no longer be in its last block: the holder makes it anew at the new size |
@@ -136,7 +145,7 @@ It stands at `garam/linux-system/` on the release storage and is replaced in pla
 | `product` | `garam-linux-system` |
 | `number` | the time of signing in seconds since 1970; a list is taken only where its number is not below the highest taken |
 | `made`, `expires` | that time as a date, and 45 days after it; no system is taken from an expired list |
-| `snapshot` | the date of Ubuntu's snapshot the system is of; Settings says a system older than 30 days |
+| `snapshot` | the time of snapshot.debian.org the system is of; Settings says a system older than 30 days |
 | `oldest` | the date of the oldest system a PC may still start; one of an earlier date starts no bot |
 | `release` | the release whose units the system holds |
 | `oldestApp` | the oldest release of the app that can run this system |
@@ -149,9 +158,10 @@ and `source/sources`, each package with its source's name and version.
 The source files stand at `garam/linux-system/sources/<name>/<version>/`, `:` of an epoch written `_`,
 once for each name and version whichever systems hold it
 ([ADR-0493](../../docs/architecture/adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
-The publication fetches them (`sources.sh`), from the snapshot or, for a version it no longer lists, from
-Launchpad, and holds each file to the hashes of its `.dsc`; one that cannot be had stops it. A source is
-not removed while a system that holds its package can be had.
+The publication fetches them (`sources.sh`) from the snapshot, which keeps the versions it held, and holds
+each file to the hashes of its `.dsc`; one that cannot be had stops it. A source stands beside the systems
+that hold its package, and is not removed while one can be had, nor within three years of the last
+publication of one.
 
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
 run. A change that raises the form of a disk of garam's Linux raises `oldest` to its system: an older

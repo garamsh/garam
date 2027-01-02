@@ -35,12 +35,14 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
    | Turn | `origin` | Text |
    |---|---|---|
    | `chat` | `person` | what the person wrote |
-   | `automation` | `person` | its maker's instruction, which the maker turned on (garam-server ADR 0500) |
+   | `automation` | `person` | the instruction its maker wrote and turned on (garam-server ADR 0500), and nothing else |
+   | what set an automation off: what a request from outside held, a mail, an event | `material`, or not in the turn and read with garam's tools | as it came, apart from the instruction |
    | `given`, `wait`, `slack` | `controller` | garam's line: what came, how many, on which identifier, and at what time |
    | a kind the process does not know | none | not run, as today |
    | a message a chat quotes, and the note of a card (garam ADR-0526) | `material` | as garam gives it |
 
    - **The text of a task, a comment or a mail is not put into the turn.** garam's line names it, and the bot reads it with garam's tools. So it comes as a tool's answer, garam asks the run's rights and sets its mark as it is read, and a long one goes the way of every long answer.
+   - **What set an automation off is never joined to its instruction**, before it, after it or in a place the instruction leaves for it. garam gives it as a member of its own, as it gives a card's note (garam ADR-0526 decision 8).
    - garam's line holds no title and no name that a person chose. What would need one goes into `material`.
 3. **The `adam` adapter maps them so.** `person` is a `Say` of the source `person`. `controller` is a `Say` of the source `garam`. `material` is a `text/plain` attachment of that `Say`.
    - The place writes `host.trusted_sources` as exactly these two, and neither the declaration nor a turn can add one.
@@ -55,7 +57,10 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
    - **Only one runs at a time,** as at every engine today (TASK-1, ADR 0110 decision 4). So ending every process of the computer as a run ends (ADR 0149, ADR 0153 decision 12) ends no other conversation's work.
    - **The files of the computer stay the bot's,** and its conversations share them. ADR 0110 §Consequences holds unchanged: people who must not learn from one another through a bot need a bot each. What was said is not among these files: it is in the body's volume, which no command of the bot reaches.
 6. **Between two conversations the core, the launcher and every part end, and start on the other folder.** No process that held one conversation goes on into the next, the brain's among them, and each part begins with an empty `/tmp`.
+   - **Adam's wrapper empties `/tmp`,** as the first process of each part's container and before each start of the part's program. The container and its `/tmp` volume stay, so the end of a process alone empties nothing. Where the wrapper cannot empty it, it starts no program, and the turn fails as below. The core and the launcher have no `/tmp`. They write in the body's volume, and the launcher in the folders of its sockets too, where it puts a new token at each start.
    - The containers stay as decision 8 of ADR 0153 has them, with their users, mounts and sockets. `core` and `launcher` run a small program of ours, `bot/cmd/body-hold`, that starts Adam's program on the folder which the file `current` of the body's volume names, and ends it as that changes. So the adapter gains no process, and the core and the launcher no door.
+   - **Only the adapter can write `current`.** The three share a user, so the mount holds this: `current` is in a folder of the volume that only the adapter's container mounts to write, and the containers of the core and the launcher mount that folder read-only and `conversations` beside it. The admission policy lists these mounts.
+   - **`body-hold` opens only what has the one form:** the value is `conversations/` and a hash of 64 lowercase hexadecimal digits, whole, and both steps of it are folders and no links, opened without following one. At any other value it starts nothing and says why, and the turn fails.
    - The one image of the body's programs is ours and carries Adam's binaries of one release by digest. The adapter and Adam are released together.
    - **The order is fixed.** The run before is `idle` with no process left; the core ends, which ends the parts; the launcher ends; `current` is written whole and renamed; the launcher and the core start; every unit is registered again (ADR 0153 decision 3). The adapter that starts again reads `current` and goes on from there. Where any step fails within 30 seconds the task fails and the brain is told nothing.
    - A conversation that goes on in the next turn changes nothing and costs no start.

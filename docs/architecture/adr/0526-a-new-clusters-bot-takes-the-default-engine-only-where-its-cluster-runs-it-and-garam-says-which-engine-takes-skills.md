@@ -88,6 +88,11 @@
    its place, with no title and no name. A bot asks for it with
    `parts=true` at `pollBotChat`; one that does not is answered as
    before.
+   - What set an automation off, such as what a request from outside
+     held, a mail or an event, is kept apart the same way. `body` is the
+     instruction the maker wrote and turned on, and garam joins nothing
+     to it. Such words come as a member of their own, or the bot reads
+     them with garam's tools.
 9. **A bot reads what was said before, for the turn in its hand.**
    `GET /bots/{bot}/chat/turns/{turn}/earlier` of the machine API, with
    the turn's `claim_id`, answers `text`, at most 64 KiB, and

@@ -30,7 +30,7 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 		require.NoError(t, err)
 	}
 	local := place.New(nil)
-	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
 	changed := 0
 	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ })
 	start := func(bot, name string) worker.Worker {
@@ -104,7 +104,7 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 // wires it: told of each Bot its client deletes.
 func (s *story) worked() (*place.Client, *worker.Service) {
 	local := place.New(nil)
-	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
 	local.OnDelete(runs.BotLeaving, runs.BotGone, runs.BotStayed)
 	return local, runs
 }
@@ -205,7 +205,7 @@ func TestStory_TheNextStartFinishesALeadsDeletion(t *testing.T) {
 	_, err := runs.Read(t.Context(), gone.ID)
 	require.NoError(t, err)
 
-	again := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
+	again := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
 	require.NoError(t, again.Round(t.Context()))
 
 	_, err = again.Read(t.Context(), gone.ID)

@@ -87,6 +87,9 @@ type Hub struct {
 	TellRuns func(ctx context.Context) error
 	// Apart is botrun.Service's.
 	Apart bottool.Apart
+	// Runs are the runs the workers' turns are told to garam in, and read
+	// from (NewWorkerRuns).
+	Runs worker.Runs
 	// WakeBarrier says why a bot can neither wake nor be woken.
 	WakeBarrier WakeBarrier
 	// GitHubWaits ends bots' waits for GitHub while the app runs it.
@@ -660,6 +663,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		TellRuns:         botRuns.Pass,
 		GivenWork:        given,
 		Apart:            botRuns.Apart,
+		Runs:             botRuns,
 		taskRecords:      parts.TaskRecords,
 		tasksMoved:       parts.TasksMoved,
 		record:           kept,

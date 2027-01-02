@@ -466,7 +466,7 @@ func main() {
 			app.Bound(shares),
 			app.Bound(comments),
 			parts.of(&coworkShares{sync: shareSync}),
-			app.Bound(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
+			app.Bound(app.NewCoworkRoomService(cowork, ownName, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(app.NewDirectMessageService(signedIn)),

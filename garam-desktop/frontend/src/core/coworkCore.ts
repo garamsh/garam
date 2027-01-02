@@ -12,6 +12,7 @@ import {
   OrgCoworkLiveService,
   OrgCoworkService,
   ParticipantService,
+  WorkTaskService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Events } from "@wailsio/runtime";
 
@@ -24,6 +25,7 @@ import {
 import type { PageCursor } from "@garam/design/cowork/port/port";
 import { writingCalls, type WritingCalls } from "../cowork/coworkDrafts";
 import { type CommentCalls, commentCalls } from "./comments";
+import { OWNER } from "./hub";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { type SkillCalls, skillAdminCore } from "./skillAdmin";
 import { type LibraryCalls, skillLibraryCore } from "./skillLibrary";
@@ -356,16 +358,23 @@ const pinsOf = (space: string) => ({
   unpin: async (id: string) => await CoworkService.UnpinCoworkNode(space, id),
 });
 
-// On this PC the owner is the one person, and every bot is theirs. A
-// bot carries the look it was saved with, as the chat draws it.
-const participants = async () =>
-  ((await ParticipantService.Participants()) ?? []).map((p) => ({
+// On this PC the owner is the one person, named as they are signed in
+// and as this PC names them where nobody is or that is not read, and
+// every bot is theirs. A bot carries the look it was saved with, as the
+// chat draws it.
+const participants = async () => {
+  const [all, signedIn] = await Promise.all([
+    ParticipantService.Participants(),
+    WorkTaskService.OwnName().catch(() => ""),
+  ]);
+  return (all ?? []).map((p) => ({
     id: p.id,
-    name: p.name,
+    name: (p.id === OWNER && signedIn) || p.name,
     bot: p.kind !== Kind.KindPerson,
     you: p.kind === Kind.KindPerson,
     look: p.look ? answered(parseBotLook(p.look, p.id)) : undefined,
   }));
+};
 
 // A saved look in the shape the people of an organization carry theirs,
 // where an empty slot is left out.

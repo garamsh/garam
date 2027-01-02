@@ -19,6 +19,12 @@ import (
 
 type ownerAndBots struct{}
 
+func (p ownerAndBots) List(ctx context.Context) ([]participant.Participant, error) {
+	owner, _ := p.Resolve(ctx, participant.OwnerID)
+	bot, _ := p.Resolve(ctx, "rev")
+	return []participant.Participant{owner, bot}, nil
+}
+
 func (ownerAndBots) Resolve(_ context.Context, id string) (participant.Participant, error) {
 	kind := participant.KindBot
 	if id == participant.OwnerID {

@@ -7,7 +7,6 @@ import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
 import type { TaskFrameOf } from "../cowork/taskFrame";
 import { NewTaskHere } from "./NewTaskHere";
-import { ownPeople } from "./ownPeople";
 import { taskPort } from "./taskPort";
 import { useTaskPagesEnv } from "./useTaskPagesEnv";
 
@@ -50,7 +49,7 @@ export function PageTasksFrame({
         spaceName,
         calls,
         () => cowork.taskPeople(),
-        () => ownPeople(own, calls),
+        () => own.people(),
         ownName,
       ),
     [space, spaceName, calls, cowork, own, ownName],

@@ -3,8 +3,11 @@ package bodyadapter_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -23,7 +27,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -32,6 +38,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/bodyadapter"
+	"github.com/garamsh/garam/bot/internal/conversationfolder"
 )
 
 // chat names the conversation the tests talk in.
@@ -64,7 +71,7 @@ func adamPrograms(t *testing.T) programs {
 type computer struct {
 	mu    sync.Mutex
 	calls int
-	// halted is what the body's status said of a halt at each call.
+	// halted is whether the body could start nothing at each call: it was halted, or none ran.
 	halted []bool
 	body   bodyv1.BodyServiceClient
 	// broken is what each call answers while it is not nil.
@@ -73,7 +80,7 @@ type computer struct {
 
 func (c *computer) EndProcesses(ctx context.Context) error {
 	answer, err := c.body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
-	if err != nil {
+	if err != nil && status.Code(err) != codes.Unavailable {
 		return err
 	}
 	c.mu.Lock()
@@ -82,7 +89,7 @@ func (c *computer) EndProcesses(ctx context.Context) error {
 		return c.broken
 	}
 	c.calls++
-	c.halted = append(c.halted, answer.GetStatus().GetHalt().GetHalted())
+	c.halted = append(c.halted, err != nil || answer.GetStatus().GetHalt().GetHalted())
 
 	return nil
 }
@@ -105,6 +112,11 @@ func (c *computer) ends() []bool {
 // body was configured with and what it was told, and can hide units from what the body says of itself.
 type watched struct {
 	bodyv1.BodyServiceClient
+	*seen
+}
+
+// seen is what a rig's bodies were told over every conversation, and what they are to say.
+type seen struct {
 	mu   sync.Mutex
 	spec []byte
 	said []string
@@ -131,14 +143,14 @@ func (h *watched) Forget(ctx context.Context, in *bodyv1.ForgetRequest, opts ...
 }
 
 // keep has the body say of each forget that units still keep something of it.
-func (h *watched) keep(units ...string) {
+func (h *seen) keep(units ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.left = units
 }
 
 // forgotten are the keys of the forgets the body was asked for, in order.
-func (h *watched) forgotten() []string {
+func (h *seen) forgotten() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -163,7 +175,7 @@ func (h *watched) GetStatus(ctx context.Context, in *bodyv1.GetStatusRequest, op
 }
 
 // hide has the body say change of the units of the part name, and of them nothing else where change is nil.
-func (h *watched) hide(name string, change func(*bodyv1.UnitState)) {
+func (h *seen) hide(name string, change func(*bodyv1.UnitState)) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.hidden == nil {
@@ -173,14 +185,14 @@ func (h *watched) hide(name string, change func(*bodyv1.UnitState)) {
 }
 
 // join has the body say from now on that the unit of a part it could not start is there.
-func (h *watched) join(unit string) {
+func (h *seen) join(unit string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.joined = append(h.joined, unit)
 }
 
 // told is what the body was told, in order.
-func (h *watched) told() []string {
+func (h *seen) told() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -188,7 +200,7 @@ func (h *watched) told() []string {
 }
 
 // requests are what the body was told, in order.
-func (h *watched) requests() []*bodyv1.SayRequest {
+func (h *seen) requests() []*bodyv1.SayRequest {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -204,23 +216,32 @@ func (h *watched) Configure(ctx context.Context, in *bodyv1.ConfigureRequest, op
 }
 
 func (h *watched) Say(ctx context.Context, in *bodyv1.SayRequest, opts ...grpc.CallOption) (*bodyv1.SayResponse, error) {
-	in.Heard.Text = strings.ReplaceAll(in.Heard.Text, conformance.HoldInput, "run sleep 60")
 	h.mu.Lock()
 	h.said = append(h.said, in.GetHeard().GetText())
 	h.says = append(h.says, proto.CloneOf(in))
 	h.mu.Unlock()
+	given := proto.CloneOf(in)
+	given.Heard.Text = strings.ReplaceAll(in.GetHeard().GetText(), conformance.HoldInput, "run sleep 60")
+	// The fake brain names the input it answers for a text of more than one line alone.
+	if !strings.Contains(given.Heard.Text, "\n") {
+		given.Heard.Text = "One line:\n" + given.Heard.Text
+	}
 
-	return h.BodyServiceClient.Say(ctx, in, opts...)
+	return h.BodyServiceClient.Say(ctx, given, opts...)
 }
 
 // rig is an adapter over Adam's body with no box, served over HTTP.
 type rig struct {
 	t        *testing.T
 	programs programs
-	folder   string
-	work     string
-	stop     func()
-	body     bodyv1.BodyServiceClient
+	// folder is the body's, and body the core of the conversation that is open.
+	folder string
+	work   string
+	body   bodyv1.BodyServiceClient
+	hold   *hold
+	seen   *seen
+	// reached is the adapter's connections to cores.
+	reached  []*grpc.ClientConn
 	computer *computer
 	config   bodyadapter.Config
 	hung     chan struct{}
@@ -234,19 +255,19 @@ const token = "adapter-token"
 func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	t.Helper()
 	found := adamPrograms(t)
-	// A socket's path is at most 107 bytes.
-	root, err := os.MkdirTemp("", "adam-")
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(root)) })
-	r := &rig{t: t, programs: found, folder: filepath.Join(root, "bodies", "b"), work: filepath.Join(root, "work"), hung: make(chan struct{})}
-	require.NoError(t, os.MkdirAll(r.folder, 0o700))
-	require.NoError(t, os.Mkdir(r.work, 0o700))
-	r.startBody()
+	r := &rig{t: t, programs: found, folder: shortFolder(t), work: t.TempDir(), hung: make(chan struct{}), seen: &seen{}}
+	r.hold = holdBody(t, r.programs, r.folder)
+	conn, err := grpc.NewClient("passthrough:///open", grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithConnectParams(grpc.ConnectParams{Backoff: quick()}),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			folder, err := conversationfolder.Current(r.folder)
+			if err != nil {
+				return nil, err
+			}
+			var dialer net.Dialer
 
-	quick := backoff.DefaultConfig
-	quick.BaseDelay, quick.MaxDelay = 20*time.Millisecond, 100*time.Millisecond
-	conn, err := grpc.NewClient("unix://"+filepath.Join(r.folder, "body.sock"),
-		grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithConnectParams(grpc.ConnectParams{Backoff: quick}))
+			return dialer.DialContext(ctx, "unix", filepath.Join(r.folder, folder, "body.sock"))
+		}))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	r.body = bodyv1.NewBodyServiceClient(conn)
@@ -255,15 +276,28 @@ func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	spec, err := bodyadapter.ReadSpec(string(r.bodySpec()))
 	require.NoError(t, err)
 	r.config = bodyadapter.Config{
-		Body: &watched{BodyServiceClient: r.body}, Computer: r.computer, Spec: spec,
-		StateFile: filepath.Join(r.folder, "adapter.json"), Version: "test",
+		Folder: r.folder, Connect: r.connect, Computer: r.computer, Spec: spec, Version: "test",
 		Hung:        func() { close(r.hung) },
 		StatusEvery: 100 * time.Millisecond, HungAfter: 3 * time.Second,
 	}
 	for _, c := range change {
 		c(&r.config)
 	}
-	adapter := bodyadapter.New(r.config)
+	r.serve()
+
+	return r
+}
+
+// serve starts an adapter of the body, as the adapter's container does, and points the rig at it. One that
+// was started before reaches no core any more, as one that ended.
+func (r *rig) serve() {
+	t := r.t
+	t.Helper()
+	for _, conn := range r.reached {
+		_ = conn.Close()
+	}
+	adapter, err := bodyadapter.New(r.config)
+	require.NoError(t, err)
 	watching, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
 	go func() {
@@ -279,11 +313,45 @@ func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	r.url = server.URL
 	r.spec = v1alpha1.SessionSpec{
 		Bot:   v1alpha1.Bot{Name: "adam-bot", GRN: "grn:garam:bot::acme:adam-bot"},
-		Model: v1alpha1.Model{BaseURL: "http://127.0.0.1:1", KeyFile: filepath.Join(root, "model-key"), Name: "the-model"},
+		Model: v1alpha1.Model{BaseURL: "http://127.0.0.1:1", KeyFile: filepath.Join(r.work, "model-key"), Name: "the-model"},
 		Home:  &v1alpha1.Home{Soul: "You are a careful bot.", Instructions: "Answer briefly."},
 	}
+}
 
-	return r
+// connect is the adapter's way to a core, over which the rig sees what the body is told.
+func (r *rig) connect(socket string) (bodyv1.BodyServiceClient, func() error, error) {
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithConnectParams(grpc.ConnectParams{Backoff: quick()}))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	r.reached = append(r.reached, conn)
+
+	return &watched{BodyServiceClient: bodyv1.NewBodyServiceClient(conn), seen: r.seen}, conn.Close, nil
+}
+
+func quick() backoff.Config {
+	config := backoff.DefaultConfig
+	config.BaseDelay, config.MaxDelay = 20*time.Millisecond, 100*time.Millisecond
+
+	return config
+}
+
+// shortFolder is a new folder whose path leaves room for a socket's in a conversation's folder.
+func shortFolder(t *testing.T) string {
+	t.Helper()
+	for {
+		folder := "/tmp/" + rand.Text()[:4]
+		err := os.Mkdir(folder, 0o700)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, os.RemoveAll(folder)) })
+
+		return folder
+	}
 }
 
 // bodySpec is the spec a place would write: the fake brain, a computer on the work folder and the host.
@@ -304,7 +372,7 @@ func (r *rig) bodySpec() []byte {
 	raw, err := protojson.Marshal(&bodyv1.Spec{
 		Name:  "example",
 		Kinds: brought,
-		Host:  &bodyv1.Host{To: "mind", From: "answers", TrustedSources: []string{"person"}},
+		Host:  &bodyv1.Host{To: "mind", From: "answers", TrustedSources: []string{"person", "garam"}},
 		Plugins: []*bodyv1.Plugin{
 			{Name: "mind", Program: &corev1.Program{Path: r.programs.conformance, Arguments: []string{"fake", "brain"}},
 				Remembers: true, Settings: brain},
@@ -318,48 +386,119 @@ func (r *rig) bodySpec() []byte {
 	return raw
 }
 
-// startBody starts a body on the body's folder; r.stop ends it, and with it all that it started.
-func (r *rig) startBody() {
-	r.t.Helper()
-	command := exec.Command(r.programs.conformance, "body", "--core", r.programs.core, "--dir", r.folder)
-	var said bytes.Buffer
-	command.Stderr = &said
+// hold runs a body without a box on the folder that is open, as cmd/body-hold runs Adam's core and launcher.
+type hold struct {
+	t        *testing.T
+	programs programs
+	folder   string
+	mu       sync.Mutex
+	running  string
+	end      func()
+	// paused is whether no body runs, whatever is open.
+	paused bool
+	// starts is the folders a body was started on, in order.
+	starts []string
+}
+
+func holdBody(t *testing.T, programs programs, folder string) *hold {
+	t.Helper()
+	h := &hold{t: t, programs: programs, folder: folder}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ctx.Err() == nil {
+			h.follow()
+			time.Sleep(10 * time.Millisecond)
+		}
+		h.stop()
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	return h
+}
+
+func (h *hold) follow() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	open, err := conversationfolder.Current(h.folder)
+	if err != nil {
+		open = ""
+	}
+	if h.running != "" && h.running != open {
+		h.end()
+		h.running = ""
+	}
+	if h.running != "" || open == "" || h.paused {
+		return
+	}
+	command := exec.Command(h.programs.conformance, "body", "--core", h.programs.core, "--dir", filepath.Join(h.folder, open))
+	command.Stderr = os.Stderr
 	command.WaitDelay = time.Second
-	require.NoError(r.t, command.Start())
+	if err := command.Start(); err != nil {
+		h.t.Errorf("start a body: %v", err)
+		return
+	}
 	ended := make(chan struct{})
 	go func() {
 		_ = command.Wait()
 		close(ended)
 	}()
-	var once sync.Once
-	r.stop = func() {
-		once.Do(func() {
+	h.running, h.starts = open, append(h.starts, open)
+	h.end = func() {
+		_ = command.Process.Signal(syscall.SIGTERM)
+		select {
+		case <-ended:
+		case <-time.After(5 * time.Second):
 			_ = command.Process.Kill()
 			<-ended
-		})
-	}
-	r.t.Cleanup(r.stop)
-	require.Eventually(r.t, func() bool {
-		conn, err := net.Dial("unix", filepath.Join(r.folder, "body.sock"))
-		if err == nil {
-			_ = conn.Close()
 		}
-
-		return err == nil
-	}, 10*time.Second, 10*time.Millisecond, "the body does not listen: %s", &said)
+	}
 }
 
-func (r *rig) adapter() *bodyadapter.Adapter { return bodyadapter.New(r.config) }
+// stop ends the body, and with it all that it started, until start.
+func (h *hold) stop() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.paused = true
+	if h.running != "" {
+		h.end()
+		h.running = ""
+	}
+}
+
+func (h *hold) start() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.paused = false
+}
+
+// started is the folders a body was started on, in order.
+func (h *hold) started() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return append([]string(nil), h.starts...)
+}
+
+func (r *rig) adapter() *bodyadapter.Adapter {
+	r.t.Helper()
+	adapter, err := bodyadapter.New(r.config)
+	require.NoError(r.t, err)
+
+	return adapter
+}
 
 // configured is the spec the adapter last configured the body with.
 func (r *rig) configured() *bodyv1.Spec {
 	r.t.Helper()
-	body, ok := r.config.Body.(*watched)
-	require.True(r.t, ok)
-	body.mu.Lock()
-	defer body.mu.Unlock()
+	r.seen.mu.Lock()
+	defer r.seen.mu.Unlock()
 	spec := &bodyv1.Spec{}
-	require.NoError(r.t, proto.Unmarshal(body.spec, spec))
+	require.NoError(r.t, proto.Unmarshal(r.seen.spec, spec))
 
 	return spec
 }

@@ -2,11 +2,13 @@ package bodyworkspace_test
 
 import (
 	"context"
+	"crypto/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bodyadapter"
+	"github.com/garamsh/garam/bot/internal/conversationfolder"
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
 )
 
@@ -46,14 +49,14 @@ func TestAdamsCoreTakesTheSpecOfABodysPod(t *testing.T) {
 			_, _, err := c.Create(t.Context(), workspace, hostSpec)
 			require.NoError(t, err)
 			spec := adapterSpec(t, c)
-			body := startCore(t, core, spec)
+			folder := startBody(t, core, spec)
 
-			outcome, reason := turn(t, body, spec)
+			outcome, reason := turn(t, folder, spec)
 
 			assert.Equal(t, agent.OutcomeFailed, outcome)
 			assert.Equal(t, "the body's connection to the computer was not there within 1s, so the turn was "+
 				"not given to the model", reason)
-			status, err := body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
+			status, err := openCore(t, folder).GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
 			require.NoError(t, err)
 			assert.Equal(t, uint64(1), status.GetStatus().GetRevision())
 		})
@@ -74,17 +77,16 @@ func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
 	spec.Plugins = slices.DeleteFunc(spec.Plugins, func(p *bodyv1.Plugin) bool { return !p.GetRemembers() })
 	// The adapter would wait for the part for the host, which joins by a wrapper alone.
 	spec.Host.From = ""
-	body := startCore(t, core, spec)
-	adapter := bodyadapter.New(bodyadapter.Config{
-		Body: body, Spec: spec, StateFile: filepath.Join(t.TempDir(), "adapter.json"),
-	})
+	folder := startBody(t, core, spec)
+	adapter, err := bodyadapter.New(bodyadapter.Config{Folder: folder, Connect: connect, Computer: noComputer{}, Spec: spec})
+	require.NoError(t, err)
 	session, err := adapter.Start(agent.SessionSpec{Model: agent.Model{Name: "model-1"}, Home: &agent.Home{}})
 	require.NoError(t, err)
 	running, stop := context.WithCancel(t.Context())
 	ended := make(chan string, 1)
 	go func() {
 		_, reason := session.Run(running, agent.TaskRequest{
-			ID: "one", Conversation: "conversation-of-the-tester", Input: []agent.Input{{Text: "hello"}},
+			ID: "one", Conversation: "conversation-of-the-tester", Input: []agent.Input{{Text: "hello", Origin: agent.OriginPerson}},
 		}, func(agent.Event) {})
 		ended <- reason
 	}()
@@ -99,6 +101,10 @@ func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
 			t.Fatal("the core has heard nothing")
 		case <-time.After(50 * time.Millisecond):
 		}
+		if open, err := conversationfolder.Current(folder); err != nil || open == "" {
+			continue
+		}
+		body := openCore(t, folder)
 		status, err := body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
 		if err == nil && status.GetStatus().GetRevision() > 0 && slices.Contains(heard(t, body), "hello") {
 			break
@@ -111,9 +117,11 @@ func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the turn did not end")
 	}
-	assert.Equal(t, []string{"hello"}, heard(t, body))
+	assert.Equal(t, []string{"hello"}, heard(t, openCore(t, folder)))
+	open, err := conversationfolder.Current(folder)
+	require.NoError(t, err)
 	require.NoError(t, session.Forget(t.Context(), "conversation-of-the-tester"))
-	assert.Empty(t, heard(t, body))
+	assert.NoDirExists(t, filepath.Join(folder, open))
 }
 
 // TestAdamsCoreRefusesTheVolumeOfAnOldBody starts the core on a volume that holds a body of the v0.1
@@ -202,47 +210,116 @@ func adapterSpec(t *testing.T, c *cluster) *bodyv1.Spec {
 	return nil
 }
 
-// startCore starts the launcher of a Pod and the core over a new folder, and returns a client of the
-// core. The launcher has the folder of a container for each plugin of spec, and no wrapper comes
-// to one.
-func startCore(t *testing.T, core string, spec *bodyv1.Spec) bodyv1.BodyServiceClient {
+// startBody makes a body's folder and runs the launcher of a Pod and the core on the conversation that is
+// open in it, one conversation at a time. The launcher has the folder of a container for each plugin of
+// spec, and no wrapper comes to one.
+func startBody(t *testing.T, core string, spec *bodyv1.Spec) string {
 	t.Helper()
 	launcher := adamProgramOf(t, "ADAM_LAUNCHER")
 	// A socket's path has no room for t.TempDir's.
-	folder, err := os.MkdirTemp("", "core")
-	require.NoError(t, err)
+	folder := "/tmp/" + rand.Text()[:4]
+	require.NoError(t, os.Mkdir(folder, 0o700))
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(folder)) })
-	wrappers := filepath.Join(folder, "wrappers")
+	wrappers := folder + "w"
 	require.NoError(t, os.Mkdir(wrappers, 0o700))
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(wrappers)) })
 	for _, plugin := range spec.GetPlugins() {
 		require.NoError(t, os.Mkdir(filepath.Join(wrappers, plugin.GetName()), 0o700))
 	}
-	start := func(program string, args ...string) {
-		run := exec.CommandContext(t.Context(), program, args...)
-		run.Stdout, run.Stderr = os.Stderr, os.Stderr
-		require.NoError(t, run.Start())
-		t.Cleanup(func() { _ = run.Wait() })
-	}
-	start(launcher, "--dir", folder, "--wrappers", wrappers)
-	require.Eventually(t, func() bool {
-		_, err := os.Stat(filepath.Join(folder, "launcher.sock"))
+	ctx, stop := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		for ; ctx.Err() == nil; time.Sleep(10 * time.Millisecond) {
+			open, err := conversationfolder.Current(folder)
+			if err != nil || open == "" {
+				continue
+			}
+			runBody(t, launcher, core, filepath.Join(folder, open), wrappers, func() bool {
+				now, err := conversationfolder.Current(folder)
 
-		return err == nil
-	}, 10*time.Second, 10*time.Millisecond, "the launcher does not listen")
-	start(core, folder)
-	conn, err := grpc.NewClient("unix://"+filepath.Join(folder, "body.sock"), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
+				return ctx.Err() == nil && err == nil && now == open
+			})
+		}
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-ended
+	})
 
-	return bodyv1.NewBodyServiceClient(conn)
+	return folder
 }
 
-// turn has the adapter give the core one turn, which configures it first, and returns how it ended.
-func turn(t *testing.T, body bodyv1.BodyServiceClient, spec *bodyv1.Spec) (agent.Outcome, string) {
+// runBody runs the launcher and the core on folder for as long as it is open.
+func runBody(t *testing.T, launcher, core, folder, wrappers string, open func() bool) {
+	start := func(program string, args ...string) (end func(), ok bool) {
+		run := exec.Command(program, args...)
+		run.Stdout, run.Stderr = os.Stderr, os.Stderr
+		if err := run.Start(); err != nil {
+			t.Errorf("start %s: %v", program, err)
+
+			return nil, false
+		}
+
+		return func() {
+			_ = run.Process.Signal(syscall.SIGTERM)
+			_ = run.Wait()
+		}, true
+	}
+	endLauncher, ok := start(launcher, "--dir", folder, "--wrappers", wrappers)
+	if !ok {
+		return
+	}
+	defer endLauncher()
+	for ; open(); time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(folder, "launcher.sock")); err == nil {
+			break
+		}
+	}
+	endCore, ok := start(core, "--dir", folder)
+	if !ok {
+		return
+	}
+	defer endCore()
+	for open() {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// openCore is a client of the core of the conversation that is open in folder.
+func openCore(t *testing.T, folder string) bodyv1.BodyServiceClient {
 	t.Helper()
-	adapter := bodyadapter.New(bodyadapter.Config{
-		Body: body, Spec: spec, StateFile: filepath.Join(t.TempDir(), "adapter.json"), ConnectWithin: time.Second,
+	open, err := conversationfolder.Current(folder)
+	require.NoError(t, err)
+	require.NotEmpty(t, open)
+	body, end, err := connect(filepath.Join(folder, open, "body.sock"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = end() })
+
+	return body
+}
+
+func connect(socket string) (bodyv1.BodyServiceClient, func() error, error) {
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return bodyv1.NewBodyServiceClient(conn), conn.Close, nil
+}
+
+// noComputer has no process to end.
+type noComputer struct{}
+
+func (noComputer) EndProcesses(context.Context) error { return nil }
+
+// turn has the adapter give the core one turn, which configures it first, and returns how it ended.
+func turn(t *testing.T, folder string, spec *bodyv1.Spec) (agent.Outcome, string) {
+	t.Helper()
+	adapter, err := bodyadapter.New(bodyadapter.Config{
+		Folder: folder, Connect: connect, Computer: noComputer{}, Spec: spec, ConnectWithin: time.Second,
 	})
+	require.NoError(t, err)
 	session, err := adapter.Start(agent.SessionSpec{
 		Bot:   agent.Bot{Name: "bot", GRN: "grn:garam:bot::acme:bot"},
 		Model: agent.Model{Name: "model-1"},
@@ -251,6 +328,6 @@ func turn(t *testing.T, body bodyv1.BodyServiceClient, spec *bodyv1.Spec) (agent
 	require.NoError(t, err)
 
 	return session.Run(t.Context(), agent.TaskRequest{
-		ID: "one", Conversation: "conversation-of-the-tester", Input: []agent.Input{{Text: "hello", From: "a person"}},
+		ID: "one", Conversation: "conversation-of-the-tester", Input: []agent.Input{{Text: "hello", From: "a person", Origin: agent.OriginPerson}},
 	}, func(agent.Event) {})
 }

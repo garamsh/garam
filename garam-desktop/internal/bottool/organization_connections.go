@@ -76,12 +76,6 @@ func WithCallTurns(keep func(ctx context.Context, bot, turn, call string) error)
 	return func(s *service) { s.keepCall = keep }
 }
 
-// connectionTools is the tools each bot had when last asked.
-type connectionTools struct {
-	mu   sync.Mutex
-	kept map[string]connected
-}
-
 // connected is the connections' tools of a bot, and whether it was in a
 // run.
 type connected struct {
@@ -89,51 +83,25 @@ type connected struct {
 	tools []hubtool.ConnectionTool
 }
 
-func (t *connectionTools) keep(bot string, had connected) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.kept == nil {
-		t.kept = map[string]connected{}
-	}
-	t.kept[bot] = had
-}
-
-// keepFirst keeps had of a bot that was not asked about meanwhile.
-func (t *connectionTools) keepFirst(bot string, had connected) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if _, ok := t.kept[bot]; ok {
-		return
-	}
-	if t.kept == nil {
-		t.kept = map[string]connected{}
-	}
-	t.kept[bot] = had
-}
-
-func (t *connectionTools) of(bot string) connected {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.kept[bot]
-}
-
-func (t *connectionTools) asked(bot string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	_, ok := t.kept[bot]
-	return ok
-}
-
 // Ready implements Service.
 func (s *service) Ready(ctx context.Context, bot string) (Lists, bool, error) {
-	if s.connections == nil {
+	if s.connections == nil && s.email == nil {
 		return Lists{}, false, nil
 	}
 	limited, err := s.isRestricted(ctx, bot)
 	if err != nil || !limited {
 		return Lists{}, false, err
 	}
-	err = s.askConnections(ctx, bot)
+	var connectionsUnread, emailUnread error
+	var asking sync.WaitGroup
+	if s.connections != nil {
+		asking.Go(func() { connectionsUnread = s.askConnections(ctx, bot) })
+	}
+	if s.email != nil {
+		asking.Go(func() { emailUnread = s.askEmail(ctx, bot) })
+	}
+	asking.Wait()
+	err = errors.Join(connectionsUnread, emailUnread)
 	return Lists{limited: map[string]bool{bot: true}, restricted: s.restrictedList}, true, err
 }
 
@@ -143,6 +111,9 @@ var readOnly = json.RawMessage(`{"readOnlyHint":true}`)
 // restrictedList is the list of a bot registered with an organization.
 func (s *service) restrictedList(bot string) []Tool {
 	list := restrictedTools()
+	for _, t := range hubtool.EmailTools(s.emailBoxes.of(bot)) {
+		list = append(list, Tool{Name: t.Name, Description: t.Description, Schema: t.Schema})
+	}
 	if s.workers != nil {
 		list = append(list, workerTools...)
 	}
@@ -167,58 +138,63 @@ func (s *service) restrictedList(bot string) []Tool {
 // askConnections keeps the tools bot has in the run that ctx names. Where
 // garam does not say, the ones it had stay.
 func (s *service) askConnections(ctx context.Context, bot string) error {
+	had, err := s.connectionsInRun(ctx, bot)
+	if err == nil {
+		s.connectionTools.keep(bot, had)
+	}
+	return err
+}
+
+// connectionsInRun is the tools bot has in the run that ctx names, none
+// in none.
+func (s *service) connectionsInRun(ctx context.Context, bot string) (connected, error) {
 	if botrun.Of(ctx) == "" {
-		s.connectionTools.keep(bot, connected{})
-		return nil
+		return connected{}, nil
 	}
 	tools, err := s.connections.Tools(ctx, bot)
 	if err != nil {
-		return fmt.Errorf("list the tools of the organization's connections: %w", err)
+		return connected{}, fmt.Errorf("list the tools of the organization's connections: %w", err)
 	}
-	s.connectionTools.keep(bot, connected{inRun: true, tools: tools})
-	return nil
+	return connected{inRun: true, tools: tools}, nil
 }
 
 // resumeWithin is how long the lists wait for the tools of the runs that
 // were going on when the app began.
 const resumeWithin = 5 * time.Second
 
-// resumeConnections keeps the tools each of bots has in the run it is
-// in, where it was asked about none since the app began: its turn may be
+// resume keeps the tools each of bots has in the run it is in, where it was asked about none since the app began: its turn may be
 // one the app before this one gave it. Where garam does not say in time,
 // the bot is asked about again with the next lists.
-func (s *service) resumeConnections(ctx context.Context, bots map[string]bool) {
-	if s.connections == nil || s.inHand == nil {
+func (s *service) resume(ctx context.Context, bots map[string]bool) {
+	if s.inHand == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, resumeWithin)
 	defer cancel()
 	var asking sync.WaitGroup
 	for bot := range bots {
-		if s.connectionTools.asked(bot) {
-			continue
+		if s.connections != nil && !s.connectionTools.asked(bot) {
+			asking.Go(func() { resumed(ctx, s, bot, &s.connectionTools, s.connectionsInRun) })
 		}
-		asking.Go(func() {
-			had, err := s.connectionsInHand(ctx, bot)
-			if err != nil {
-				slog.WarnContext(ctx, "the bot's tools in the run it is in are not known", "bot", bot, "error", err)
-				return
-			}
-			s.connectionTools.keepFirst(bot, had)
-		})
+		if s.email != nil && !s.emailBoxes.asked(bot) {
+			asking.Go(func() { resumed(ctx, s, bot, &s.emailBoxes, s.emailInRun) })
+		}
 	}
 	asking.Wait()
 }
 
-// connectionsInHand is the tools bot has in the run it is in, none where
-// it is in none.
-func (s *service) connectionsInHand(ctx context.Context, bot string) (connected, error) {
-	ctx, err := s.inHand(ctx, bot)
-	if err != nil || botrun.Of(ctx) == "" {
-		return connected{}, err
+// resumed keeps first what ask answers of the run bot is in.
+func resumed[T any](ctx context.Context, s *service, bot string, kept *perBot[T], ask func(context.Context, string) (T, error)) {
+	in, err := s.inHand(ctx, bot)
+	var had T
+	if err == nil {
+		had, err = ask(in, bot)
 	}
-	tools, err := s.connections.Tools(ctx, bot)
-	return connected{inRun: true, tools: tools}, err
+	if err != nil {
+		slog.WarnContext(ctx, "the bot's tools in the run it is in are not known", "bot", bot, "error", err)
+		return
+	}
+	kept.keepFirst(bot, had)
 }
 
 // connectionTool is the tool bot calls by name. One that is not kept is

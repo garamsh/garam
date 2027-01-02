@@ -58,6 +58,7 @@ const _googleServices =
 /// Adds what every build holds.
 void registerLicences() {
   addLicenceFile(const ['Pretendard'], 'assets/fonts/OFL.txt');
+  addLicenceFile(const ['Lucide'], 'assets/licenses/lucide.txt');
   switch (defaultTargetPlatform) {
     case TargetPlatform.iOS:
       addApacheLicences(iosLibraries);

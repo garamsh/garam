@@ -16,7 +16,7 @@ import (
 func settings() bodyworkspace.PolicySettings {
 	return bodyworkspace.PolicySettings{
 		Name: policyName, Connector: "system:serviceaccount:release:connector", Bodies: bodies, Sandboxes: sandboxes,
-		Prefix: "w0123456789ab-", Audience: "sandbox-node-api", AdamImage: adamImage, AdapterImage: adapterImage,
+		Prefix: "w0123456789ab-", Audience: "sandbox-node-api", Image: bodyImage,
 		Routes: map[string]bodyworkspace.Route{
 			"anthropic": {Secret: "anthropic-key-1", EgressPolicy: "model-anthropic"},
 		},

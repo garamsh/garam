@@ -212,7 +212,7 @@ func TestToolProxyRoots_AreCopiedOnlyWhereBodiesAreOn(t *testing.T) {
 	assert.Empty(t, data())
 
 	o.bodies = bodiesOptions{
-		namespace: "bodies", adamImage: "adam", adapterImage: "adapter", routes: "[]", policyHash: "hash",
+		namespace: "bodies", image: "body", routes: "[]", policyHash: "hash",
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error)

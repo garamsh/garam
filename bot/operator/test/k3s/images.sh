@@ -2,7 +2,7 @@
 # images.sh builds every image of the commit under test and the stand-ins, pushes them to the node's own
 # registry, and writes each by digest to <out>, a file of NAME=<repository>:<tag>@sha256:<digest> lines.
 # Nothing of garam's is pulled from a registry. It also makes the test's CA, which the fake chat and model
-# are certified by, and lays it on the released Adam.
+# are certified by, and lays it on the image of a body.
 #
 #   images.sh <out>
 set -euo pipefail
@@ -13,8 +13,6 @@ out=${1:?usage: images.sh <out>}
 # One manifest for each image, with no attestation beside it.
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 here=$bot/operator/test/k3s
-# shellcheck source=versions.env
-. "$here/versions.env"
 
 pki=/var/lib/k3s-test/pki
 mkdir -p "$pki"
@@ -39,8 +37,8 @@ build() {
   push "$1" "$ref"
 }
 
-# trust NAME TAG RELEASED pushes RELEASED, an image by digest, with the test's CA added to its system roots,
-# and fails where anything else differs: the layers are the released ones and one more.
+# trust NAME TAG IMAGE pushes IMAGE, an image by digest, with the test's CA added to its system roots,
+# and fails where anything else differs: the layers are the given ones and one more.
 trust() {
   local dir ref=registry.test:5443/$1:$2 container layers='{{range .RootFS.Layers}}{{println .}}{{end}}'
   dir=$(mktemp -d)
@@ -65,8 +63,8 @@ build tool-proxy operator/build/tool-proxy.Dockerfile
 build runtime build/runtime.Dockerfile
 build workspacefile build/workspacefile.Dockerfile
 build claude-code build/claude-code.Dockerfile
-build body-adapter build/body-adapter.Dockerfile
+build body-as-built build/body-adapter.Dockerfile
 build peers operator/test/e2e/connector/peers.Dockerfile
 build fakes operator/test/k3s/fakes/Dockerfile "$here/fakes"
 # The brain of a body ends its TLS at the model's API, which the test's CA certifies.
-trust adam "$ADAM_RELEASE" "$ADAM_IMAGE"
+trust body-adapter k3s "$(sed -n 's/^BODY_AS_BUILT=//p' "$out")"

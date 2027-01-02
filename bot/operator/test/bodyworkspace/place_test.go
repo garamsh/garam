@@ -34,8 +34,7 @@ import (
 )
 
 const (
-	adamImage    = "registry.example/adam@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-	adapterImage = "registry.example/adapter@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	bodyImage    = "registry.example/body@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	prefix       = "w0123456789ab-"
 	audience     = "sandbox-node-api"
 	firstRoute   = "first"
@@ -146,13 +145,13 @@ func newPlace(t *testing.T) *place {
 	}
 	text, hash, err := bodyworkspace.RenderPolicy(bodyworkspace.PolicySettings{
 		Name: p.policy, Connector: user, Bodies: p.bodies, Sandboxes: p.sandboxes, Prefix: prefix, Audience: audience,
-		AdamImage: adamImage, AdapterImage: adapterImage, Routes: routes,
+		Image: bodyImage, Routes: routes,
 	})
 	require.NoError(t, err)
 	p.hash = hash
 	p.Provider, err = bodyworkspace.New(bodyworkspace.Config{
 		Rest: asConnector, Computers: newComputers(), Bodies: p, Namespace: p.bodies, ComputerNamespace: p.sandboxes,
-		AdamImage: adamImage, AdapterImage: adapterImage, Routes: routes, Policy: p.policy, PolicyHash: hash,
+		Image: bodyImage, Routes: routes, Policy: p.policy, PolicyHash: hash,
 		Log:          slog.New(slog.NewJSONHandler(&p.log, nil)),
 		NodeSelector: map[string]string{"example/gateway": "true"},
 	})
@@ -238,7 +237,7 @@ func (p *place) awaitProbe(t *testing.T, what string, holds func(error) bool) {
 func (p *place) body(t *testing.T) *corev1.Pod {
 	t.Helper()
 	_, _, err := p.Create(t.Context(), workspace, v1alpha1.Spec{
-		Image:     adamImage,
+		Image:     bodyImage,
 		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30},
 		Ports:     []uint16{7700},
 	})

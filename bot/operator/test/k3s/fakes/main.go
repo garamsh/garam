@@ -26,7 +26,8 @@ const (
 	longPoll = 10 * time.Second
 	// modelPath is the one path the model answers at: its basePath, /api, before the API's own.
 	modelPath = "/api/v1/messages"
-	// conversation is the one conversation every turn is of, as garam names the one of a person and a bot.
+	// conversation is the one a turn is of where the test names no other, as garam names one of a person and
+	// a bot.
 	conversation = "conversation-of-the-tester"
 	// command is what a turn writes before a command the model is to have run.
 	command = "run-command: "
@@ -39,11 +40,13 @@ const (
 
 // turn is one message of the tester, and what the Bot answered it.
 type turn struct {
-	ID    string          `json:"id"`
-	Body  string          `json:"body"`
-	Reply json.RawMessage `json:"reply,omitempty"`
-	outs  int
-	until time.Time
+	ID   string `json:"id"`
+	Body string `json:"body"`
+	// Conversation is the one the turn is of.
+	Conversation string          `json:"conversation"`
+	Reply        json.RawMessage `json:"reply,omitempty"`
+	outs         int
+	until        time.Time
 }
 
 // call is one request the model was sent. It holds no header's value.
@@ -87,8 +90,8 @@ func main() {
 	log.Fatal((&http.Server{Addr: *listen, Handler: f, ReadHeaderTimeout: lease}).ListenAndServeTLS(*cert, *key))
 }
 
-// control serves POST /say, whose body is a message of the tester, GET /seen, and POST and DELETE
-// /refuse, between which the model refuses its key.
+// control serves POST /say, whose body is a message of the tester in the conversation the query names,
+// GET /seen, and POST and DELETE /refuse, between which the model refuses its key.
 func (f *fakes) control() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /say", func(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +102,10 @@ func (f *fakes) control() http.Handler {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		t := &turn{ID: fmt.Sprintf("turn-%d", len(f.turns)+1), Body: string(body)}
+		t := &turn{ID: fmt.Sprintf("turn-%d", len(f.turns)+1), Body: string(body), Conversation: conversation}
+		if named := r.URL.Query().Get("conversation"); named != "" {
+			t.Conversation = named
+		}
 		f.turns = append(f.turns, t)
 		_, _ = io.WriteString(w, t.ID)
 	})
@@ -159,7 +165,7 @@ func (f *fakes) poll(w http.ResponseWriter, r *http.Request) {
 				"cursor": fmt.Sprintf("%s-%d", t.ID, t.outs),
 				// A run's name is letters, digits and '-', as the connector takes it.
 				"turn": map[string]any{
-					"id": t.ID, "sender": "tester", "contextId": conversation, "body": t.Body,
+					"id": t.ID, "sender": "tester", "contextId": t.Conversation, "body": t.Body,
 					"run": fmt.Sprintf("%s-%d", t.ID, t.outs),
 				},
 			})

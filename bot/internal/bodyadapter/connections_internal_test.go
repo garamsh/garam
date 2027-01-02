@@ -17,7 +17,8 @@ func TestAdapter_NamesTheConnectionsThatHaveNotJoined(t *testing.T) {
 		{"name":"tools-0","settings":{"url":"https://tools.example/tools/hub"}},
 		{"name":"tools-1","settings":{"url":"https://tools.example/tools/docs"}}]}`)
 	require.NoError(t, err)
-	a := New(Config{Spec: spec})
+	a, err := New(Config{Spec: spec})
+	require.NoError(t, err)
 	reachable := []*corev1.Device{{Reachable: true}}
 
 	computer, answers, tools := a.missing(&bodyv1.Status{})

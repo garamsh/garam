@@ -23,6 +23,10 @@ type Participants interface {
 	Resolve(ctx context.Context, id string) (participant.Participant, error)
 }
 
+// DropOfChat drops what is kept of a chat of bot's beside its messages,
+// as far as it was there by until.
+type DropOfChat func(ctx context.Context, bot, chat string, until time.Time) error
+
 // Service is what the hub does with messages.
 type Service interface {
 	WorkerTurns
@@ -81,6 +85,9 @@ type Service interface {
 	// InHandOf answers the message of bot's task in hand, and whether
 	// it has one.
 	InHandOf(ctx context.Context, bot string) (Message, bool, error)
+	// AllInHandOf answers the messages of all of bot's tasks in hand,
+	// of which it has one in each lane.
+	AllInHandOf(ctx context.Context, bot string) ([]Message, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -258,6 +265,17 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
+	// EndDeletion says that the deletion of chat, which DeleteChat
+	// answered, took everything that goes with it. Until then
+	// ResumeDeletions finishes it.
+	EndDeletion(ctx context.Context, chat string) error
+	// ResumeDeletions finishes the deletions that were cut off and are due,
+	// dropping by drop what goes with each chat. One that fails is due
+	// again after a wait that grows.
+	ResumeDeletions(ctx context.Context, drop DropOfChat) error
+	// TakeLeft answers what the deletions ResumeDeletions finished left of
+	// bot's chats, once.
+	TakeLeft(ctx context.Context, bot string) (Deletion, error)
 	// StopAsked says whether a person asked to stop the work of the turn
 	// id.
 	StopAsked(ctx context.Context, id string) (bool, error)
@@ -692,6 +710,19 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
 	running, ok, err := s.repository.Running(ctx, bot)
 	return running.Message, ok, err
+}
+
+// AllInHandOf implements Service.
+func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error) {
+	running, err := s.repository.AllRunning(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Message, len(running))
+	for i, one := range running {
+		all[i] = one.Message
+	}
+	return all, nil
 }
 
 // OwnersChat implements Service.

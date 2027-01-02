@@ -278,6 +278,11 @@ func (r *Repository) Running(ctx context.Context, bot string) (message.Task, boo
 	return all[0], true, nil
 }
 
+// AllRunning implements message.Repository.
+func (r *Repository) AllRunning(ctx context.Context, bot string) ([]message.Task, error) {
+	return r.tasks(ctx, "t.bot = ? AND (t.state = 'given' OR "+head+")", bot)
+}
+
 // Unended implements message.Repository.
 func (r *Repository) Unended(ctx context.Context, automation string) (bool, error) {
 	n, err := r.count(ctx,

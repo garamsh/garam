@@ -640,6 +640,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		},
 	}, parts.Now)
 	asking.service = cards
+	go finishDeletions(ctx, messages.ResumeDeletions, cards.ForgetChat, deletionCheck)
 	var taskWakes *bottool.TaskWakes
 	if parts.TaskRecords != nil {
 		taskWakes = bottool.NewTaskWakes(parts.TaskRecords, messages, cards.Answered)

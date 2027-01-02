@@ -346,12 +346,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **Which bots leave this PC is decided in one place,**
     `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
     commands are isolated. Every read and every write goes through what
-    it answered, which a test holds. A device knows a bot and its chat
-    by a random ID and by numbers of its own without gaps, so it is not
-    told that there is another. A bot that is no longer shown is one
+    it answered, which a test holds. A device knows each bot and each
+    chat by a random ID and by numbers of its own without gaps, so it is
+    not told that there is another. A bot that is no longer shown is one
     that never was, and each device that was told of it is told to
-    delete it until it says that it did. Its receipts that wait are
-    taken back.
+    delete it until it says that it did; so is a chat that is no more.
+    Its receipts that wait are taken back.
+  - **What a device says to a chat goes into that chat or into none.**
+    Words that name a bot alone are for its first chat.
+    A view says which chats are further ones, so another PC, which shows
+    one chat of a bot, shows the first.
+  - **A chat's name is told as what was said in it is,** since it says
+    that: a device is given it where the bot was shown as it was given
+    and it names no hidden bot, and else the bot's name.
   - **What was said while a bot was not shown stays here,** also once it
     is shown again: a device is given one line in its place, and nothing
     of it is a chat's last message, counted as unread or named as what
@@ -1882,6 +1889,17 @@ organization's call into the chat that asked for it. The app's service
 begins, sends in, reads, names, archives and deletes one chat of a bot,
 and deleting it drops that chat's questions alone. The page calls none
 of it for a further chat, and the hub refuses to begin one.
+
+Deleting a bot with its conversations deletes every chat of it, and
+keeping them archives every one. A deletion takes what the chat held
+when it was asked for, and what bots write in the turns of those
+messages, however late. What else is said in it after that stays and
+begins a new record at the engine. The hub keeps the deletion until
+the chat's messages, cards and held sends are gone. One that was cut off
+is always finished, within the same bounds, and one that then fails is
+tried again after waits that grow. What the finished one left at the
+engine, the bot's chat says once. A deletion that answered with a
+failure is the owner's to ask again (ADR-0413 §Errata).
 
 The tools for workers are wired and switched on for no bot:
 `internal/app/` passes them what keeps and runs workers only where its

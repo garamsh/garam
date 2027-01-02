@@ -490,7 +490,7 @@ func (s *service) beginSaid(ctx context.Context, d device, message string) error
 		if peer.Marks.Through < said.Number && said.Message != message {
 			continue
 		}
-		if held[said.Bot] {
+		if held[said.Chat] {
 			continue
 		}
 		err = v.write(ctx, said.Words)
@@ -498,7 +498,7 @@ func (s *service) beginSaid(ctx context.Context, d device, message string) error
 		switch {
 		case err != nil && unsure(err):
 			s.log.InfoContext(ctx, "words from another device wait", "err", err)
-			held[said.Bot] = true
+			held[said.Chat] = true
 			continue
 		case err != nil:
 			s.log.WarnContext(ctx, "words from another device were not taken", "err", err)

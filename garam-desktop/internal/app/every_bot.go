@@ -133,6 +133,9 @@ func (e EveryBot) names(ctx context.Context, reached bool) ([]string, error) {
 // chat, which is archived, and the secrets it was given.
 func (e EveryBot) end(ctx context.Context, name string, reached bool) error {
 	if e.places.chats != nil {
+		if _, err := endFurtherChats(ctx, e.places.chats, name, false); err != nil {
+			return err
+		}
 		archived := true
 		if err := e.places.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived}); err != nil {
 			return err

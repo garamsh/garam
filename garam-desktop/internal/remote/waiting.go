@@ -62,24 +62,25 @@ func (v served) waits(ctx context.Context) (map[string]bool, error) {
 
 // told are the entries of those of all that a device may be told of.
 func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
-	turns := map[string][]string{}
+	turns := map[ChatRef][]string{}
 	all = slices.DeleteFunc(all, func(one Waiting) bool {
 		if v.has(one.Bot) != nil || slices.ContainsFunc(one.Also, func(bot string) bool { return v.hidden[bot] }) {
 			return true
 		}
 		if one.Turn != "" {
-			turns[one.Bot] = append(turns[one.Bot], one.Turn)
+			of := ChatRef{ID: one.Chat, Bot: one.Bot}
+			turns[of] = append(turns[of], one.Turn)
 		}
 		return false
 	})
 	shown := map[string]bool{}
-	for bot, ids := range turns {
-		found, err := v.messages(ctx, bot, ids)
+	for of, ids := range turns {
+		found, err := v.messages(ctx, of, ids)
 		if err != nil {
 			return nil, err
 		}
 		for id, m := range found {
-			is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at)
+			is, _ := stands(v.names.Spans[of.Bot], m.Place, m.At, v.at)
 			shown[id] = is == standsShown
 		}
 	}
@@ -113,8 +114,8 @@ func (v served) card(ctx context.Context, id string) (entry, error) {
 	if at := slices.IndexFunc(open, is); at >= 0 {
 		return open[at], nil
 	}
-	for _, bot := range v.bots {
-		all, err := v.hub.Cards(ctx, bot.ID)
+	for _, chat := range v.chats {
+		all, err := v.hub.Cards(ctx, chat.ID)
 		if err != nil {
 			return entry{}, err
 		}
@@ -154,9 +155,7 @@ func (v served) entry(one Waiting) entry {
 	if at := slices.IndexFunc(v.bots, func(b Bot) bool { return b.ID == one.Bot }); at >= 0 {
 		data.Space = v.bots[at].Space
 	}
-	if one.InChat {
-		data.Chat = v.names.Chat[one.Bot]
-	}
+	data.Chat = v.names.Chat[one.Chat]
 	all := len(one.Buttons) <= entryFacts && len(one.Facts) <= entryFacts
 	short := func(s string, size int) string {
 		text, whole := cut(conceal(s), size)

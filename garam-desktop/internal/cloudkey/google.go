@@ -52,7 +52,8 @@ func (c googleCredentials) googles() bool {
 	}
 	addresses := []string{c.TokenURI, c.TokenURL, c.Impersonation}
 	if s := c.Source; s != nil {
-		// A command, and what AWS's metadata says, are no address of Google's.
+		// A command, and what AWS's metadata says, are no address of
+		// Google's.
 		if s.Executable != nil || s.Certificate != nil || s.Environment != "" {
 			return false
 		}
@@ -66,7 +67,8 @@ func (c googleCredentials) googles() bool {
 	return c.From == nil || c.From.googles()
 }
 
-// isGoogle reports whether address is an https one of a host of Google's.
+// isGoogle reports whether address is an https one of a host of
+// Google's.
 func isGoogle(address string) bool {
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" || u.User != nil {
@@ -76,9 +78,9 @@ func isGoogle(address string) bool {
 	return host == "accounts.google.com" || strings.HasSuffix(host, ".googleapis.com")
 }
 
-// googleFile is the file of Google credentials a key is made of: the one
-// named, and where none is the one `gcloud auth application-default login`
-// writes in home.
+// googleFile is the file of Google credentials a key is made of: the
+// one named, and where none is the one `gcloud auth application-default
+// login` writes in home.
 func (k *Keys) googleFile(home, named string) string {
 	if named != "" {
 		return named

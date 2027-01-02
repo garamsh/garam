@@ -66,6 +66,8 @@ import (
 	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
 )
 
 // Hub is the hub's services as the app wires them (ADR-0219): the one
@@ -184,9 +186,9 @@ type HubParts struct {
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
 	Values secret.Keyring
-	// Foundry reads the Microsoft Foundry resource the owner's settings of
-	// Claude Code name (FoundryOf); nil has none.
-	Foundry func() (*secret.FoundrySettings, error)
+	// Cloud reads the cloud the owner's settings of Claude Code name
+	// (CloudOf); nil has none.
+	Cloud func() (*secret.CloudSettings, error)
 	// Sites carries the requests bots send with a secret. Where it is nil
 	// they go to the addresses Hub.Addresses allows alone.
 	Sites http.RoundTripper
@@ -373,6 +375,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
+		// What the owner says of a worker names one of the bot's own.
+		// Nothing here tells a lead how a turn ended, which is the
+		// Teller's Run.
+		message.WithWorkers(worker.NewTeller(workersqlite.New(db), nil)),
 		message.WithGivenWaiting(func(bot string) (waits bool, lateSince time.Time) {
 			if given == nil {
 				return false, time.Time{}
@@ -519,7 +525,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
-			secret.WithFoundry(parts.Foundry),
+			secret.WithCloud(parts.Cloud),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
@@ -735,7 +741,7 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.Permits(ctx, m.Automation, tool)
+	return a.automations.AllowsTool(ctx, m.Automation, tool)
 }
 
 // PermitsConnector is Permits of any tool of a connector.
@@ -750,7 +756,7 @@ func (a automationTasks) PermitsConnector(ctx context.Context, task, connector s
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.PermitsConnector(ctx, m.Automation, connector)
+	return a.automations.AllowsConnector(ctx, m.Automation, connector)
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, which

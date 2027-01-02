@@ -3,7 +3,9 @@ package account_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -114,4 +116,100 @@ func TestBotComments_NoticesKeepWhatWaitsForTheBot(t *testing.T) {
 	require.Len(t, out, 50)
 	assert.True(t, more)
 	assert.Equal(t, "turn", out[49].ID)
+}
+
+// noticeCoveredBy is every string of a row that a bot reads.
+var noticeCoveredBy = map[string]string{
+	"Notice.ID": garams, "Notice.Kind": garams, "Notice.What": garams, "Notice.Link": garams, "Notice.Task": garams,
+	"Notice.Page": garams, "Notice.Comment": garams, "Notice.Thread": garams, "Notice.Standing": garams,
+	"Notice.Title": byRow, "Notice.Line": byRow,
+	"CommentPerson.ID": garams, "CommentPerson.Name": byMembers,
+	// A row of an organization's has none of these.
+	"Notice.Share": garams, "Notice.LineBy": garams,
+	"BotLook.Head": garams, "BotLook.Face": garams, "BotLook.Color": garams, "BotLook.Tool": garams,
+}
+
+const byRow = "the mark of the row"
+
+// TestBotComments_EveryStringOfANoticeIsCovered holds that a field a row
+// gains is decided here before a bot reads it unmarked.
+func TestBotComments_EveryStringOfANoticeIsCovered(t *testing.T) {
+	made := map[string]bool{}
+	stringsIn(reflect.TypeFor[bottool.Notice](), made)
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(noticeCoveredBy)), slices.Collect(maps.Keys(made)),
+		"say what covers each string of a row")
+
+	row := taskRow("n1", "none", "in_org")
+	row["title"], row["line"], row["from"].(map[string]any)["name"] = "words of a title", "words of a line", "words of a name"
+	row["orgName"], row["outside"] = "words of an organization", false
+	row["ask"] = map[string]any{"text": "words of a question", "buttons": []any{}}
+	out, _, _ := notices(t, &inboxGaram{pages: [][]any{{row}}}, "")
+	got := map[string]bool{}
+	wordsIn(reflect.ValueOf(out), "", got)
+	want := map[string]bool{}
+	for field, by := range noticeCoveredBy {
+		if by == byRow {
+			want[field] = true
+		}
+	}
+	assert.Equal(t, want, got)
+}
+
+// TestBotComments_ANoticeIsOutsideWhereGaramSaysSoOrSaysNothing holds
+// that only a row garam says holds no outside words bears no mark, and
+// one that holds nobody's words.
+func TestBotComments_ANoticeIsOutsideWhereGaramSaysSoOrSaysNothing(t *testing.T) {
+	for name, mark := range map[string]func(map[string]any){
+		"false":  func(row map[string]any) { row["outside"] = false },
+		"true":   func(row map[string]any) { row["outside"] = true },
+		"null":   func(row map[string]any) { row["outside"] = nil },
+		"absent": func(map[string]any) {},
+	} {
+		for words, hold := range map[string]func(map[string]any){
+			"title": func(row map[string]any) { row["title"] = "Plan" },
+			"line":  func(row map[string]any) { row["line"] = "Now?" },
+			"from":  func(row map[string]any) { row["from"] = person(kimGRN, "Kim", false) },
+			"none":  func(map[string]any) {},
+		} {
+			t.Run(words+" "+name, func(t *testing.T) {
+				t.Parallel()
+				row := taskRow("n1", "none", "in_org")
+				delete(row, "from")
+				hold(row)
+				mark(row)
+
+				out, _, _ := notices(t, &inboxGaram{pages: [][]any{{row}}}, "")
+
+				require.Len(t, out, 1)
+				assert.Equal(t, name != "false" && words != "none", out[0].Outside)
+			})
+		}
+	}
+}
+
+// TestBotComments_ANoticeNamesMembersAlone holds that a row's sender is
+// called as the list of members has them, and by no name where they are
+// on none.
+func TestBotComments_ANoticeNamesMembersAlone(t *testing.T) {
+	for name, c := range map[string]struct{ id, standing, want, stands string }{
+		"a member":                  {kimGRN, "in_org", "Kim", "in_org"},
+		"one who left":              {goneGRN, "out_of_org", nameLeftOut, "out_of_org"},
+		"one who left just now":     {goneGRN, "in_org", nameLeftOut, "unknown"},
+		"a bot of the organization": {"grn:acme/iam/bot/reg-1", "in_org", "words of a name", "in_org"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			row := taskRow("n1", "none", c.standing)
+			row["from"].(map[string]any)["id"], row["from"].(map[string]any)["name"] = c.id, "words of a name"
+			client, garam := botClient(t, (&inboxGaram{pages: [][]any{{row}}}).handle)
+			garam.person = members(map[string]string{kimGRN: "Kim"})
+
+			out, _, err := account.RegisteredBots{Client: client}.Comments(keeper{}).Notices(t.Context(), "keeper", false)
+
+			require.NoError(t, err)
+			require.Len(t, out, 1)
+			assert.Equal(t, c.id, out[0].By.ID)
+			assert.Contains(t, out[0].By.Name, c.want)
+			assert.Equal(t, c.stands, string(out[0].Standing))
+		})
+	}
 }

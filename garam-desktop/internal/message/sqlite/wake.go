@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -78,7 +79,7 @@ func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []messa
 // Letters implements message.Repository.
 func (r *Repository) Letters(ctx context.Context, bot string) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND bot = ? AND task = 0 AND due = 0 AND quiet = 0 "+
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND bot = ? AND task = 0 AND due = 0 AND worker = '' AND quiet = 0 "+
 			"AND ref NOT IN (SELECT id FROM messages WHERE read = 1) ORDER BY id", bot)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the waiting letters")
@@ -94,14 +95,15 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation, beginner_kind, beginner, worker"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
 	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
-		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet, &e.Isolation)
+		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet, &e.Isolation,
+		&e.Beginner.Kind, &e.Beginner.ID, &e.Worker)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -114,7 +116,7 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 // UnannouncedLetters implements message.Repository.
 func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND task = 0 AND due = 0 AND pressed = 0 ORDER BY id")
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND task = 0 AND due = 0 AND worker = '' AND pressed = 0 ORDER BY id")
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the letters not yet announced")
 	}
@@ -132,10 +134,10 @@ func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.Wake
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation, beginner_kind, beginner) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
-		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation); err != nil {
+		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation, e.Beginner.Kind, e.Beginner.ID); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
 	return nil
@@ -338,7 +340,7 @@ func (r *Repository) DropWakeEvents(ctx context.Context, ids []int64) error {
 // AddWake implements message.Repository.
 func (r *Repository) AddWake(ctx context.Context, m message.Message, events []int64, senders []string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
+		if err := insertMessage(ctx, tx, m, ""); err != nil {
 			return err
 		}
 		if err := addTask(ctx, tx, m.ID, m.Recipient); err != nil {
@@ -346,6 +348,13 @@ func (r *Repository) AddWake(ctx context.Context, m message.Message, events []in
 		}
 		for _, id := range events {
 			if _, err := tx.ExecContext(ctx, "UPDATE wake_events SET wake = ?, announced = 1 WHERE id = ?", m.ID, id); err != nil {
+				return err
+			}
+		}
+		if m.Woke != nil && m.Woke.Workers != nil {
+			// The first chat's ID is the bot's, and a wake in no chat counts there.
+			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_wakes (wake, bot, chat, made_at) VALUES (?, ?, ?, ?)",
+				m.ID, m.Recipient, cmp.Or(m.Chat, m.Recipient), m.SentAt.UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -493,6 +502,7 @@ func (r *Repository) TakeBackWake(ctx context.Context, wake string) error {
 		for _, change := range []string{
 			"UPDATE wake_events SET wake = '' WHERE wake = ?",
 			"DELETE FROM wakes_made WHERE wake = ?",
+			"DELETE FROM worker_wakes WHERE wake = ?",
 			"DELETE FROM work_steps WHERE message = ?",
 			"DELETE FROM tasks WHERE message = ?",
 			"DELETE FROM messages WHERE id = ?",
@@ -522,6 +532,8 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",
 			"DELETE FROM wakes_made WHERE bot = ?",
+			"DELETE FROM worker_told WHERE bot = ?",
+			"DELETE FROM worker_wakes WHERE bot = ?",
 		} {
 			if _, err := tx.ExecContext(ctx, change, bot); err != nil {
 				return err

@@ -32,35 +32,64 @@ func (p RegisteredBots) Connections(acting Acting) bottool.OrganizationConnectio
 
 // Tools implements bottool.OrganizationConnections.
 func (b BotConnections) Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
+	l, err := b.list(ctx, bot)
+	return l.tools, err
+}
+
+// ForWorkers implements bottool.OrganizationConnections.
+func (b BotConnections) ForWorkers(ctx context.Context, bot string) (bottool.WorkerConnectionList, error) {
+	l, err := b.list(ctx, bot)
+	if err != nil || !l.refusesAsked {
+		return bottool.WorkerConnectionList{Organization: l.organization}, err
+	}
+	return bottool.WorkerConnectionList{Organization: l.organization, Tools: l.tools, PersonOnly: l.personOnly}, nil
+}
+
+// listed is garam's list of a bot's connections' tools.
+type listed struct {
+	organization string
+	tools        []hubtool.ConnectionTool
+	personOnly   []string
+	// refusesAsked says garam reads refuseAsked of a call.
+	refusesAsked bool
+}
+
+func (b BotConnections) list(ctx context.Context, bot string) (listed, error) {
 	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
 	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && hasNone(ctx, bot, refusal.Status, refusal.Code, refusal.Reason) {
-		return nil, nil
+		return listed{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return listed{}, err
 	}
-	var all []hubtool.ConnectionTool
+	all := listed{organization: a.Organization}
 	for page := (platformsdk.ListBotConnectionToolsParams{}); ; {
 		resp, err := api.ListBotConnectionToolsWithResponse(ctx, a.Organization, a.Slug, &page)
 		if err != nil {
-			return nil, errorx.Wrap(err, "list the connections' tools", errorx.KindUnavailable)
+			return listed{}, errorx.Wrap(err, "list the connections' tools", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
 			err := refusal(resp.HTTPResponse, resp.Body)
 			code, _, _ := errorx.CodeOf(err)
 			if r, ok := errors.AsType[refused](err); ok && (code == codeUnsupported || hasNone(ctx, bot, r.status, r.code, r.code)) {
-				return nil, nil
+				return listed{}, nil
 			}
-			return nil, err
+			return listed{}, err
 		}
 		// Of the bytes, as the arguments' schema is passed on as it is.
 		var read struct {
 			Tools []hubtool.ConnectionTool `json:"tools"`
 		}
 		if err := json.Unmarshal(resp.Body, &read); err != nil {
-			return nil, errorx.Wrap(err, "read the connections' tools")
+			return listed{}, errorx.Wrap(err, "read the connections' tools")
 		}
-		all = append(all, read.Tools...)
+		all.tools = append(all.tools, read.Tools...)
+		for _, t := range resp.JSON200.Tools {
+			if t.PersonOnly != nil && *t.PersonOnly {
+				all.personOnly = append(all.personOnly, t.Name)
+			}
+		}
+		all.refusesAsked = resp.JSON200.RefusesAsked != nil && *resp.JSON200.RefusesAsked
 		next := resp.JSON200.NextPageToken
 		if next == nil || *next == "" {
 			return all, nil
@@ -68,6 +97,10 @@ func (b BotConnections) Tools(ctx context.Context, bot string) ([]hubtool.Connec
 		page.PageToken = next
 	}
 }
+
+// codeAskedFirst is garam's reason where a call with refuseAsked is one a
+// person would be asked about first.
+const codeAskedFirst = "connection.asked_first"
 
 // codeRunRestricted is garam's reason where a run may use no connections,
 // such as one that an email began.
@@ -98,13 +131,20 @@ func (b BotConnections) Call(ctx context.Context, bot string, c bottool.Connecti
 	if err != nil {
 		return hubtool.ConnectionCall{}, err
 	}
-	resp, err := api.CallBotConnectionToolWithResponse(ctx, a.Organization, a.Slug, platformsdk.ConnectionCallRequest{
+	request := platformsdk.ConnectionCallRequest{
 		RequestId: c.Request, Connection: c.Connection, Tool: c.Tool, Arguments: c.Arguments,
-	})
+	}
+	if c.RefuseAsked {
+		request.RefuseAsked = &c.RefuseAsked
+	}
+	resp, err := api.CallBotConnectionToolWithResponse(ctx, a.Organization, a.Slug, request)
 	if err != nil {
 		return hubtool.ConnectionCall{}, lost(errorx.Wrap(err, "call the connection's tool", errorx.KindUnavailable))
 	}
 	if resp.JSON200 == nil {
+		if r, ok := errors.AsType[refused](refusal(resp.HTTPResponse, resp.Body)); ok && r.code == codeAskedFirst {
+			return hubtool.ConnectionCall{}, bottool.ErrAskedFirst
+		}
 		return hubtool.ConnectionCall{}, unsureUnlessRefused(resp.HTTPResponse, refusedAs(resp.HTTPResponse, resp.Body))
 	}
 	var made hubtool.ConnectionCall

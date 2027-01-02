@@ -326,7 +326,11 @@ func (s *Service) start(ctx context.Context, bot Bot, owner string) (waits bool,
 	if err != nil {
 		return false, time.Time{}, err
 	}
-	work := things(rows)
+	turns, err := s.callTurns(ctx, bot.ID, rows)
+	if err != nil {
+		return false, time.Time{}, err
+	}
+	work := things(rows, turns)
 	s.forget(bot.ID, work)
 	for _, t := range work {
 		if s.resting(bot.ID, t) || s.heldBack(bot.ID, t) {
@@ -384,12 +388,7 @@ func (s *Service) begin(ctx context.Context, bot Bot, owner string, t thing, lat
 // now. garam says who asked only as the run begins, so one that is not to
 // start ends there, which leaves its rows waiting.
 func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing, late bool) (began bool, tried []string, err error) {
-	turn, held, err := s.runs.BeginGiven(ctx, bot.ID, t.ids())
-	if t.calls() && len(t.rows) > 1 && errorx.IsKind(err, errorx.KindInvalidArgument) {
-		// They are of more than one run.
-		t.rows = t.rows[:1]
-		turn, held, err = s.runs.BeginGiven(ctx, bot.ID, t.ids())
-	}
+	turn, held, err := s.runs.BeginGiven(ctx, bot.ID, t.ids(), t.outside())
 	if limit, ok := errors.AsType[*botrun.LimitError](err); ok {
 		if limit.Asker {
 			s.holdBack(bot.ID, t, limit.After)
@@ -400,6 +399,10 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 	}
 	switch {
 	case errors.Is(err, registeredbot.ErrNotRegistered):
+		return false, nil, nil
+	case refused(err) && t.calls():
+		// garam takes all of them or none, and may take them later: the
+		// run that asked may be open yet.
 		return false, nil, nil
 	case refused(err):
 		return false, t.ids()[:1], nil
@@ -437,6 +440,25 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 		tried = held.Rows
 	}
 	return false, tried, err
+}
+
+// callTurns are the turns that asked for the calls among rows, by call,
+// without those nothing is kept of.
+func (s *Service) callTurns(ctx context.Context, bot string, rows []Row) (map[string]string, error) {
+	turns := map[string]string{}
+	for _, r := range rows {
+		if r.Of != OfCall {
+			continue
+		}
+		turn, err := s.settings.CallTurn(ctx, bot, r.Call)
+		if err != nil {
+			return nil, err
+		}
+		if turn != "" {
+			turns[r.Call] = turn
+		}
+	}
+	return turns, nil
 }
 
 // errAskerLimit is garam taking no more of one asker's work for now.

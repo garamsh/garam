@@ -89,3 +89,35 @@ func TestLateRunsBegin_ABotWithNoRunIsToldOfNoMissingTools(t *testing.T) {
 
 	assert.Empty(t, runs.told("noor", "t1"))
 }
+
+func TestLateRunsBegin_ASideBotsRunPutsNoToolsOnItsBot(t *testing.T) {
+	var listed []string
+	runs := &lateRuns{service: begunRuns{}, ready: func(_ context.Context, bot string) error {
+		listed = append(listed, bot)
+		return nil
+	}}
+
+	require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{Lane: "worker-1"}))
+
+	assert.Empty(t, listed)
+}
+
+// wrapped records what the runs were asked to read turns through.
+type wrapped struct {
+	botrun.Service
+	n *int
+}
+
+func (w wrapped) ReadTurns(func(botrun.Turns) botrun.Turns) { *w.n++ }
+
+func TestLateRunsReadTurns_ReachesRunsMadeBeforeAndAfter(t *testing.T) {
+	var n int
+	runs := &lateRuns{}
+
+	runs.ReadTurns(func(others botrun.Turns) botrun.Turns { return others })
+
+	assert.Len(t, runs.wraps, 1, "kept until the runs are made")
+	runs.service = wrapped{n: &n}
+	runs.ReadTurns(func(others botrun.Turns) botrun.Turns { return others })
+	assert.Equal(t, 1, n)
+}

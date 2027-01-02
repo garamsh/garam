@@ -127,6 +127,9 @@ type Repository interface {
 	// oldest pending one, which a tool call can come from before it is
 	// recorded as given. It reports false for a bot with none.
 	Running(ctx context.Context, bot string) (Task, bool, error)
+	// AllRunning answers every task of bot's that is given, one to a
+	// lane, and what Running answers.
+	AllRunning(ctx context.Context, bot string) ([]Task, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
 	// MarkTurn adds marks to the turn of bot that is task. TurnMarks
@@ -293,6 +296,8 @@ type Repository interface {
 	// Unended says whether a task of a message of the automation's is
 	// pending or given.
 	Unended(ctx context.Context, automation string) (bool, error)
+	// GivenTasks counts the tasks a daemon was given that have not ended.
+	GivenTasks(ctx context.Context) (int, error)
 	Askers(ctx context.Context, bot string) ([]Asker, error)
 	SetAsker(ctx context.Context, bot string, asker Asker) error
 	RemoveAsker(ctx context.Context, bot, asker string) error

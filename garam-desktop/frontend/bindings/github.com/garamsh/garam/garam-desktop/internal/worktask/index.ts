@@ -17,6 +17,7 @@ export type {
     OrgRead,
     Person,
     Question,
+    Start,
     Task,
     Unshared
 } from "./models.js";

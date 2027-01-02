@@ -33,6 +33,8 @@ type Chat struct {
 	// empty for a first chat, which the bot itself runs.
 	SideBot   string    `json:"-"`
 	CreatedAt time.Time `json:"createdAt"`
+	// NamedAt is when the name was last given, zero for none.
+	NamedAt time.Time `json:"-"`
 	// TurnedAt is when the last turn of it ended, zero for none.
 	TurnedAt time.Time `json:"turnedAt,omitzero"`
 }

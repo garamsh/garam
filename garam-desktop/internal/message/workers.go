@@ -3,6 +3,7 @@ package message
 import (
 	"cmp"
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -123,6 +124,9 @@ type WokeWorkers struct {
 	TheirMark bool `json:"theirMark,omitempty"`
 	// From is the turn whose conversation it goes on in.
 	From string `json:"from"`
+	// SplitFrom is the run of given work its workers' runs are split
+	// from, which its own is split from too.
+	SplitFrom string `json:"splitFrom,omitempty"`
 }
 
 // WokeWorker is one worker of such a wake, by its ID and its name as it
@@ -201,4 +205,29 @@ func oneBeginner(named []announced) Beginner {
 		}
 	}
 	return first
+}
+
+// SayIdle implements Service. The line is named by its worker, so that
+// one said again is kept once, and it gives no task.
+func (s *service) SayIdle(ctx context.Context, chat, worker, name string) error {
+	m := s.message(KindChat, participant.OwnerID, chat,
+		"[From garam, not the owner] Your worker "+name+" was dismissed: nobody had spoken to it for seven days.", "")
+	m.ID, m.Chain = "idle-"+worker, "idle-"+worker
+	if _, err := s.repository.Message(ctx, m.ID); !errors.Is(err, ErrUnknown) {
+		return err
+	}
+	m.Wake, m.Woke = true, &Woke{Idle: name}
+	return s.repository.Add(ctx, m, "")
+}
+
+// GivenTasks implements Service.
+func (s *service) GivenTasks(ctx context.Context) (int, error) {
+	return s.repository.GivenTasks(ctx)
+}
+
+// TaskBot implements Service.
+func (s *service) TaskBot(ctx context.Context, id string) (string, string, error) {
+	task, err := s.repository.Task(ctx, id)
+	// The first chat's ID is the bot's, which a task in no chat counts as.
+	return task.Bot, cmp.Or(task.Message.Chat, task.Bot), err
 }

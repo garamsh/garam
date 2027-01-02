@@ -103,6 +103,7 @@ type Messages interface {
 	Changes(ctx context.Context) (int64, error)
 	Woken(ctx context.Context, bot, task string) (bool, error)
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// AskersOf answers whose words bot is given of the request ref.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
 	// PressedFor says whether the owner pressed this turn into being for ref.
@@ -193,6 +194,8 @@ type service struct {
 	// cards keeps what bots ask their owner with; nil asks by the old
 	// tools' ways alone.
 	cards Cards
+	// workers is WithWorkers's; nil serves no tool for workers.
+	workers *WorkerParts
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex

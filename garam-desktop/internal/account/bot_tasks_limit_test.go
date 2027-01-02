@@ -67,34 +67,48 @@ func TestBotTasks_CountToTheHoursLimitWhatTheClustersDo(t *testing.T) {
 			r.URL.Path, r.URL.RawPath = path, ""
 			garam.ServeHTTP(w, r)
 		})
-		db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = db.Close() })
-		participants := participant.NewService(participantsqlite.New(db), declaredBots{})
-		require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
-		bot, err := participants.CreateBot(t.Context(), participant.NewBot{Name: "mira"})
-		require.NoError(t, err)
-		stored := messagesqlite.New(db)
-		permissions := permission.NewService(permissionsqlite.New(db), participants, stored, time.Now)
-		messages := message.NewService(stored, participants, permissions, silentBots{}, time.Now)
-		// The bot calls from a task in hand that an automation woke it with, not
-		// the owner's chat, so that each call is checked.
-		inHand, err := messages.Send(t.Context(), message.Draft{
-			Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot.ID, Body: "See to the tasks.", Own: true,
-			Automation: "sweep",
-		})
-		require.NoError(t, err)
-		require.NoError(t, stored.Given(t.Context(), inHand.ID))
-		tools := bottool.NewService(messages, participants, nil, nil,
-			bottool.Coworks{OrganizationTasks: account.RegisteredBots{Client: client}.Tasks(keeper{})}, nil, nil,
-			func(context.Context, string) (bool, error) { return true, nil },
-			bottool.WithChannels(func(context.Context, string) (string, error) { return participant.OwnerID, nil }))
-		return func(tool, arguments string) error {
-			answer := tools.Call(t.Context(), bottool.Call{Bot: bot.ID, Task: inHand.ID, Name: tool, Arguments: json.RawMessage(arguments)})
-			if answer.Failed {
-				return errors.New(answer.Text)
-			}
-			return nil
-		}
+		call, _ := taskTools(t, client)
+		return call
 	})
+}
+
+// taskTools are the tools of a registered bot over client, called in a
+// turn in hand, and whether that turn bears the mark of outside words.
+func taskTools(t *testing.T, client *account.Client) (call func(tool, arguments string) error, marked func() bool) {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	participants := participant.NewService(participantsqlite.New(db), declaredBots{})
+	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
+	bot, err := participants.CreateBot(t.Context(), participant.NewBot{Name: "mira"})
+	require.NoError(t, err)
+	stored := messagesqlite.New(db)
+	permissions := permission.NewService(permissionsqlite.New(db), participants, stored, time.Now)
+	messages := message.NewService(stored, participants, permissions, silentBots{}, time.Now)
+	// The bot calls from a task in hand that an automation woke it with, not
+	// the owner's chat, so that each call is checked.
+	inHand, err := messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot.ID, Body: "See to the tasks.", Own: true,
+		Automation: "sweep",
+	})
+	require.NoError(t, err)
+	require.NoError(t, stored.Given(t.Context(), inHand.ID))
+	tools := bottool.NewService(messages, participants, nil, nil,
+		bottool.Coworks{OrganizationTasks: account.RegisteredBots{Client: client}.Tasks(keeper{})}, nil, nil,
+		func(context.Context, string) (bool, error) { return true, nil },
+		bottool.WithChannels(func(context.Context, string) (string, error) { return participant.OwnerID, nil }))
+	call = func(tool, arguments string) error {
+		answer := tools.Call(t.Context(), bottool.Call{Bot: bot.ID, Task: inHand.ID, Name: tool, Arguments: json.RawMessage(arguments)})
+		if answer.Failed {
+			return errors.New(answer.Text)
+		}
+		return nil
+	}
+	marked = func() bool {
+		marks, err := messages.TurnMarked(t.Context(), bot.ID, inHand.ID)
+		require.NoError(t, err)
+		return marks.Outside()
+	}
+	return call, marked
 }

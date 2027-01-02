@@ -346,12 +346,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **Which bots leave this PC is decided in one place,**
     `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
     commands are isolated. Every read and every write goes through what
-    it answered, which a test holds. A device knows a bot and its chat
-    by a random ID and by numbers of its own without gaps, so it is not
-    told that there is another. A bot that is no longer shown is one
+    it answered, which a test holds. A device knows each bot and each
+    chat by a random ID and by numbers of its own without gaps, so it is
+    not told that there is another. A bot that is no longer shown is one
     that never was, and each device that was told of it is told to
-    delete it until it says that it did. Its receipts that wait are
-    taken back.
+    delete it until it says that it did; so is a chat that is no more.
+    Its receipts that wait are taken back.
+  - **What a device says to a chat goes into that chat or into none.**
+    Words that name a bot alone are for its first chat.
+    A view says which chats are further ones, so another PC, which shows
+    one chat of a bot, shows the first.
+  - **A chat's name is told as what was said in it is,** since it says
+    that: a device is given it where the bot was shown as it was given
+    and it names no hidden bot, and else the bot's name.
   - **What was said while a bot was not shown stays here,** also once it
     is shown again: a device is given one line in its place, and nothing
     of it is a chat's last message, counted as unread or named as what
@@ -648,7 +655,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   is used again, so a secret added later is not the one picked. It is lent
   no model key: as long as it is there it reaches its bot's model by its
   bot's LLM socket, as an errand does, and its use counts as the bot's.
-  **Not built:** workers, so the hub is told of none and lends nothing.
+  Where that bot's key is Bedrock's or Vertex AI's, it is given a copy of
+  that key instead, as an errand's Bot is.
+  **Not built:** what runs a worker's turns, so the hub is told of none
+  and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -848,19 +858,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot writes its stand-in where the site reads it (sluice ADR 0036). A
   gateway in garam's Linux of another release than the app's is given no
   such word, which one before it would refuse the table for, and no
-  secret of a header.
-  The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
-  ADR 0137) is one too, at the resource's host below `/anthropic`. Its
-  value and its models are read from the owner's settings of Claude Code
-  each time the table is set, and `hub.db` keeps its host alone, with the
-  models of when it was chosen; the keyring holds none. Its row is an
-  `anthropic` key's whose `cloud` is `foundry`, so that a version that
-  knows no cloud has its bots wait for the value. `UseFoundry` makes and
-  gives it, and of another resource changes the row in place, `Add`
-  refuses it, and `LeaveFoundry` removes it. A bot given an Anthropic key
-  of its own has no copy of it, whether that key can be used or not.
-  `Foundry`, which the page asks, has the table set again where the
-  settings changed. Settings that name another resource or none leave the
+  secret of a header, so no key of Bedrock or Vertex AI.
+  The key of the owner's cloud (bot ADR 0137) is one too of a Foundry
+  resource, at the resource's host below `/anthropic`. One of Bedrock or
+  Vertex AI is a secret of kind `http` for the cloud's one host and the
+  path of its models, which says the header `Authorization` with the
+  scheme `Bearer`, so that it is put in there alone, and that host is on
+  the bot's list of hosts. The value and the models are read from the
+  owner's settings of Claude Code, or the value from
+  `internal/cloudkey/`, each time the table is set. `hub.db` keeps the
+  host and the AWS profile's name or Vertex AI's project alone, with the
+  models of when it was chosen; the keyring holds none. Its row is an `anthropic` key's whose
+  `cloud` names the cloud, so that a version that knows none has its
+  bots wait for the value. `UseCloud` makes and gives it, and of another
+  cloud changes the row in place, `Add` refuses it, and `LeaveCloud`
+  removes it. A bot given an Anthropic key of its own has no copy of it,
+  whether that key can be used or not. `Cloud`, which the page asks, has
+  the table set again where the settings or the key changed. Settings
+  that name another cloud or none, and a sign-in that ended, leave the
   bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
   secrets and of the services this PC's settings name, as
@@ -1456,6 +1471,21 @@ refuse such a bot when they are built (decision 16).
     a page's shared copy, an organization's skill, a registered bot's
     contacts and what a site answered a request with a secret. All the
     turn then sends and its result carry the mark.
+  - An organization's tasks mark the turn by what garam-server says of
+    them ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+    decision 17): a task, a question, an answer or a comment that it
+    does not say holds no outside words marks it, and in a list one
+    does. So does a row of the bot's Inbox with a title, a line or a
+    sender. What this PC marked itself counts beside that. What a link's
+    preview says marks it too, as its mark is not answered, but in a turn
+    of given work that is none of the owner's chat: garam-server names
+    nothing marked in the run of one. A person is named as the list of
+    the organization's members has them, read by the owner's session at
+    most once a minute, and anybody not on it, or where it cannot be
+    read, by the app's own words in place of a name. `account.taskWords`
+    holds all of this, and its tests name what covers each field a bot
+    reads. A bot with no sandbox is given neither its organization's
+    tasks nor those rows, marked or not.
   - A list or a search of what is on this PC (the Inbox, tasks,
     documents, the Cowork's pages, memory and notices) does not give a
     marked item's words: it answers the item's ID, says that it is
@@ -1732,7 +1762,9 @@ refuse such a bot when they are built (decision 16).
     of its settings stops it for a moment.
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
-    is reached. The list of keys is there before the Bot is declared.
+    is reached. The list of keys is there before the Bot is declared. A
+    key of Bedrock or Vertex AI is not reached by that socket: the Bot is
+    given a copy of it, and has no link.
   - An errand's Bot is deleted with its folders and conversations, for
     good: they are not the owner's record, so none goes to the trash or
     is listed as a deleted bot's folder. A daemon that removes no folders
@@ -1870,6 +1902,55 @@ tried again after waits that grow. What the finished one left at the
 engine, the bot's chat says once. A deletion that answered with a
 failure is the owner's to ask again (ADR-0413 §Errata).
 
+The tools for workers are made and switched on for no bot:
+`internal/bottool/` serves a lead `start_worker`, `list_workers`,
+`read_worker`, `tell_worker`, `stop_worker` and `dismiss_worker`, and a
+worker `ask_lead` and the connectors it was given, only where the app
+passes it what keeps and runs workers. One function there answers who may
+do what with a worker, at every call, from the turn as `internal/message/`
+answers it. A worker reaches no other tool of the hub, and asks at most
+one question in a turn. The dismissed workers a list names are the latest
+ten. A bot registered with an
+organization has them too. Its workers are given connections of the
+organization in place of this PC's connectors, named as the lead's run
+has them and with the switch on, and each call is of the worker's own
+run, after the worker is marked. A worker's call asks nobody: garam is
+told to refuse one a person would be asked about, the worker is told to
+have its lead make it, and a worker has no connection where garam does
+not say it can refuse so. A connection that only what a person asked for
+may use is refused when it is picked. A connection is kept with its
+organization, and one of the same name of another is not it.
+
+`internal/worker/` keeps how long a worker and its folder last
+(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
+worker starts and starts none where one fails. It dismisses a worker
+nobody has spoken to for seven days, counted from when its last turn
+ended where that is later; one with a turn still to run, or whose lead
+is stopped or held by the stop switch, is not idle, and the seven days
+begin once it is let go. The lead's chat is told until the telling
+succeeds.
+
+A dismissal stops the worker's Bot, takes its secrets back and then asks
+what in its folder is nowhere else: the folder is deleted, as it was
+looked at, only where that is proved, and with files outside its clones
+only seven days after they were first found. Any other answer keeps it,
+looked at again later, until the owner deletes it. A worker no turn of
+which began and that has no clone is deleted without asking. The owner
+deletes what they were shown, or, where the folder cannot be read,
+deletes it as one whose contents are unknown. A side Bot that a start
+was making when the app ended is removed by the next. `dismiss_worker`
+tells the lead how much of a kept folder is unsaved, and names none of
+it. Folders are looked after apart from the turns, so that a check holds
+up no stop.
+
+**Not built:** the app passing these tools what keeps and runs workers
+and running the loop that gives their turns, the copies of a repository a
+lead asks for and the tool that takes from a worker, telling the lead the
+names of what is unsaved, showing a deleted chat's kept folders in the
+bot's settings, and workers of a registered bot's own tools. The
+automatic deletion of a kept folder waits while any worker's secrets
+cannot be taken back.
+
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
   its tasks, automations and the messages of other bots. Processes, a
@@ -1922,8 +2003,14 @@ failure is the owner's to ask again (ADR-0413 §Errata).
 - **A change of the bot's isolation stops its chats and workers,** and
   what a worker made under the other isolation stays from the lead.
 - **A registered bot has a run at garam for each turn of each work.** It
-  starts no worker yet in given work that anyone but its owner asked
-  for.
+  starts no worker in given work that anyone but its owner asked for.
+  The runs of a worker of given work, and of the turns that wake its lead,
+  are split from the lead's run of that work, so that who asks for the
+  work later, its stop and its hour reach them; where garam has no such
+  run or refuses one, nothing is done. A turn that is taken back or held
+  ends its run and begins another. A worker garam refuses or stops fails,
+  and its lead is told. Garam is asked to begin a worker's run without
+  holding back a stop.
 
 ## Products
 
@@ -2730,6 +2817,13 @@ it, and ends it with the turn.
 - The tools of the organization's connections are put on the bot before
   its turn is given, for ten seconds at most. Where they do not come, the
   turn opens with garam's line that some may be missing.
+- A worker's turn has a run of its own beside its lead's, begun before
+  the side Bot is given the turn and ended with it: the end of one ends
+  no other. It is told to garam as no person's, and as `outside` where
+  the worker is marked; a mark taken in the turn renews the run before
+  the words are answered to the worker. A worker whose run garam stops
+  or refuses is `stopped`, and one that garam cannot be asked about
+  waits. A run of a worker answers none of the bot's mail.
 - A personal bot has no run.
 
 **A registered bot starts on what it is given**
@@ -2742,7 +2836,9 @@ bot's Inbox at its organization and asks garam for a run of them
   opened again; a comment on a task of its, and one on a page that
   mentions it; the answer to a call of a tool of the organization. A row
   with outside words starts nothing, and neither does a message, an
-  automation's or a wait's.
+  automation's or a wait's. The answer to a question of a task is asked
+  of garam for all that, which refuses it where the task itself holds
+  outside words, and the run and the turn it starts bear the mark.
 - It is off until the bot's owner turns it on in the bot's settings,
   under Access, for everybody who may write to the bot or for the
   people, teams and bots they choose (`given_work`). Of a bot's work the
@@ -2762,7 +2858,8 @@ bot's Inbox at its organization and asks garam for a run of them
   asked for there. That one is bound as the turn that asked was: an
   automation's limits, the organization it acts for and its marks
   (`given_calls`). Where this PC does not know which turn asked, none
-  begins.
+  begins. The answered calls that one turn asked for begin one run, and
+  those garam takes not yet wait and hold up no others.
 - Such a turn is given no mail, and nothing else that bears the mark of
   outside content, by any tool; what the organization keeps at garam is
   judged there, by the run. The tool says that it came from outside, for

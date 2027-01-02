@@ -32,6 +32,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
@@ -44,6 +45,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -151,7 +153,8 @@ func main() {
 	}
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, app.HubParts{
+	clouds := cloudkey.New(os.UserHomeDir, time.Now)
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, clouds, app.HubParts{
 		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
 		EgressLinux: linuxEgress,
 	}, notices{
@@ -187,6 +190,8 @@ func main() {
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
+	// One service of the workers: its Run and every stop share a lock.
+	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
@@ -227,7 +232,11 @@ func main() {
 	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
-		open:       func(url string) error { return wails.Browser.OpenURL(url) },
+		stopWorkers: func(ctx context.Context, bot, chat string) error {
+			defer wails.Event.Emit(app.WorkersChanged)
+			return workers.StopAll(ctx, bot, chat, worker.WhyByPerson)
+		},
+		open: func(url string) error { return wails.Browser.OpenURL(url) },
 		finish: func(ctx context.Context, person string) error {
 			return app.FinishSignInAs(ctx, accountService, person)
 		},
@@ -377,7 +386,7 @@ func main() {
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
 			})),
-			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, local.RunsKeyModels, os.UserHomeDir)),
+			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, clouds, local)),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -390,7 +399,12 @@ func main() {
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
-			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), false)),
+			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
+				app.NewWorkerActs(workers, chats, messagedaemon.New(local), func() {
+					if wails != nil {
+						wails.Event.Emit(app.WorkersChanged)
+					}
+				}), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
@@ -404,7 +418,7 @@ func main() {
 			})),
 			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets, hub.Addresses), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: keeper, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: keeper, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged, cloud: clouds}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
@@ -461,6 +475,7 @@ func main() {
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, hub.WakeBarrier, time.Now, place.ClockSleep)}),
 			parts.of(&githubWaits{waits: hub.GitHubWaits}),
+			parts.of(&workerLoops{runs: workers, teller: worker.NewTeller(workersqlite.New(db), hub.Messages)}),
 			app.Bound(daemonService),
 			parts.of(botNotes),
 			app.Bound(closing),
@@ -647,7 +662,7 @@ type notices struct {
 // operating system's user as the owner and the egress gateway in
 // egressDir, and opens the personal Cowork kept beside it. It answers
 // the folder the automations are kept in, beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, skills app.HubParts,
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, clouds *cloudkey.Keys, skills app.HubParts,
 	notify notices,
 ) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
@@ -688,7 +703,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	hub, err := app.NewHub(ctx, db, personName(runtime.GOOS, current), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Foundry: app.FoundryOf(os.UserHomeDir),
+		Cloud:   app.CloudOf(os.UserHomeDir, clouds),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, InboxMarks: inboxsqlite.New(db), HeldTasks: cowork, Comments: cowork, Automations: automations,

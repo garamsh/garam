@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -32,7 +33,11 @@ type Draft struct {
 	Beginner  Beginner
 	Marks     message.Marks
 	Isolation string
+	SplitFrom string
 	Given     []Item
+	// Clones are the repositories of the lead's to copy, by folder,
+	// name and branch.
+	Clones []Clone
 }
 
 // Detail is a worker with its turns and what it asked.
@@ -77,17 +82,51 @@ func (s *Reader) List(ctx context.Context, bot, chat string) ([]Worker, error) {
 	return of, nil
 }
 
+// Turns answers the worker's turns, the first queued first.
+func (s *Reader) Turns(ctx context.Context, id string) ([]Turn, error) {
+	return s.repository.Turns(ctx, id)
+}
+
+// Kept answers the bot's workers whose files are still kept, the oldest
+// first.
+func (s *Reader) Kept(ctx context.Context, bot string) ([]Worker, error) {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(w Worker) bool { return w.Kept == nil }), nil
+}
+
+// Working answers how many workers of each bot are at work.
+func (s *Reader) Working(ctx context.Context) (map[string]int, error) {
+	all, err := s.repository.Workers(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	for _, w := range all {
+		if w.State == StateWorking {
+			at[w.Bot]++
+		}
+	}
+	return at, nil
+}
+
 // Service starts, speaks to, stops and dismisses workers, and gives
 // their turns as there is room. Who may do which is not asked here.
 type Service struct {
 	Reader
 
-	daemon Daemon
-	sides  Sides
-	busy   Busy
-	leads  Leads
-	now    func() time.Time
-	touch  chan struct{}
+	daemon  Daemon
+	sides   Sides
+	busy    Busy
+	leads   Leads
+	folders Folders
+	chats   Chats
+	now     func() time.Time
+	touch   chan struct{}
+	// runs is WithRuns's, nil for none.
+	runs Runs
 
 	// mu holds one change at a time, a round of the loop among them, so
 	// that none gives a turn another is stopping.
@@ -98,14 +137,36 @@ type Service struct {
 	// served orders the leads by the last turn each was given.
 	served map[string]int
 	begun  int
+	// signedOut holds when a turn last found nobody signed in to garam.
+	signedOut map[string]time.Time
+
+	// making are the side Bots a start is making now.
+	making map[string]bool
+
+	// files holds one use of each worker's folder at a time. One is
+	// taken before mu and never while mu is held.
+	files map[string]chan struct{}
+	// due is when a kept folder is looked at again. dueMu is held for
+	// due and files alone.
+	due   map[string]time.Time
+	dueMu sync.Mutex
 }
 
 // NewService returns the Service over its parts, telling time by now.
-func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, now func() time.Time) *Service {
-	return &Service{
-		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, now: now,
-		touch: make(chan struct{}, 1), served: map[string]int{},
+func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, folders Folders, chats Chats, now func() time.Time, opts ...Option) *Service {
+	s := &Service{
+		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
+		chats: chats, now: now,
+		touch: make(chan struct{}, 1), served: map[string]int{}, signedOut: map[string]time.Time{},
+		due: map[string]time.Time{}, making: map[string]bool{}, files: map[string]chan struct{}{},
 	}
+	for _, o := range opts {
+		o(s)
+	}
+	if s.runs != nil {
+		s.runs.ReadTurns(func(others message.RunTurns) message.RunTurns { return runTurns{workers: s, others: others} })
+	}
+	return s
 }
 
 // drawn is a random name after kind, which says nothing of the work.
@@ -122,28 +183,65 @@ func (s *Service) touched() {
 	}
 }
 
-// Start keeps a worker with its work as its first turn, which waits for
-// room.
+// Start makes the worker's clones and keeps it with its work as its
+// first turn, which waits for room.
 func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := s.now()
-	held, err := s.repository.Workers(ctx, d.Bot)
+	w := Worker{
+		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
+		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, SplitFrom: d.SplitFrom,
+		Given: d.Given, Created: now, Clones: d.Clones,
+	}
+	// A bot at a limit has nothing made for it.
+	if err := s.room(ctx, d.Bot); err != nil {
+		return Worker{}, err
+	}
+	// Cloning takes long, so it holds no other change.
+	s.setMaking(w.SideBot, true)
+	defer s.setMaking(w.SideBot, false)
+	clones, err := s.furnish(ctx, w)
 	if err != nil {
 		return Worker{}, err
 	}
-	if err := mayStart(held, now); err != nil {
-		return Worker{}, err
+	w.Clones = clones
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = s.mayStartNow(ctx, d.Bot)
+	if err == nil {
+		err = s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now})
 	}
-	w := Worker{
-		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
-		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, Given: d.Given, Created: now,
-	}
-	if err := s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now}); err != nil {
+	if err != nil {
+		if len(clones) > 0 {
+			err = errors.Join(err, s.discard(ctx, w.SideBot))
+		}
 		return Worker{}, err
 	}
 	s.touched()
 	return s.repository.Worker(ctx, w.ID)
+}
+
+func (s *Service) setMaking(sideBot string, making bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if making {
+		s.making[sideBot] = true
+	} else {
+		delete(s.making, sideBot)
+	}
+}
+
+func (s *Service) room(ctx context.Context, bot string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mayStartNow(ctx, bot)
+}
+
+func (s *Service) mayStartNow(ctx context.Context, bot string) error {
+	held, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return err
+	}
+	return mayStart(held, s.now())
 }
 
 // Tell queues words for the worker, which answer what it asked.
@@ -183,10 +281,49 @@ func (s *Service) StopAll(ctx context.Context, bot, chat string, by Why) error {
 	return errors.Join(failed...)
 }
 
-// Dismiss ends the worker.
+// Dismiss ends the worker: what it holds is cut, its side Bot is
+// stopped, and its folder is deleted only where that is proved to lose
+// nothing.
 func (s *Service) Dismiss(ctx context.Context, id string, by Why) (Worker, error) {
+	return s.dismiss(ctx, id, by)
+}
+
+// dismiss answers the worker with an error where it stands dismissed and
+// something after that failed.
+func (s *Service) dismiss(ctx context.Context, id string, by Why) (Worker, error) {
+	// Dismissed is kept before the folder is looked at: no turn of it is
+	// given from here on.
+	w, err := s.endDismissed(ctx, id, by)
+	if err != nil {
+		return w, err
+	}
+	left, err := s.settle(ctx, id, true)
+	if err != nil {
+		return w, err
+	}
+	w, err = s.repository.Worker(ctx, id)
+	w.Left = left
+	return w, err
+}
+
+func (s *Service) endDismissed(ctx context.Context, id string, by Why) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Read in the same hold of mu that ends the worker: no words come
+	// in between.
+	if by == WhyIdle {
+		w, err := s.repository.Worker(ctx, id)
+		if err != nil {
+			return Worker{}, err
+		}
+		idle, err := s.idle(ctx, w)
+		if err != nil {
+			return Worker{}, err
+		}
+		if !idle {
+			return Worker{}, errNotIdle
+		}
+	}
 	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
 }
 
@@ -223,4 +360,84 @@ func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {
 	}
 	s.touched()
 	return w, s.refollow(ctx)
+}
+
+// Holds says whether sideBot is a worker's Bot.
+func (s *Service) Holds(ctx context.Context, sideBot string) (bool, error) {
+	_, found, err := s.repository.BySideBot(ctx, sideBot)
+	return found, err
+}
+
+// InTurn answers the worker whose Bot sideBot is, where turn is the turn
+// it has in hand, and else ErrState.
+func (s *Service) InTurn(ctx context.Context, sideBot, turn string) (Worker, error) {
+	w, found, err := s.repository.BySideBot(ctx, sideBot)
+	if err != nil {
+		return Worker{}, err
+	}
+	if !found {
+		return Worker{}, ErrUnknown
+	}
+	turns, err := s.repository.Turns(ctx, w.ID)
+	if err != nil {
+		return Worker{}, err
+	}
+	for _, t := range turns {
+		if t.ID == turn && t.State == TurnGiven {
+			return w, nil
+		}
+	}
+	return Worker{}, errorx.Wrap(ErrState, "the worker has no such turn in hand")
+}
+
+// Ask keeps a question of the worker's turn in hand to its lead. The
+// worker stands as asking once the turn ends.
+func (s *Service) Ask(ctx context.Context, sideBot, turn, question string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, err := s.InTurn(ctx, sideBot, turn)
+	if err != nil {
+		return err
+	}
+	asked, err := s.repository.Questions(ctx, w.ID)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(asked, func(q Question) bool { return q.Turn == turn }) {
+		return ErrAsked
+	}
+	return s.repository.Ask(ctx, Question{ID: drawn("q"), Worker: w.ID, Turn: turn, Text: question, Asked: s.now()})
+}
+
+// Mark adds marks of outside words to the worker's. None is taken away.
+// Where it fails, the words may not come into the turn in hand: garam is
+// told of them first.
+func (s *Service) Mark(ctx context.Context, id string, marks message.Marks) error {
+	bot, turn, err := s.mark(ctx, id, marks)
+	if err != nil || turn == "" || s.runs == nil || !marks.Outside() {
+		return err
+	}
+	// Not under mu: a run that garam stops stops the worker.
+	return s.runs.Outside(ctx, bot, turn)
+}
+
+// mark keeps the marks and answers the worker's lead with the turn in
+// hand, empty for none.
+func (s *Service) mark(ctx context.Context, id string, marks message.Marks) (bot, turn string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.repository.Mark(ctx, id, marks); err != nil {
+		return "", "", err
+	}
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	turns, err := s.repository.Turns(ctx, id)
+	for _, t := range turns {
+		if t.State == TurnGiven {
+			turn = t.ID
+		}
+	}
+	return w.Bot, turn, err
 }

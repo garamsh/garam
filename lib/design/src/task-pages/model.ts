@@ -10,6 +10,18 @@ export type { Stage };
 // asking, are not offered.
 export type MoveKind = "take" | "return" | "finish" | "reopen" | "assign";
 
+// How a bot's start on the task stands (ADR-0481). The values are
+// open: a state the screens do not know draws nothing.
+export interface TaskStart {
+  state: string;
+  // Of `waiting`, what holds it, where the reader may be told.
+  reason?: string;
+  // Since when the state holds.
+  since?: string;
+  // When a held one is to start.
+  until?: string;
+}
+
 export interface TaskSummary {
   id: string;
   title: string;
@@ -24,6 +36,7 @@ export interface TaskSummary {
   deletes: boolean;
   // One of the reader's own, which no organization has.
   personal?: boolean;
+  start?: TaskStart;
 }
 
 export interface Question {

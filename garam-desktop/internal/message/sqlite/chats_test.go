@@ -214,7 +214,7 @@ func TestOpen_MovesWhatThereWasIntoEachBotsFirstChat(t *testing.T) {
 	require.NoError(t, err)
 	files, err := filepath.Glob("../../store/migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("..", "..", "store", "migrations", "0127_chats.sql"))
+	before := slices.Index(files, filepath.Join("..", "..", "store", "migrations", "0128_chats.sql"))
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
@@ -252,4 +252,43 @@ func TestOpen_MovesWhatThereWasIntoEachBotsFirstChat(t *testing.T) {
 	assert.Equal(t, [2]string{"mira", "mira"}, [2]string{of.String, lane.String})
 	require.NoError(t, db.QueryRow("SELECT chat FROM messages WHERE id = 'work'").Scan(&of))
 	assert.False(t, of.Valid, "the line of given work is in no chat")
+}
+
+// The other devices are told a name by when it was given, so each way of
+// naming a chat says when.
+func TestRepository_SaysWhenAChatWasNamed(t *testing.T) {
+	c := newChats(t)
+	named := func(chat string) time.Time {
+		t.Helper()
+		all, err := c.repo.Chats(t.Context(), "mira")
+		require.NoError(t, err)
+		at := slices.IndexFunc(all, func(one message.Chat) bool { return one.ID == chat })
+		require.NotEqual(t, -1, at, chat)
+		return all[at].NamedAt
+	}
+	since := time.Now().Add(-time.Second)
+	past := func() {
+		t.Helper()
+		_, err := c.db.Exec("UPDATE chats SET named_at = 1")
+		require.NoError(t, err)
+	}
+	assert.Zero(t, named("second"), "one that nothing named")
+
+	require.NoError(t, c.repo.AddToNewChat(t.Context(), "from its first words", "side", message.Message{
+		ID: "n1", Kind: message.KindChat, Sender: "owner", Recipient: "mira", Chat: "third", Body: "hi",
+		SentAt: time.Now(), State: message.StateSent, Own: true, Chain: "n1",
+	}, "mira"))
+	assert.True(t, named("third").After(since), "named as it was made")
+
+	past()
+	require.NoError(t, c.repo.NameWork(t.Context(), "n1", "by its bot", nil, nil))
+	assert.True(t, named("third").After(since), "named by its work")
+
+	past()
+	name := "by its owner"
+	require.NoError(t, c.repo.SetChat(t.Context(), "third", message.ChatChange{Name: &name}))
+	assert.True(t, named("third").After(since), "named by its owner")
+	past()
+	require.NoError(t, c.repo.SetChat(t.Context(), "third", message.ChatChange{Name: &name}))
+	assert.EqualValues(t, 1, named("third").UnixMilli(), "the same name is not given anew")
 }

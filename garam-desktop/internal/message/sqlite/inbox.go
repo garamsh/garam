@@ -278,12 +278,22 @@ func (r *Repository) Running(ctx context.Context, bot string) (message.Task, boo
 	return all[0], true, nil
 }
 
+// AllRunning implements message.Repository.
+func (r *Repository) AllRunning(ctx context.Context, bot string) ([]message.Task, error) {
+	return r.tasks(ctx, "t.bot = ? AND (t.state = 'given' OR "+head+")", bot)
+}
+
 // Unended implements message.Repository.
 func (r *Repository) Unended(ctx context.Context, automation string) (bool, error) {
 	n, err := r.count(ctx,
 		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE m.automation = ? AND t.state IN ('pending', 'given')", automation)
 	return n > 0, err
+}
+
+// GivenTasks implements message.Repository.
+func (r *Repository) GivenTasks(ctx context.Context) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM tasks WHERE state = 'given'")
 }
 
 // Wakes implements message.Repository. The wakes by workers are counted

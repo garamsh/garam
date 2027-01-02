@@ -581,8 +581,8 @@ func TestChats_TellNothingOfWhatIsNotTold(t *testing.T) {
 		assert.Equal(t, change, page.Change)
 		a.hub.hide("noah", true)
 		v.views()
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_chats WHERE bot = 'noah'"))
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_items WHERE bot = 'noah'"))
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_chats WHERE chat = 'noah'"))
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_items WHERE chat = 'noah'"))
 	})
 }
 

@@ -24,7 +24,7 @@ const pairOf = "(m.chat = CASE WHEN ?1 = 'owner' THEN ?2 WHEN ?2 = 'owner' THEN 
 // and what was held or refused of it.
 const inChat = "(m.kind = 'chat' OR m.result = 1) AND " + pairOf
 
-const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at"
+const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at, named_at"
 
 // Chats implements message.Repository.
 func (r *Repository) Chats(ctx context.Context, bot string) ([]message.Chat, error) {
@@ -51,13 +51,16 @@ func (r *Repository) chats(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Chat
-		var created, turned int64
-		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned); err != nil {
+		var created, turned, named int64
+		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned, &named); err != nil {
 			return nil, fmt.Errorf("read the chats: %w", err)
 		}
 		c.CreatedAt = time.UnixMilli(created).UTC()
 		if turned != 0 {
 			c.TurnedAt = time.UnixMilli(turned).UTC()
+		}
+		if named != 0 {
+			c.NamedAt = time.UnixMilli(named).UTC()
 		}
 		all = append(all, c)
 	}
@@ -97,7 +100,7 @@ func (r *Repository) SetChat(ctx context.Context, id string, change message.Chat
 // chatSettings answers what each chat is listed with, by its ID.
 func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.ChatSettings, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT c.id, c.name, c.named_by, c.archived, "+
+		"SELECT c.id, c.name, c.named_by, c.named_at, c.archived, "+
 			"COALESCE((SELECT t.work_name FROM messages m JOIN tasks t ON t.message = m.id "+
 			"WHERE m.chat = c.id AND t.work_name <> '' ORDER BY m.seq LIMIT 1), ''), "+
 			"COALESCE((SELECT m.body FROM messages m WHERE m.chat = c.id AND (m.kind = 'chat' OR m.result = 1) "+
@@ -112,7 +115,8 @@ func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.C
 		var id, name, work, body string
 		var by message.ChatNamedBy
 		var kept message.ChatSettings
-		if err := rows.Scan(&id, &name, &by, &kept.Archived, &work, &body); err != nil {
+		var named int64
+		if err := rows.Scan(&id, &name, &by, &named, &kept.Archived, &work, &body); err != nil {
 			return nil, fmt.Errorf("list the chats: %w", err)
 		}
 		if by == message.NamedByOwner {
@@ -121,6 +125,10 @@ func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.C
 		// A further chat keeps the name it was given; a first chat keeps
 		// the owner's alone, so the rest is read here.
 		kept.Title = cmp.Or(name, work, message.FirstWords(body))
+		kept.Given = name
+		if named != 0 {
+			kept.NamedAt = time.UnixMilli(named).UTC()
+		}
 		all[id] = kept
 	}
 	return all, rows.Err()

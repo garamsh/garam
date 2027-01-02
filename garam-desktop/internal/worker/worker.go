@@ -45,6 +45,9 @@ const (
 	WhyKeyLimit Why = "key_limit"
 	// WhyBotGone is a side Bot the PC holds no longer.
 	WhyBotGone Why = "bot_gone"
+	// WhyRefused is a turn garam refuses to begin or stops: its run, or
+	// the lead's it is split from, is over or may not be.
+	WhyRefused Why = "refused"
 )
 
 // Who ended a worker's work or the worker.
@@ -97,7 +100,9 @@ type Event struct {
 
 // Errors of the workers.
 var (
-	ErrUnknown   = errorx.New(errorx.KindNotFound, "there is no such worker")
+	ErrUnknown = errorx.New(errorx.KindNotFound, "there is no such worker")
+	// ErrAsked is a second question of one turn.
+	ErrAsked     = errorx.New(errorx.KindFailedPrecondition, "you have asked in this turn already: end it")
 	ErrNameTaken = errorx.New(errorx.KindAlreadyExists, "a worker of this chat has that name")
 	// ErrState is what cannot happen to a worker as it stands.
 	ErrState = errorx.New(errorx.KindFailedPrecondition, "the worker does not stand so that this can happen")
@@ -236,15 +241,32 @@ type Worker struct {
 	HeldAny bool
 	// Isolation is how its lead's isolation stood (decision 19).
 	Isolation string
+	// SplitFrom is garam's run of given work that its runs are split from
+	// (ADR-0505 decision 22), empty for a worker of no given work.
+	SplitFrom string
 	Created   time.Time
 
 	// Spoken is when somebody last gave it words.
 	Spoken time.Time
 	// Kept is the size of the files its dismissal left behind, nil where
 	// none were kept.
-	Kept   *int64
+	Kept *int64
+	// Unread says that no check of its folder has answered since it was
+	// dismissed, so that Kept says nothing of what is there.
+	Unread bool
+	// FilesSeen is when files outside its repositories were first found.
+	FilesSeen time.Time
+	// Removing says that a removal of its folder was asked for.
+	Removing bool
+	// IdleFrom is when its lead's stop or the stop switch last held it.
+	IdleFrom time.Time
+	// Untold says that its chat is still to be told it was dismissed.
+	Untold bool
 	Given  []Item
 	Clones []Clone
+	// Left is what the check of a dismissal found in a folder that stays.
+	// It is not kept.
+	Left *Unsaved
 }
 
 // Check answers ErrInvalid for a worker that may not be started.

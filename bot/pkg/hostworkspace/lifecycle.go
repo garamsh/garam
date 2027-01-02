@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -171,6 +172,8 @@ func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *proces
 	defer p.mu.Unlock()
 	rec, err := p.cfg.load(name)
 	switch {
+	case err == nil && rec.Unmade:
+		// Its folder is there, and nothing else of a workspace.
 	case err == nil && v1alpha1.SameSpec(rec.Spec, spec):
 		proc := p.live[name]
 		switch {
@@ -251,7 +254,10 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 	}
 	defer start.Unlock()
 	p.mu.Lock()
-	_, err := p.cfg.load(name)
+	rec, err := p.cfg.load(name)
+	if err == nil && rec.Unmade {
+		err = fmt.Errorf("%w: workspace %s", v1alpha1.ErrNotFound, name)
+	}
 	proc := p.live[name]
 	p.mu.Unlock()
 	if err != nil {
@@ -310,6 +316,13 @@ func (p *Provider) toRun(name v1alpha1.Name, want bool) (v1alpha1.Spec, bool, er
 	}
 	if proc := p.live[name]; proc != nil && proc.alive() {
 		return v1alpha1.Spec{}, false, nil
+	}
+
+	if rec.Running {
+		rec.Generation = Generation(rand.Text())
+		if err := p.cfg.save(name, rec); err != nil {
+			return v1alpha1.Spec{}, false, err
+		}
 	}
 
 	return rec.Spec, rec.Running, nil
@@ -482,12 +495,24 @@ func (p *Provider) end(proc *process, grace time.Duration) {
 // Delete ends the workspace and removes its folder (LIFE-4). A name with no workspace is done. Where ctx
 // ends while the workspace's engine renews its login, both are done without the caller.
 func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
+	return p.delete(ctx, name, nil)
+}
+
+// delete is Delete, which with check removes nothing where it answers an
+// error, asked while no start can come.
+func (p *Provider) delete(ctx context.Context, name v1alpha1.Name, check func() error) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
 	start := p.starts.of(string(name))
 	if err := lockIn(ctx, start); err != nil {
 		return err
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			start.Unlock()
+			return err
+		}
 	}
 	// A provider that comes after one that ended meanwhile finds that it is not to run.
 	if err := p.recordStopped(name); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
@@ -520,6 +545,8 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 
 // remove removes the folder of a workspace whose run ended. The caller holds its lock of p.starts.
 func (p *Provider) remove(name v1alpha1.Name) error {
+	// A copy in hand is cancelled, so the removal does not wait it out.
+	defer p.copies.remove(name)()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.live, name)

@@ -1,6 +1,7 @@
 package bottool
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -59,6 +60,8 @@ type Notice struct {
 	Standing tasktool.Standing
 	At       time.Time
 	Read     bool
+	// Outside says outside words may be in a row of an organization's.
+	Outside bool
 }
 
 // OwnersComments is the comments of the owner's own Cowork, which keeps
@@ -275,10 +278,17 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 		}
 		out = append(out, one)
 	}
-	if a.limited && len(all) > 0 {
-		return out, more, a.service.took(ctx, a.call, true)
+	if !a.limited || len(all) == 0 {
+		return out, more, nil
 	}
-	return out, more, nil
+	if err := a.service.isolated(ctx, a.call); err != nil {
+		return nil, false, err
+	}
+	outside, items := false, make([]string, 0, len(all))
+	for _, n := range all {
+		outside, items = outside || n.Outside, append(items, cmp.Or(n.Task, n.Page))
+	}
+	return out, more, a.service.tookOrganizations(ctx, a.call, outside, items...)
 }
 
 // held takes from a row of the owner's own space the words its bot is

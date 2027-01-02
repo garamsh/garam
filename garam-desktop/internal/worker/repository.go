@@ -23,13 +23,31 @@ type Repository interface {
 	// one, the oldest first.
 	Workers(ctx context.Context, bot string) ([]Worker, error)
 	// Apply keeps what e does to the worker. Where it stops or
-	// dismisses, no turn of the worker's stays queued or given.
+	// dismisses, no turn of the worker's stays queued or given. One it
+	// dismisses has its files kept, until SetKept says they are gone.
 	Apply(ctx context.Context, id string, e Event, at time.Time) (Worker, error)
 	// Mark adds marks to the worker's. None is ever taken away.
 	Mark(ctx context.Context, id string, marks message.Marks) error
 	// SetKept keeps the size of the files left of the worker, nil once
-	// none are.
+	// none are. It is then no longer Unread.
 	SetKept(ctx context.Context, id string, bytes *int64) error
+	// SawFiles keeps when files outside the repositories of the worker's
+	// folder were first found. A later one changes nothing.
+	SawFiles(ctx context.Context, id string, at time.Time) error
+	// SetRemoving keeps whether a removal of the worker's folder was
+	// asked for.
+	SetRemoving(ctx context.Context, id string, removing bool) error
+	// Rest keeps that the worker was held at that time.
+	Rest(ctx context.Context, id string, at time.Time) error
+	// ToldDismissed keeps that the chat was told the worker was
+	// dismissed.
+	ToldDismissed(ctx context.Context, id string) error
+	// Making keeps that a side Bot is being made, and Made that it is
+	// no longer: Create does so for its worker's. Unmade answers those
+	// still being made.
+	Making(ctx context.Context, sideBot string) error
+	Made(ctx context.Context, sideBot string) error
+	Unmade(ctx context.Context) ([]string, error)
 	// KeepClone keeps c in place of the worker's clone of its name.
 	KeepClone(ctx context.Context, id string, c Clone) error
 
@@ -47,6 +65,8 @@ type Repository interface {
 	// ran to its Ran and keeps what held, a held event, says holds it. It
 	// answers ErrState where the turn is not given.
 	RequeueTurn(ctx context.Context, turn string, held Event, at time.Time) (Worker, error)
+	// Turn answers the turn id, and false for none.
+	Turn(ctx context.Context, id string) (Turn, bool, error)
 	// Turns answers the worker's turns, the first queued first.
 	Turns(ctx context.Context, id string) ([]Turn, error)
 	// TurnsIn answers every worker's turns in state, the first queued

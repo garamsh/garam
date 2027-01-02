@@ -28,8 +28,11 @@ const (
 	OfCall    Of = "call"
 )
 
+// moveAnswer is the move of an answer to a question of a task.
+const moveAnswer = "answer"
+
 // startingMoves are the moves of a task that start the bot they reach.
-var startingMoves = []string{"assign", "reopen", "return", "finish", "answer"}
+var startingMoves = []string{"assign", "reopen", "return", "finish", moveAnswer}
 
 // Row is one thing that happened, as garam lists it in a bot's Inbox.
 type Row struct {
@@ -66,14 +69,15 @@ var callID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // starts says whether a bot may be started on r. Outside words start
 // nothing: a person confirms the task that holds them first. What was
-// answered of the bot's own calls goes on with what it was at.
+// answered of the bot's own calls or questions goes on with what it was
+// at, and garam refuses an answer in a task that itself holds them.
 func (r Row) starts() bool {
 	switch {
 	case !link.MatchString(r.Link):
 		return false
 	case r.Of == OfCall:
 		return callID.MatchString(r.Call)
-	case r.Outside:
+	case r.Outside && !r.answers():
 		return false
 	case r.Of == OfMove:
 		return strings.Contains(r.Link, inTask) && slices.Contains(startingMoves, r.Move)
@@ -85,19 +89,23 @@ func (r Row) starts() bool {
 	return false
 }
 
+// answers says whether r is of an answer to a question of a task.
+func (r Row) answers() bool { return r.Of == OfMove && r.Move == moveAnswer }
+
 // rowsAtOnce is the most rows garam takes for one run.
 const rowsAtOnce = 100
 
 // thing is the rows of one piece of work, oldest first: of one task or
-// page, or the calls that were answered together.
+// page, or the answered calls that one turn asked for.
 type thing struct {
 	key  string
 	rows []Row
 }
 
 // things are the pieces of work among rows that may start a bot, the one
-// that waited longest first.
-func things(rows []Row) []thing {
+// that waited longest first. turns are the turns that asked for the calls
+// among them, by call.
+func things(rows []Row, turns map[string]string) []thing {
 	rows = slices.Clone(rows)
 	slices.SortStableFunc(rows, func(a, b Row) int { return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.ID, b.ID)) })
 	var all []thing
@@ -107,9 +115,14 @@ func things(rows []Row) []thing {
 		}
 		key := r.Link
 		if r.Of == OfCall {
-			// garam makes the rows of a run's calls at once, when the last
-			// was answered.
-			key = "calls " + r.At.UTC().Format(time.RFC3339Nano)
+			// garam takes every waiting row of the one run that asked, and
+			// no other row with them.
+			key = "calls of " + turns[r.Call]
+			if turns[r.Call] == "" {
+				// It mostly makes the rows of a run's calls at once, when
+				// the last was answered.
+				key = "calls at " + r.At.UTC().Format(time.RFC3339Nano)
+			}
 		}
 		i := slices.IndexFunc(all, func(t thing) bool { return t.key == key })
 		if i < 0 {
@@ -128,6 +141,13 @@ func (t thing) ids() []string {
 		ids = append(ids, r.ID)
 	}
 	return ids
+}
+
+// outside says whether outside words are in the questions or answers of
+// it, which the run that goes on with them bears from its start. garam
+// keeps that of a call itself.
+func (t thing) outside() bool {
+	return slices.ContainsFunc(t.rows, func(r Row) bool { return r.Outside && r.answers() })
 }
 
 // calls says whether it is answered calls.
@@ -281,7 +301,7 @@ type Platform interface {
 
 // Runs is the part of [botrun.Service] that given work begins by.
 type Runs interface {
-	BeginGiven(ctx context.Context, bot string, rows []string) (turn string, held botrun.Held, err error)
+	BeginGiven(ctx context.Context, bot string, rows []string, outside bool) (turn string, held botrun.Held, err error)
 	EndGiven(ctx context.Context, bot, turn string, how botrun.Ending) error
 }
 

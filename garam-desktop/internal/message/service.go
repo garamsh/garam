@@ -56,6 +56,14 @@ type Service interface {
 	Send(ctx context.Context, d Draft) (Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (StopSwitch, error)
+	// SayIdle keeps one line in the lead's chat that says the worker
+	// name was dismissed as nobody spoke to it.
+	SayIdle(ctx context.Context, chat, worker, name string) error
+	// GivenTasks counts the turns of chats and errands in hand.
+	GivenTasks(ctx context.Context) (int, error)
+	// TaskBot answers the bot whose turn the task id is, and the chat of
+	// it that the turn is in.
+	TaskBot(ctx context.Context, id string) (bot, chat string, err error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.
@@ -77,6 +85,9 @@ type Service interface {
 	// InHandOf answers the message of bot's task in hand, and whether
 	// it has one.
 	InHandOf(ctx context.Context, bot string) (Message, bool, error)
+	// AllInHandOf answers the messages of all of bot's tasks in hand,
+	// of which it has one in each lane.
+	AllInHandOf(ctx context.Context, bot string) ([]Message, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -141,6 +152,10 @@ type Service interface {
 	// GivenWork reports whether bot's task in hand is work that was given
 	// to it at its organization and began by itself.
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	// GivenApart reports whether turn is given work that is none of the
+	// owner's chat, which garam knows by a run of that kind. A turn
+	// nothing is known of is none.
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -695,6 +710,19 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
 	running, ok, err := s.repository.Running(ctx, bot)
 	return running.Message, ok, err
+}
+
+// AllInHandOf implements Service.
+func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error) {
+	running, err := s.repository.AllRunning(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Message, len(running))
+	for i, one := range running {
+		all[i] = one.Message
+	}
+	return all, nil
 }
 
 // OwnersChat implements Service.

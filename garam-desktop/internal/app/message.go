@@ -517,8 +517,8 @@ func (s *MessageService) WorkSteps(ctx context.Context, id string) ([]message.St
 		if err != nil {
 			return nil, err
 		}
-		if _, open := s.chatsOpened.Load(bot); !open {
-			return nil, ErrChatNotOpened
+		if err := s.open(bot); err != nil {
+			return nil, err
 		}
 	}
 	return s.messages.WorkSteps(ctx, id)
@@ -850,4 +850,16 @@ func (c *Courier) Run(ctx context.Context, failed func(error)) {
 			return
 		}
 	}
+}
+
+// open refuses a read of what bot's chat holds where its conversation
+// was not opened and what is opened is watched.
+func (s *MessageService) open(bot string) error {
+	if s.opens.Access == nil {
+		return nil
+	}
+	if _, open := s.chatsOpened.Load(bot); !open {
+		return ErrChatNotOpened
+	}
+	return nil
 }

@@ -23,6 +23,7 @@ type devtools struct {
 	mu      sync.Mutex
 	calls   []cdpMessage
 	fail    map[string]bool
+	silent  map[string]bool           // methods it never answers
 	answers map[string]map[string]any // by method, an empty one where there is none
 }
 
@@ -73,11 +74,14 @@ func (d *devtools) serve() {
 		}
 		d.mu.Lock()
 		d.calls = append(d.calls, m)
-		failing, result := d.fail[m.Method], d.answers[m.Method]
+		failing, silent, result := d.fail[m.Method], d.silent[m.Method], d.answers[m.Method]
 		if of := d.answers[m.SessionID+" "+m.Method]; of != nil {
 			result = of
 		}
 		d.mu.Unlock()
+		if silent {
+			continue
+		}
 		if result == nil {
 			result = map[string]any{}
 		}
@@ -365,4 +369,23 @@ func TestBrowser_DrawnAsksTheFramesOfOtherProcessesToo(t *testing.T) {
 		assert.NoError(c, err)
 		assert.Equal(c, []string{"allowed.test"}, hosts)
 	}, 5*time.Second, 5*time.Millisecond)
+}
+
+// A navigation the browser never answers ends, and the tab is told to stop loading.
+func TestBrowser_ANavigationNeverAnsweredEnds(t *testing.T) {
+	b, d := newFilteredBrowser(t)
+	d.attach("s1", "page1")
+	d.waitFor("Runtime.runIfWaitingForDebugger", 1)
+	d.mu.Lock()
+	d.silent = map[string]bool{"Page.navigate": true}
+	d.mu.Unlock()
+	b.within = 100 * time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	err := b.Navigate(ctx, "page1", "https://allowed.test/")
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.NoError(t, ctx.Err(), "the navigation's own bound ended it")
+	d.waitFor("Page.stopLoading", 1)
 }

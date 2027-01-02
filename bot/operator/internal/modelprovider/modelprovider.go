@@ -1,5 +1,5 @@
 // Package modelprovider reads the cluster's model APIs, the cluster-scoped ModelProvider
-// (sandbox.garam.sh/v1alpha1, specs/sandbox-capabilities), by name and never their key: the connector reports
+// (sandbox.garam.sh/v1alpha1, mica's lib/workspaceapi), by name and never their key: the connector reports
 // them to garam as its routes (cluster-connection REP-15) and the agent-sandbox place binds the ones a Bot
 // names (operator ADR 0120). It reads them as unstructured objects, by the CRD's field names, so the
 // connector pins no module of an implementation's, and never reads where a provider's key is kept.
@@ -25,7 +25,7 @@ import (
 // list is the list kind of the ModelProvider.
 var list = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "ModelProviderList"}
 
-// conditionReady is a ModelProvider's condition the sandbox implementation writes (specs/sandbox-capabilities).
+// conditionReady is a ModelProvider's condition the sandbox implementation writes (mica's lib/capabilityapi).
 const conditionReady = "Ready"
 
 // ErrUnreadable is a cluster whose model providers the connector may not list, or that holds no
@@ -33,7 +33,7 @@ const conditionReady = "Ready"
 var ErrUnreadable = errors.New("the cluster's ModelProviders cannot be listed")
 
 // Placeholder is what a workspace sends in place of the provider's key, which the egress gateway's LLM
-// listener replaces with the key itself, in the form specs/sandbox-capabilities gives it. It is no secret.
+// listener replaces with the key itself, in the form mica's lib/capabilityapi gives it. It is no secret.
 func Placeholder(provider string) string { return "{sandbox-route:" + provider + "}" }
 
 // List reads every model provider of the cluster from reader, ordered by name, as a report carries it.

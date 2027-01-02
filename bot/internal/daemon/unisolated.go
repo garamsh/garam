@@ -35,6 +35,12 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	if !s.unisolatableLocked(bot) {
 		return false
 	}
+	// A chat goes by the one entry that names the Bot it works for.
+	if isChat(bot) {
+		lead, held := s.sharedLocked(bot)
+
+		return held && s.unisolatedLocked(lead)
+	}
 	uid, held := s.botUIDs[bot.Name]
 
 	return held && s.opts.Unisolates(uid)
@@ -43,6 +49,11 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 // keptOffLocked reports whether the choice to turn the Bot's isolation off is kept, whether or not it
 // takes effect. s.mu is held.
 func (s *service) keptOffLocked(bot *declaration.Bot) bool {
+	if isChat(bot) {
+		lead, held := s.sharedLocked(bot)
+
+		return held && s.keptOffLocked(lead)
+	}
 	uid, held := s.botUIDs[bot.Name]
 
 	return held && s.opts.Unisolates != nil && s.opts.Unisolates(uid)
@@ -80,11 +91,15 @@ func (s *service) mayUnisolateLocked(bot *declaration.Bot) bool {
 	return true
 }
 
-// ownLoginLocked reports whether the Bot runs on its own login and on no account of the place, and the
-// identity it has. s.mu is held.
+// ownLoginLocked reports whether the Bot runs on a Bot's own login and on no account of the place, and the
+// identity that login is of: the Bot's own, and for a chat that of the Bot it works for. s.mu is held.
 func (s *service) ownLoginLocked(bot *declaration.Bot) (string, bool) {
 	if !s.unisolatedLocked(bot) || !s.usesLoginLocked(bot) {
 		return "", false
+	}
+
+	if lead, held := s.sharedLocked(bot); held {
+		return s.botUIDs[lead.Name], true
 	}
 
 	return s.botUIDs[bot.Name], true
@@ -236,9 +251,15 @@ type OpenRuns interface {
 func (s *service) runsKnownLocked() bool { return !s.opts.OpenRunsNamedLater || s.openRunsNamed }
 
 // runsOpenLocked reports whether a run of the Bot's goes on with no sandbox, which it does for a moment
-// after its isolation is turned on again. s.mu is held.
+// after its isolation is turned on again. A chat's runs are among those of the Bot it works for, whose
+// identity the providers know them by. s.mu is held.
 func (s *service) runsOpenLocked(name string) bool {
 	uid, held := s.botUIDs[name]
+	if bot, ok := s.botLocked(name); ok && s.unisolatableLocked(bot) {
+		if lead, shares := s.sharedLocked(bot); shares {
+			uid, held = s.botUIDs[lead.Name]
+		}
+	}
 
 	return held && slices.ContainsFunc(s.openRuns, func(p OpenRuns) bool { return p.RunsOpen(uid) })
 }

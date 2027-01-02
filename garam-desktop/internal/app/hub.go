@@ -387,6 +387,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
 		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
 	}
+	chats := &chatBots{standing: func(ctx context.Context, bot string) (permission.Standing, error) {
+		standing, _, err := registrations.Standing(ctx, bot)
+		return standing, err
+	}}
+	if parts.Daemon != nil {
+		chats.place = parts.Daemon
+	}
 	// Made further down, and read by a deletion of a chat, which nothing
 	// asks for before this returns.
 	var workers *worker.Service
@@ -398,6 +405,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			release := workers.HoldChat(chat)
 			return release, workers.DismissChat(ctx, bot, chat, until)
 		}),
+		message.WithChatBots(chats.apart), message.WithChatGone(chats.gone), message.WithChatSweep(chats.sweep),
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
@@ -437,14 +445,25 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err
 		}),
-		message.WithUntold(func(ctx context.Context, bot, body string) (message.Untold, error) {
-			return asking.untold(ctx, bot, body)
+		message.WithUntold(func(ctx context.Context, bot, chat, body string) (message.Untold, error) {
+			return asking.untold(ctx, bot, chat, body)
 		}),
 		message.WithStopped(func(ctx context.Context, id string) error { return asking.stopped(ctx, id) }),
-		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
-			return cardask.HasOpen(ctx, cardRepository, bot)
+		message.WithOpenCards(func(ctx context.Context, bot, chat string) (bool, error) {
+			return cardask.HasOpen(ctx, cardRepository, bot, chat)
 		}))
 	waking.messages = messages
+	chats.rows = messages.ChatSides
+	chats.bots = func(ctx context.Context) ([]string, error) {
+		all, err := participants.List(ctx)
+		bots := []string{}
+		for _, p := range all {
+			if p.Kind == participant.KindBot {
+				bots = append(bots, p.ID)
+			}
+		}
+		return bots, err
+	}
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -551,6 +570,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
+			secret.WithChats(chats.sides),
 			secret.WithCloud(parts.Cloud),
 			secret.WithSides(workerSides{workersqlite.New(db)}),
 			secret.WithClock(parts.Now))...)
@@ -668,7 +688,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
-	served = append(served, bottooldaemon.WithOutside(requests))
+	served = append(served, bottooldaemon.WithOutside(requests), bottooldaemon.WithChats(messages))
 	if parts.Daemon != nil {
 		atWork := func() int { return 0 }
 		if errands != nil {
@@ -692,8 +712,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				bottool.NewWorkerSide(workers, connected, automations, over...)))
 		}
 	}
-	// Once the workers are made: finishing a deletion dismisses the chat's.
-	go finishDeletions(ctx, messages.ResumeDeletions, cards.ForgetChat, deletionCheck)
 	requests.Fill(outside.Parts{
 		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
 			unisolated: unisolatedBots(parts.Seats)},
@@ -706,9 +724,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
 	botRuns.ready = tools.Ready
+	chats.follow, chats.ready = secrets.FollowChats, tools.ReadyChat
 	if workers != nil && parts.WorkerTools {
 		workers.ReadyBy(tools.ReadyWorker)
 	}
+	// Once the workers are made and a chat's side Bot can be removed:
+	// finishing a deletion dismisses the chat's workers and removes it.
+	go finishDeletions(ctx, messages.ResumeDeletions, cards.ForgetChat, deletionCheck)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TaskWakes:        taskWakes,

@@ -29,14 +29,15 @@ func (s *service) admitWorksForLocked(o *object) (string, error) {
 		return refuse("the place has no bot " + named)
 	case lead.owner != o.owner:
 		return refuse(named + " is another owner's")
-	case bot.Spec.WorksFor.As != declaration.WorksAsWorker:
-		return refuse("no workspace of this place shares another bot's home")
-	case !sandboxRequired(bot):
+	case bot.Spec.WorksFor.As == declaration.WorksAsWorker && !sandboxRequired(bot):
 		return refuse("a worker requires a sandbox: annotate it " + v1alpha1.SandboxAnnotation)
 	}
 	of, ok := lead.value.(*declaration.Bot)
 	if !ok || of.Spec.WorksFor != nil {
 		return refuse(named + " works for another bot itself")
+	}
+	if isChat(bot) && (s.opts.SharingProvider == "" || s.elsewhereLocked(o) || s.elsewhereLocked(lead)) {
+		return refuse("no workspace of this place shares another bot's home")
 	}
 
 	uid, err := s.identifyLocked(named, of)
@@ -45,6 +46,37 @@ func (s *service) admitWorksForLocked(o *object) (string, error) {
 	}
 
 	return uid, err
+}
+
+// elsewhereLocked reports whether the class of the Bot o names a provider that shares no data volume. One whose
+// class the place does not declare is judged when its workspace is made. s.mu is held.
+func (s *service) elsewhereLocked(o *object) bool {
+	bot, ok := o.value.(*declaration.Bot)
+	if !ok || len(bot.Spec.Workspaces) == 0 {
+		return false
+	}
+	class, declared := s.classLocked(o.classes[bot.Spec.Workspaces[0].Name])
+
+	return declared && class.Spec.Provider != s.opts.SharingProvider
+}
+
+// isChat reports whether the Bot works for another as a chat, which shares that one's home.
+func isChat(bot *declaration.Bot) bool {
+	return bot.Spec.WorksFor != nil && bot.Spec.WorksFor.As == declaration.WorksAsChat
+}
+
+// sharedLocked is the Bot whose home the Bot shares as a chat, and whose isolation and login it goes by. s.mu
+// is held.
+func (s *service) sharedLocked(bot *declaration.Bot) (*declaration.Bot, bool) {
+	if !isChat(bot) {
+		return nil, false
+	}
+	lead, held := s.leadLocked(bot.Name)
+	if !held {
+		return nil, false
+	}
+
+	return s.botLocked(lead)
 }
 
 // errWorksForOtherwise is a Bot that works for another under the name, and with the workspaces, of one that did

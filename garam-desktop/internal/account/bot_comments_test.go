@@ -167,7 +167,7 @@ func (*post) GivenApart(context.Context, string) (bool, error)              { re
 
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 
-func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {
+func (p *post) ReachInTask(_ context.Context, _, _, to string) (bool, error) {
 	p.reached = append(p.reached, to)
 	return p.hold, nil
 }

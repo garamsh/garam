@@ -17,6 +17,16 @@ type Repository interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// ChatOfSide answers the chat the side Bot side holds, and false
+	// where it holds none.
+	ChatOfSide(ctx context.Context, side string) (Chat, bool, error)
+	// ChatSides answers the side Bots of the chats, by bot.
+	ChatSides(ctx context.Context) (map[string][]string, error)
+	// JoinLane has the tasks that wait in lane wait in into.
+	JoinLane(ctx context.Context, lane, into string) error
+	// ChatWaits reports whether a task of the chat waits or is given in
+	// lane.
+	ChatWaits(ctx context.Context, chat, lane string) (bool, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
 	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
@@ -123,13 +133,13 @@ type Repository interface {
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)
-	// Running answers bot's task in hand: the given one, or else the
-	// oldest pending one, which a tool call can come from before it is
-	// recorded as given. It reports false for a bot with none.
-	Running(ctx context.Context, bot string) (Task, bool, error)
-	// AllRunning answers every task of bot's that is given, one to a
-	// lane, and what Running answers.
-	AllRunning(ctx context.Context, bot string) ([]Task, error)
+	// Running answers the task in hand of the lane: the given one, or
+	// else the oldest pending one, which a tool call can come from before
+	// it is recorded as given. It reports false for a lane with none. The
+	// lane of a bot's first chat is the bot's ID.
+	Running(ctx context.Context, lane string) (Task, bool, error)
+	// InHand answers the task in hand of each lane of bot's.
+	InHand(ctx context.Context, bot string) ([]Task, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
 	// MarkTurn adds marks to the turn of bot that is task. TurnMarks

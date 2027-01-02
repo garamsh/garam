@@ -27,12 +27,13 @@ var errOwnLogin = errors.New("the account is one bot's own login, which only its
 // engine account is not, unless the account is that Bot's own login: the login folder of any other is one
 // that workspaces in a sandbox write too.
 func (p *Provider) opened(spec v1alpha1.Spec) bool {
-	if !asksOpen(spec) || p.cfg.Unisolates == nil || !p.cfg.Unisolates(spec.Labels[LabelBotUID]) {
+	bot := p.cfg.principal(spec)
+	if !asksOpen(spec) || p.cfg.Unisolates == nil || bot == "" && spec.HomeOf != "" || !p.cfg.Unisolates(bot) {
 		return false
 	}
 	account := spec.Labels[LabelAccount]
 
-	return account == "" || p.ownerOf(harnessOf(spec), account) == spec.Labels[LabelBotUID] && spec.Labels[LabelBotUID] != ""
+	return account == "" || p.ownerOf(harnessOf(spec), account) == bot && bot != ""
 }
 
 // ownerOf is the identity of the Bot whose own login the account is, empty for one of the place.
@@ -134,7 +135,7 @@ func (p *Provider) Isolate(keep func(uid string) bool) error {
 			// What runs is asked about, whatever the record holds by now.
 			found = append(found, open{name, run, run.bot})
 		case err == nil && asksOpen(rec.Spec):
-			found = append(found, open{name, run, rec.Spec.Labels[LabelBotUID]})
+			found = append(found, open{name, run, p.cfg.principal(rec.Spec)})
 		}
 	}
 	p.mu.Unlock()

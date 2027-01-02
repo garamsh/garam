@@ -9,7 +9,7 @@ import (
 )
 
 // AnnotationCapabilities is the RuntimeClass annotation a cluster's sandbox implementation announces its
-// capabilities in (specs/sandbox-capabilities, capabilities.md §Announcement).
+// capabilities in (mica's lib/capabilityapi, capabilities.md §Announcement).
 const AnnotationCapabilities = "sandbox.garam.sh/capabilities"
 
 // MaxCapabilitiesPerReport is REP-16's bound on the entries of a report's capabilities.
@@ -30,7 +30,7 @@ type Capability struct {
 // String is the entry as an announcement and a report write it.
 func (c Capability) String() string { return c.Name + "/v" + strconv.Itoa(c.Version) }
 
-// known is what garam understands of each capability it names: the versions of specs/sandbox-capabilities
+// known is what garam understands of each capability it names: the versions of mica's lib/capabilityapi
 // 1.0.0-rc.8. A capability or a version not here is not turned on.
 var known = map[string][]int{
 	"node-api":         {1},

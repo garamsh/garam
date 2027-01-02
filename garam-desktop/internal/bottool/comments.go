@@ -348,7 +348,7 @@ func (a commentsAs) reached(ctx context.Context, d hubtool.CommentDraft) (reach,
 		if !a.limited && d.Told {
 			// Nothing but the limit refuses what goes to the owner, and
 			// whom a reply tells is in the conversation already.
-			_, err = a.service.messages.ReachInTask(ctx, a.call.Bot, participant.OwnerID)
+			_, err = a.service.messages.ReachInTask(ctx, a.call.Bot, a.call.Task, participant.OwnerID)
 		}
 		return out, err
 	}
@@ -361,7 +361,7 @@ func (a commentsAs) reached(ctx context.Context, d hubtool.CommentDraft) (reach,
 		return out, err
 	}
 	for _, to := range out.participants {
-		held, err := a.service.messages.ReachInTask(ctx, a.call.Bot, to)
+		held, err := a.service.messages.ReachInTask(ctx, a.call.Bot, a.call.Task, to)
 		if err != nil {
 			return out, err
 		}
@@ -421,7 +421,7 @@ func (a commentsAs) hold(ctx context.Context, on document.CommentedPage, d docum
 	if a.limited {
 		k.Scope = ScopeOrganization
 	}
-	if _, err := a.service.held.hold(ctx, k); err != nil {
+	if _, err := a.service.held.hold(ctx, a.call.Task, k); err != nil {
 		return err
 	}
 	return errHeld

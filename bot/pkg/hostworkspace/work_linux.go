@@ -11,15 +11,12 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
-
-// workReadyFile says beside the workspace's data that the configuration of the Bot's repository is the
-// provider's: made by readyWork, and kept read-only in every run since.
-const workReadyFile = "work-ready"
 
 const (
 	gitFolder = workFolder + "/.git"
@@ -48,6 +45,50 @@ func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) e
 	if spec.Labels[LabelBotName] == "" {
 		return nil
 	}
+	// No sharer starts between the look for one and the marker's writing.
+	home := p.homes.of(string(name))
+	home.Lock()
+	defer home.Unlock()
+
+	return p.makeWork(name, l)
+}
+
+// readyHome readies the repository of home before a sharer of it starts in a
+// sandbox, where no run of the home's kept its configuration and none goes on:
+// the sharer would otherwise write what the home's next run takes as the
+// provider's.
+func (p *Provider) readyHome(home v1alpha1.Name) error {
+	lock := p.homes.of(string(home))
+	lock.Lock()
+	defer lock.Unlock()
+	if err := p.homeThere(home); err != nil {
+		return err
+	}
+	_, err := os.Lstat(filepath.Join(p.cfg.dir(home), workReadyFile))
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if runs, err := p.runsIn(home); err != nil || runs {
+		return err
+	}
+	p.mu.Lock()
+	rec, err := p.cfg.load(home)
+	p.mu.Unlock()
+	if err != nil || rec.Spec.Labels[LabelBotName] == "" {
+		return err
+	}
+	l := p.layout(home, false)
+	if err := os.MkdirAll(l.data, 0o700); err != nil {
+		return err
+	}
+
+	return p.makeWork(home, l)
+}
+
+// makeWork is readyWork for a run in a sandbox. The caller holds name's lock
+// of p.homes.
+func (p *Provider) makeWork(name v1alpha1.Name, l layout) error {
+	marker := filepath.Join(p.cfg.dir(name), workReadyFile)
 	// The root follows no link out of the workspace's data, whatever the Bot left there.
 	root, err := os.OpenRoot(l.data)
 	if err != nil {
@@ -58,8 +99,26 @@ func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) e
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := (work{root: root, ready: err == nil}).make(); err != nil {
+	ready := err == nil
+	// A sharer with no sandbox that still runs writes what this run keeps.
+	sharers, err := p.sharers(name)
+	if err != nil {
+		return err
+	}
+	open := slices.ContainsFunc(sharers, p.unsandboxed)
+	if err := (work{root: root, ready: ready}).make(); err != nil {
 		return fmt.Errorf("hostworkspace: make the Bot's repository ready: %w", err)
+	}
+
+	if open {
+		return nil
+	}
+	// A run that began while the configuration was not yet the provider's may
+	// still write the new one, which it was shown no read-only mount of.
+	if !ready {
+		if runs, err := p.runsIn(name); err != nil || runs {
+			return err
+		}
 	}
 
 	return os.WriteFile(marker, nil, 0o600)

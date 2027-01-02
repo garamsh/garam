@@ -463,12 +463,12 @@ type lateWakes struct {
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
 
-// untold is what bot has yet to be told of its calls.
-func (l *lateCards) untold(ctx context.Context, bot, body string) (message.Untold, error) {
+// untold is what bot has yet to be told of the calls of its chat.
+func (l *lateCards) untold(ctx context.Context, bot, chat, body string) (message.Untold, error) {
 	if l.service == nil {
 		return message.Untold{}, nil
 	}
-	return l.service.Untold(ctx, bot, body)
+	return l.service.Untold(ctx, bot, chat, body)
 }
 
 // stopped ends the calls that the stopped turn left waiting.

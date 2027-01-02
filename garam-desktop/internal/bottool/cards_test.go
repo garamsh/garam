@@ -2,6 +2,7 @@ package bottool_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,7 +48,10 @@ func (c *cardsKept) AskCall(context.Context, string, string, cardask.CallDraft) 
 	return c.refused
 }
 
-func (c *cardsKept) Held(_ context.Context, _ string, ref cardask.Ref, _ string) error {
+func (c *cardsKept) Held(_ context.Context, _, task string, ref cardask.Ref, _ string) error {
+	if task == "" {
+		return errors.New("a held action's card is of the turn that held it")
+	}
 	c.held = append(c.held, ref)
 	return nil
 }

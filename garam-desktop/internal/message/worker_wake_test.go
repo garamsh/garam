@@ -50,12 +50,24 @@ func (h *hub) ended(t *testing.T, w message.EndedWorker) message.WorkerEvent {
 	return e
 }
 
+// turnIn is bot's turn in hand, of its one lane.
+func (h *hub) turnIn(t *testing.T, bot string) (message.Message, bool, error) {
+	t.Helper()
+	all, err := h.AllInHandOf(t.Context(), bot)
+	if err != nil || len(all) == 0 {
+		return message.Message{}, false, err
+	}
+	require.Len(t, all, 1)
+	return all[0], true, nil
+}
+
 // woken is mira's turn in hand once every wake was made and given.
 func (h *hub) woken(t *testing.T) (message.Message, message.Given) {
 	t.Helper()
 	h.deliver(t)
 	h.deliver(t)
-	turn, ok, err := h.InHandOf(t.Context(), "mira")
+	h.deliver(t)
+	turn, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	require.True(t, ok, "a turn began")
 	given, ok := h.given(turn.ID)
@@ -68,7 +80,7 @@ func (h *hub) idle(t *testing.T) {
 	t.Helper()
 	h.deliver(t)
 	h.deliver(t)
-	_, ok, err := h.InHandOf(t.Context(), "mira")
+	_, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	assert.False(t, ok, "nothing woke the bot")
 }
@@ -1002,7 +1014,7 @@ func inAnotherChat(t *testing.T) (*hub, message.Message) {
 	h.makeChats(t)
 	h.send(t, "the first")
 	h.deliver(t)
-	first, ok, err := h.InHandOf(t.Context(), "mira")
+	first, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	require.True(t, ok)
 	h.end(t, "mira", first.ID, v1alpha1.OutcomeDone)
@@ -1117,6 +1129,9 @@ func TestDeliver_AWorkerWakesItsChatAndOneOfGivenWorkInASplitRun(t *testing.T) {
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "another", NewChat: true, Own: true,
 	})
 	require.NoError(t, err)
+	// A further chat that does not run apart joins the bot's lane in one
+	// pass and is given in the next.
+	h.deliver(t)
 	h.end(t, "mira", other.ID, v1alpha1.OutcomeDone)
 	h.ended(t, ofChat(other, "docs"))
 	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "tests"))

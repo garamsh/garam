@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -109,7 +110,15 @@ func ShowBrowser(dir, host string) error {
 	if dir == "" || !toGitHub(host) {
 		return nil
 	}
-	_, err := enterTurn(dir)
+	driven, _, err := drivenBy(dir)
+	if err != nil {
+		return err
+	}
+	// What a chat's turn left drawn is judged by no other turn until that one drives the browser.
+	if driven == "" {
+		return fmt.Errorf("%w: the turn that drove the browser is over", errRefused)
+	}
+	_, err = enterTurn(driven)
 
 	return err
 }

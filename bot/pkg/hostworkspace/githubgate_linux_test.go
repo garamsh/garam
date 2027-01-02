@@ -93,9 +93,9 @@ func TestProvider_TakesARunnersWordForWhetherItHoldsTurns(t *testing.T) {
 	require.Error(t, p.BeginTurn(t.Context(), githubBot, "kept", true))
 }
 
-// earlierBrowserRunner is the "earlier-browser-runner" of the test's binary: a browser's runner of a program
-// before turns, as far as one is asked to start it.
-func earlierBrowserRunner(dir string) int {
+// earlierBrowserRunner is a browser's runner of an earlier program, as far as one is asked to start it: holds is
+// what it says it kept of what it was given.
+func earlierBrowserRunner(dir string, holds runnerBrowser) int {
 	listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
 	if err != nil {
 		return exitFailed
@@ -109,7 +109,11 @@ func earlierBrowserRunner(dir string) int {
 			_ = http.NewResponseController(w).Flush()
 			<-req.Context().Done()
 		case runnerStatePath:
-			writeJSON(w, runnerState{Browser: &runnerBrowser{}})
+			writeJSON(w, runnerState{Browser: &holds})
+		case runnerPipePath:
+			w.WriteHeader(http.StatusOK)
+			_ = http.NewResponseController(w).Flush()
+			<-req.Context().Done()
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}
@@ -144,6 +148,36 @@ func TestBrowserRunners_StartsNoBrowserInARunnerThatHoldsNoTurns(t *testing.T) {
 	_, err := r.start(t.Context(), "ada", spec, nil, echoing)
 
 	require.ErrorIs(t, err, ErrBrowserUpdating)
+}
+
+// A runner of a program with turns and no screen file drops what it does not know, and its answer is believed.
+func TestBrowserRunners_ARunnerThatDropsTheScreenIsNotFollowed(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	var started *exec.Cmd
+	t.Cleanup(func() {
+		if started != nil {
+			_ = started.Process.Kill()
+		}
+	})
+	r := BrowserRunners{Sandbox: newBrowserSandbox(t), Dir: cfg.RunnersDir, Version: "1.0", Start: func(_ context.Context, id string) error {
+		started = exec.Command(cfg.Helper, "screenless-browser-runner", filepath.Join(cfg.RunnersDir, id)) //nolint:gosec // the test's own binary
+		started.Stderr = os.Stderr
+		if err := started.Start(); err != nil {
+			return err
+		}
+		go func() { _ = started.Wait() }()
+
+		return nil
+	}}
+	spec := browserSpec(t, "allowed.test")
+	spec.Turns = TurnDir(cfg.StateDir, githubBot)
+
+	b, err := r.start(t.Context(), "ada", spec, nil, echoing)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close() })
+	assert.False(t, b.Follows())
 }
 
 // TestStartBrowser_ItsProxyPassesBetweenTasks holds that the proxy of a browser's sandbox is a browser's.

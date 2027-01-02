@@ -159,3 +159,51 @@ func TestWorkerBot_RequiresASandboxAndWorksForItsLead(t *testing.T) {
 	assert.Equal(t, &declared.WorksFor{Bot: "mira", As: declared.WorksAsWorker}, worker.Spec.WorksFor)
 	assert.Equal(t, KindHostSandbox.Class(), worker.OldForm.Classes[homeWorkspace])
 }
+
+// chatFields is every field of a Bot's spec, as workerFields is. A chat is
+// the Bot itself, so one that is not carried is one that says whose chat
+// it is.
+func chatFields() map[string]string {
+	fields := map[string]string{}
+	for name := range workerFields {
+		fields[name] = carried
+	}
+	fields["WorksFor"] = itsOwn
+	return fields
+}
+
+func TestChatBot_HasAllOfItsBot(t *testing.T) {
+	lead := Described{Name: "mira"}
+	leaves(&lead.object.Spec, func(name string, value reflect.Value) { fill(t, name, value) })
+
+	chat := chatBot("chat-1", lead)
+
+	fields, was := chatFields(), map[string]any{}
+	leaves(&lead.object.Spec, func(name string, value reflect.Value) { was[name] = value.Interface() })
+	seen := map[string]bool{}
+	leaves(&chat.Spec, func(name string, value reflect.Value) {
+		seen[name] = true
+		switch fields[name] {
+		case carried:
+			assert.Equal(t, was[name], value.Interface(), name)
+		case itsOwn:
+			assert.NotEqual(t, was[name], value.Interface(), name)
+		default:
+			assert.Fail(t, "a field of a Bot is named neither carried nor its own", name)
+		}
+	})
+	assert.Len(t, seen, len(fields))
+}
+
+func TestChatBot_IsHeldAsItsBotAndWorksForIt(t *testing.T) {
+	lead := Described{Name: "mira"}
+	lead.object.Annotations = map[string]string{v1alpha1.SandboxAnnotation: "true", annotationDeclaration: "d1"}
+	lead.object.OldForm.Classes = map[string]string{homeWorkspace: KindHostSandbox.Class()}
+
+	chat := chatBot("chat-1", lead)
+
+	assert.Equal(t, map[string]string{v1alpha1.SandboxAnnotation: "true"}, chat.Annotations)
+	assert.Equal(t, lead.object.OldForm.Classes, chat.OldForm.Classes)
+	assert.Equal(t, &declared.WorksFor{Bot: "mira", As: declared.WorksAsChat}, chat.Spec.WorksFor)
+	assert.Empty(t, chatBot("chat-2", Described{Name: "mira"}).Annotations)
+}

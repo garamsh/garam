@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 func (s *session) conversation(name string) agenthome.Conversation {
@@ -123,6 +124,7 @@ func (s *session) Forget(ctx context.Context, name string) error {
 	kept := s.conversation(name)
 	ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
 	defer cancel()
+	runleft.Starting()
 	cmd := exec.CommandContext(ctx, s.cfg.Command, "project", "purge", "--yes", kept.Dir())
 	cmd.Dir = s.cfg.DefaultDir
 	cmd.Env = s.harnessEnv(nil)

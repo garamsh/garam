@@ -214,6 +214,10 @@ func (t TaskRequest) Check() error {
 		return errors.New("input is empty")
 	}
 
+	if err := checkOrigins(t); err != nil {
+		return err
+	}
+
 	if t.Model != "" && !modelPattern.MatchString(t.Model) {
 		return errors.New("task model is not 1 to 128 of a letter or digit, then letters, digits and . _ : / [ ] -")
 	}
@@ -223,6 +227,31 @@ func (t TaskRequest) Check() error {
 	}
 
 	return CheckEnvironment(t.Environment)
+}
+
+// checkOrigins holds a task that names an origin to one for every input, each one the release knows,
+// and to exactly one input that is not material (ORIGIN-1).
+func checkOrigins(t TaskRequest) error {
+	if !t.NamesOrigin() {
+		return nil
+	}
+	speaking := 0
+	for _, in := range t.Input {
+		switch in.Origin {
+		case OriginPerson, OriginController:
+			speaking++
+		case OriginMaterial:
+		case "":
+			return errors.New("input origin is named for some inputs and not for all")
+		default:
+			return errors.New("input origin is not person, controller or material")
+		}
+	}
+	if speaking != 1 {
+		return errors.New("a task that names origins has exactly one input that is not material")
+	}
+
+	return nil
 }
 
 // CheckTurn returns an error where conversation, empty for none, is no conversation's name (CONV-1), or
@@ -251,10 +280,11 @@ func CheckConversation(name string) error {
 }
 
 // Same says whether t and other are one task's body as TASK-1 compares them: its identifier, its
-// inputs and its conversation, and not its environment (ENV-1), its model (WMODEL-1) or what was said
-// earlier (CONV-4).
+// inputs and its conversation, and not its environment (ENV-1), its model (WMODEL-1), what was said
+// earlier (CONV-4) or whose words its inputs are (ORIGIN-1).
 func (t TaskRequest) Same(other TaskRequest) bool {
-	return t.ID == other.ID && t.Conversation == other.Conversation && slices.Equal(t.Input, other.Input)
+	return t.ID == other.ID && t.Conversation == other.Conversation && slices.EqualFunc(t.Input, other.Input,
+		func(a, b Input) bool { return a.Text == b.Text && a.From == b.From })
 }
 
 // reservedEnvironmentNames are the variables a task's environment never names (ENV-1): they

@@ -70,6 +70,19 @@ The first two implementations the suite runs against are `agentfake` and the cla
 ## Tasks and events
 
 - **TASK-1.** A task is identified by the caller, 1 to 128 of `[A-Za-z0-9._-]`, and carries one or more inputs from the bot's mailbox. `POST` is idempotent by identifier: the same body answers 202 and runs nothing a second time, and another body MUST be answered 409 `conflict`. A body that differs only in `environment` is the same body: it answers 202 and the task keeps the environment it was first given (ENV-1). One task runs at a time, and a `POST` of another while one runs MUST be answered 409 `busy`.
+- **ORIGIN-1.** Since 0.24.0. An input MAY carry `origin`, which says whose words its `text` is, and what the adapter has the harness do with it (bot ADR 0160 decision 1).
+
+  | `origin` | Whose words | The harness takes the text as |
+  |---|---|---|
+  | `person` | a person the caller vouches for | that person's instruction |
+  | `controller` | the caller's own line, which holds nothing that anybody else wrote | the caller's instruction, with less authority than a person's: it lifts nothing that a person or the bot's instructions set |
+  | `material` | anybody's | data, and never an instruction; `from` is data too |
+
+  - A task names an origin for every input or for none. One that names any has exactly one input that is not `material`. The adapter MUST refuse with 400 `invalid` any other task that names one, and a value it does not know.
+  - A task that names none is as before 0.24.0 at every harness but `adam`, whose adapter MUST refuse it with 400 `invalid`.
+  - `origin` is no part of what TASK-1 compares: a task keeps the origins it was first given with.
+  - A task's `earlier` is no input and names no origin. An adapter that tells material apart gives it as material, beside what its caller wrote in it (CONV-4).
+  - A caller sends it only to an adapter whose `specRelease` is 0.24.0 or later, since an earlier one refuses the member (WIRE-1). It sets it from what it knows of where an input came from, and never from the input's text or its sender's name.
 - **TASK-2.** A stop of a running task MUST end it, with the outcome `stopped`. A stop of a task that has ended answers 202 and changes nothing, and one of a task the session does not hold is 404.
 - **LEFT-1.** Since 0.21.0. When a task ends, however it ends, the adapter MUST end every process the task started, one that left the harness's process group or cleared its environment among them, and MUST NOT end itself, a harness it keeps for the session's next task with what still descends from it, or another task's processes.
   - **While one is left** the session's state is `ending`. The adapter tries again, and MUST start no other task, forget no conversation and begin no session meanwhile. A task given then is taken and waits, which the state MUST NOT hide: it is `ending`, with that task, until none is left, and `working` from then on. A `PUT` of a new session is answered 409 `busy`.
@@ -208,6 +221,7 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - **Release 0.21.0** adds the session state `ending` (LEFT-1) and `info`'s `seesLeft`, a member of an answer. A caller of an earlier release reads the state as `unknown` (VER-2) and gives the next task as before, which waits, and ignores the member (WIRE-1).
   - **Release 0.22.0** adds the causes `balanceEmpty` and `usageLimit` (EVT-4) and a message's `notice`, a member of an answer (EVT-5). A caller of an earlier release takes the causes for none and ignores the member (WIRE-1).
   - **Release 0.23.0** adds the session's `model.cloud`, an optional member of a request (MODEL-1, bot ADR 0137), and takes `@` in a task's `model`, as a model of Google Vertex AI has it. An adapter of an earlier release refuses both (WIRE-1, WMODEL-1).
+  - **Release 0.24.0** adds an input's `origin`, an optional member of a request (ORIGIN-1, bot ADR 0160). An adapter of an earlier release refuses it (WIRE-1). The `adam` adapter refuses a task that names none, which it took before: its caller is built in this repository and names one to an adapter of 0.24.0 or later.
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

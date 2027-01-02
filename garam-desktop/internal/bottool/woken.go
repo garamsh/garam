@@ -33,6 +33,7 @@ var wokenTargets = map[string][]string{
 
 	// mayUse narrows what a woken turn does with workers.
 	StartWorker: nil, ListWorkers: nil, ReadWorker: nil, TellWorker: nil, StopWorker: nil, DismissWorker: nil,
+	TakeFromWorker: nil,
 
 	ListDocuments: nil, ReadDocument: nil, ListSuggestions: nil, ReadDraft: nil, ListVersions: nil,
 	ReadCanvas: nil, ExportCanvasPage: nil, CreateDocument: nil,

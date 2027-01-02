@@ -39,11 +39,18 @@ var (
 type idle struct {
 	end, follow error
 	unsaved     worker.Unsaved
+	// picks are what was taken, and taking runs while it is brought.
+	picks  []worker.Pick
+	taking func()
 }
 
 func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
-func (*idle) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, error) {
-	return worker.Taking{}, nil
+func (i *idle) Take(_ context.Context, _ worker.Worker, p worker.Pick) (worker.Taking, error) {
+	i.picks = append(i.picks, p)
+	if i.taking != nil {
+		i.taking()
+	}
+	return worker.Taking{Base: "base-commit", Commit: "taken-commit"}, nil
 }
 func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 	return i.unsaved, nil
@@ -305,13 +312,14 @@ var workerActs = map[string]func(l *lead, w worker.Worker) bottool.Answer{
 	},
 	"stop":    func(l *lead, w worker.Worker) bottool.Answer { return l.call("stop_worker", byID(w.ID)) },
 	"dismiss": func(l *lead, w worker.Worker) bottool.Answer { return l.call("dismiss_worker", byID(w.ID)) },
+	"take":    func(l *lead, w worker.Worker) bottool.Answer { return l.call("take_from_worker", takeApp(w.ID)) },
 }
 
 func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
-	all := []string{"start", "give a secret", "give a connector", "read", "tell", "stop", "dismiss"}
-	noSecret := []string{"start", "give a connector", "read", "tell", "stop", "dismiss"}
+	all := []string{"start", "give a secret", "give a connector", "read", "tell", "stop", "dismiss", "take"}
+	noSecret := []string{"start", "give a connector", "read", "tell", "stop", "dismiss", "take"}
 	anothers := []string{"start", "give a secret", "give a connector", "stop"}
-	holdsNothing := []string{"start", "read", "tell", "stop", "dismiss"}
+	holdsNothing := []string{"start", "read", "tell", "stop", "dismiss", "take"}
 	othersAutomation := []string{"start", "give a connector", "stop"}
 	isolationChanged := []string{"start", "give a secret", "give a connector", "stop", "dismiss"}
 	outsideHolding := []string{"start", "stop"}
@@ -363,7 +371,12 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				l.turns.turn = row.turn
 				d := leadDraft(row.by)
 				d.Given = row.given
+				d.Clones = []worker.Clone{{Folder: "app", Name: "app", Branch: "main"}}
 				w := l.start(d)
+				// Nothing is taken from a worker with a turn to run.
+				if act == "take" {
+					w = l.end(w, l.begin(w), "done", 0)
+				}
 				if row.marks != 0 {
 					l.mark(row.marks)
 				}
@@ -371,6 +384,9 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				answer := try(l, w)
 
 				assert.Equal(t, slices.Contains(row.may, act), !answer.Failed, answer.Text)
+				if act == "take" && answer.Failed {
+					assert.Empty(t, l.pc.picks, "a refused take brings nothing")
+				}
 				if answer.Failed {
 					after, err := l.workers.List(t.Context(), "mira", "mira")
 					require.NoError(t, err)

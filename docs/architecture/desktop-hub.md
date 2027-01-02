@@ -1854,13 +1854,18 @@ Switched on, a bot has one task at a time and one chat.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,
-`read_worker`, `tell_worker`, `stop_worker` and `dismiss_worker`, and a
+`read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
+`dismiss_worker`, and a
 worker `ask_lead` and the connectors it was given, only where the app
 passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten.
+ten. A start names the repositories it copies, each under its folder's
+name. A take brings a copy's branch as `worker/<name>-<part of the ID>`,
+or named files into a folder of `from-workers/` of their own; the turn
+bears the worker's marks before anything is brought, and nothing is taken
+while the worker has a turn in hand or to come.
 
 `internal/worker/` keeps how long a worker and its folder last
 (ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
@@ -1885,7 +1890,7 @@ it. Folders are looked after apart from the turns, so that a check holds
 up no stop.
 
 **Not built:** what runs a worker's turns, what carries those calls to
-the daemon, the tool that takes from a worker, telling the lead the
+the daemon, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the
 bot's settings, connections of an organization, and workers of a
 registered bot's own tools. The automatic deletion of a kept folder

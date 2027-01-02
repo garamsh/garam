@@ -10,9 +10,9 @@ import type {
   EmailSend,
 } from "../core/botEmail";
 import { useT } from "../i18n";
-import { codeOf, message } from "../lib/message";
 import type { Word } from "../messages.en";
 import { Address, Attachments, Fact, keyOf, Named, Words } from "./EmailParts";
+import { emailWhy } from "./emailWhy";
 
 // Why a send waits. garam may name more than this build knows.
 const WHYS = {
@@ -47,7 +47,9 @@ export function EmailAsk({
   send: EmailSend;
   // What came and went before it in the thread.
   emails: readonly Email[];
-  responsible: EmailParty | null;
+  // Nobody is named where it is null, and it was not read where it is
+  // absent.
+  responsible?: EmailParty | null;
   // Told what was pressed. It is read again after either end.
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;
@@ -78,13 +80,7 @@ export function EmailAsk({
       revision: send.revision,
       toReplyTo: pressed === "send" && !!choice && toReplyTo,
     })
-      .catch((error: unknown) =>
-        setFailure(
-          codeOf(error)?.code === "email.answer_unknown"
-            ? t("email.answerUnknown")
-            : t("email.answerFailed", { reason: message(error, t) }),
-        ),
-      )
+      .catch((error: unknown) => setFailure(emailWhy(error, t)))
       .finally(() => {
         setOld(shown.current);
         setPressing(false);
@@ -190,7 +186,11 @@ export function EmailAsk({
             ? t("email.answers", {
                 name: written(responsible.name) || t("botEmail.unnamed"),
               })
-            : t("email.answersNobody")}
+            : t(
+                responsible === null
+                  ? "email.answersNobody"
+                  : "email.answersUnread",
+              )}
         </p>
       )}
       <div id={`${id}why`} className="text-xs text-muted-foreground">

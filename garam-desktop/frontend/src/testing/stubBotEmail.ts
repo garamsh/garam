@@ -9,7 +9,12 @@ export const emailOf = (over: Partial<BotEmail> = {}): BotEmail => ({
   available: true,
   value: "allow",
   addresses: [],
-  responsible: { grn: "grn:root/iam/user/seoyeon", name: "박서연", you: true },
+  responsible: {
+    grn: "grn:root/iam/user/seoyeon",
+    name: "박서연",
+    you: true,
+    since: null,
+  },
   readers: [],
   mayConfigure: true,
   version: 0,
@@ -28,6 +33,13 @@ export const stubBotEmail: Pick<
   | "emailThread"
   | "answerEmailSend"
   | "saveEmailAttachment"
+  | "emailSpam"
+  | "emailIsNoSpam"
+  | "deleteEmailThread"
+  | "writeToReturned"
+  | "unownedEmail"
+  | "answerForEmail"
+  | "deleteUnownedEmail"
 > = {
   botEmail: async () => emailOf({ known: false }),
   setBotEmail: async () => emailOf(),
@@ -41,7 +53,15 @@ export const stubBotEmail: Pick<
     sends: [],
     sendsUnread: false,
     responsible: null,
+    responsibleUnread: false,
   }),
   answerEmailSend: async () => {},
   saveEmailAttachment: async () => {},
+  emailSpam: async () => [],
+  emailIsNoSpam: async () => {},
+  deleteEmailThread: async () => {},
+  writeToReturned: async () => {},
+  unownedEmail: async () => [],
+  answerForEmail: async () => {},
+  deleteUnownedEmail: async () => {},
 };

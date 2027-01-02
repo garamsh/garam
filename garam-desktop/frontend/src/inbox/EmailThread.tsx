@@ -16,6 +16,9 @@ import { useT } from "../i18n";
 import { usePolled } from "../lib/usePolled";
 import type { Word } from "../messages.en";
 import { EmailAsk } from "./EmailAsk";
+import { EmailDelete } from "./EmailDelete";
+import { EmailReturned } from "./EmailReturned";
+import { EmailTry } from "./EmailTry";
 import {
   Address,
   Attachments,
@@ -27,7 +30,13 @@ import {
 
 export type EmailCore = Pick<
   Core,
-  "emailThread" | "answerEmailSend" | "saveEmailAttachment"
+  | "emailThread"
+  | "answerEmailSend"
+  | "saveEmailAttachment"
+  | "emailIsNoSpam"
+  | "deleteEmailThread"
+  | "writeToReturned"
+  | "organizationRole"
 >;
 
 // Where a thread of a bot's email is: what its link names.
@@ -107,6 +116,17 @@ export function EmailThread({
   };
   const save = (file: EmailFile) => core.saveEmailAttachment(org, bot, file);
 
+  // One that did not go through may have been done, so it is read again
+  // after either.
+  const act = async (done: Promise<void>) => {
+    try {
+      await done;
+    } finally {
+      refresh();
+      answered();
+    }
+  };
+
   if (!data)
     return failure ? (
       <p role="alert" className="text-sm text-destructive">
@@ -118,6 +138,9 @@ export function EmailThread({
   if (!data.known) return null;
   if (data.gone)
     return <p className="text-sm text-muted-foreground">{t("email.gone")}</p>;
+  const mine = !!data.responsible?.you;
+  // What came from the spam folder is taken out of it, and no more.
+  const spam = data.emails.length > 0 && data.emails.every((one) => one.spam);
   // One that went is there as the email it became.
   const went = new Map(data.sends.map((one) => [one.id, one]));
   const became = new Set(data.emails.map((one) => one.send));
@@ -130,11 +153,20 @@ export function EmailThread({
   const waits = items.find(({ send }) => send && pressed(send))?.send;
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="text-xl leading-7.5 font-title wrap-anywhere">
-        <bdi>
-          <Marked text={data.subject || t("email.noSubject")} lines={false} />
-        </bdi>
-      </h2>
+      <div className="flex items-start gap-3">
+        <h2 className="min-w-0 flex-1 text-xl leading-7.5 font-title wrap-anywhere">
+          <bdi>
+            <Marked text={data.subject || t("email.noSubject")} lines={false} />
+          </bdi>
+        </h2>
+        {mine && !spam && items.length > 0 && (
+          <EmailDelete
+            title={t("email.deleteThread", { n: String(items.length) })}
+            note={t("email.deleteThreadNote")}
+            run={() => act(core.deleteEmailThread(org, bot, thread))}
+          />
+        )}
+      </div>
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {t("email.readFailed", { reason: failure })}
@@ -149,6 +181,12 @@ export function EmailThread({
             send={went.get(email.send)}
             when={when}
             save={save}
+            notSpam={
+              mine
+                ? () => act(core.emailIsNoSpam(org, bot, email.id))
+                : undefined
+            }
+            returned={(of) => <EmailReturned core={core} org={org} send={of} />}
           />
         ) : (
           <div
@@ -160,10 +198,13 @@ export function EmailThread({
               send={send}
               bot={bot}
               emails={data.emails}
-              responsible={data.responsible}
+              responsible={
+                data.responsibleUnread ? undefined : data.responsible
+              }
               when={when}
               answer={answer(send.id)}
               save={save}
+              returned={<EmailReturned core={core} org={org} send={send} />}
             />
           </div>
         ),
@@ -223,6 +264,8 @@ function Came({
   send,
   when,
   save,
+  notSpam,
+  returned,
 }: {
   email: Email;
   bot: string;
@@ -230,6 +273,10 @@ function Came({
   send?: EmailSend;
   when: (at: string) => string;
   save: (file: EmailFile) => Promise<void>;
+  // Absent for who may not take it out of the spam folder.
+  notSpam?: () => Promise<void>;
+  // What is said of one that came back.
+  returned: (send: EmailSend) => ReactNode;
 }) {
   const t = useT();
   const { from, out } = email;
@@ -292,22 +339,9 @@ function Came({
           save={save}
         />
       )}
-      {send?.state === "returned" && <Returned send={send} />}
+      {send?.state === "returned" && returned(send)}
+      {email.spam && notSpam && <EmailTry word="email.notSpam" run={notSpam} />}
     </Entry>
-  );
-}
-
-function Returned({ send }: { send: EmailSend }) {
-  const t = useT();
-  const from = send.to.filter((one) => one.returned);
-  return (
-    <p className="text-xs text-destructive">
-      {from.length > 0
-        ? t("email.state.returned", {
-            address: from.map((one) => written(one.address)).join(", "),
-          })
-        : t("email.state.returnedAll")}
-    </p>
   );
 }
 
@@ -319,14 +353,16 @@ function Asked({
   when,
   answer,
   save,
+  returned,
 }: {
   send: EmailSend;
   bot: string;
   emails: readonly Email[];
-  responsible: EmailParty | null;
+  responsible?: EmailParty | null;
   when: (at: string) => string;
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;
+  returned: ReactNode;
 }) {
   const t = useT();
   const name = send.from.name || send.from.address;
@@ -352,7 +388,7 @@ function Asked({
             <Words text={send.text} />
           )}
           {send.state === "returned" ? (
-            <Returned send={send} />
+            returned
           ) : (
             <p
               className={

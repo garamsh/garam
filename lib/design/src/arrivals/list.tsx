@@ -63,8 +63,11 @@ export function InboxLines({
   more,
   partial,
   count,
+  spam,
 }: {
   sections: Sections;
+  // What is taken for spam, which takes no mark.
+  spam: { open: boolean; toggle: () => void; groups: readonly Group[] };
   // Said over the reader's turn in place of how many lines it lists.
   count?: number;
   done: {
@@ -89,7 +92,9 @@ export function InboxLines({
     <Line
       group={group}
       begun={begun}
-      actions={marksOf(group, putAway, t, mark)}
+      actions={
+        spam.groups.includes(group) ? [] : marksOf(group, putAway, t, mark)
+      }
       current={current === group.key}
       select={() => select(group)}
     />
@@ -142,7 +147,8 @@ export function InboxLines({
       />,
       lines(news, t("arrivals.news")),
     );
-  const empty = parts.length === 0 && done.groups.length === 0;
+  const empty =
+    parts.length === 0 && done.groups.length === 0 && spam.groups.length === 0;
   return (
     <div className="flex min-w-0 flex-col" onKeyDown={walk}>
       {empty && !partial && (
@@ -155,23 +161,17 @@ export function InboxLines({
       {done.groups.length > 0 && (
         <>
           {parts.length > 0 && <InboxRule />}
-          <button
-            type="button"
-            aria-expanded={done.open}
-            onClick={done.toggle}
-            className={inboxDone}
-          >
-            <InboxDoneLabel
-              label={t("arrivals.done")}
-              action={
-                done.open
-                  ? t("arrivals.hideDone")
-                  : done.count === undefined
-                    ? t("arrivals.showDone")
-                    : t("arrivals.showDoneCount", { n: String(done.count) })
-              }
-            />
-          </button>
+          <Folded
+            fold={done}
+            label={t("arrivals.done")}
+            action={
+              done.open
+                ? t("arrivals.hideDone")
+                : done.count === undefined
+                  ? t("arrivals.showDone")
+                  : t("arrivals.showDoneCount", { n: String(done.count) })
+            }
+          />
         </>
       )}
       {done.open && (
@@ -180,7 +180,44 @@ export function InboxLines({
           {done.more && <More load={done.more} />}
         </>
       )}
+      {spam.groups.length > 0 && (
+        <>
+          {(parts.length > 0 || done.groups.length > 0) && <InboxRule />}
+          <Folded
+            fold={spam}
+            label={t("arrivals.spam")}
+            action={
+              spam.open
+                ? t("arrivals.hideSpam")
+                : t("arrivals.showSpam", { n: String(spam.groups.length) })
+            }
+          />
+          {spam.open && lines(spam.groups, t("arrivals.spam"))}
+        </>
+      )}
     </div>
+  );
+}
+
+// A part of the list that is out of the way until it is asked for.
+function Folded({
+  fold,
+  label,
+  action,
+}: {
+  fold: { open: boolean; toggle: () => void };
+  label: string;
+  action: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={fold.open}
+      onClick={fold.toggle}
+      className={inboxDone}
+    >
+      <InboxDoneLabel label={label} action={action} />
+    </button>
   );
 }
 

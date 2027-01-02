@@ -23,11 +23,41 @@ export function Answer(org: string, bot: string, send: string, answer: account$0
 }
 
 /**
+ * AnswerFor names who answers for the email of org's bot that nobody
+ * does.
+ */
+export function AnswerFor(org: string, bot: string, person: string): $CancellablePromise<void> {
+    return $Call.ByID(2716951083, org, bot, person);
+}
+
+/**
  * AskForDomain asks org's administrators to connect a domain, and
  * answers false where the server does not know the request.
  */
 export function AskForDomain(org: string): $CancellablePromise<boolean> {
     return $Call.ByID(366729694, org);
+}
+
+/**
+ * DeleteThread deletes a thread of the email of org's bot for good.
+ */
+export function DeleteThread(org: string, bot: string, thread: string): $CancellablePromise<void> {
+    return $Call.ByID(1378133113, org, bot, thread);
+}
+
+/**
+ * DeleteUnowned deletes for good the email of org's bot that nobody
+ * answers for.
+ */
+export function DeleteUnowned(org: string, bot: string): $CancellablePromise<void> {
+    return $Call.ByID(3910192059, org, bot);
+}
+
+/**
+ * NotSpam takes an email of org's bot out of its spam folder.
+ */
+export function NotSpam(org: string, bot: string, email: string): $CancellablePromise<void> {
+    return $Call.ByID(698783358, org, bot, email);
 }
 
 /**
@@ -59,8 +89,30 @@ export function Set(org: string, bot: string, change: account$0.BotEmailChange):
 }
 
 /**
+ * Spam lists what is taken for spam in the email of org's bot.
+ */
+export function Spam(org: string, bot: string): $CancellablePromise<account$0.EmailThreadLine[] | null> {
+    return $Call.ByID(2078914607, org, bot);
+}
+
+/**
  * Thread reads a thread of the email of org's bot.
  */
 export function Thread(org: string, bot: string, thread: string): $CancellablePromise<account$0.EmailThread> {
     return $Call.ByID(3318938614, org, bot, thread);
+}
+
+/**
+ * Unowned lists the bots of org whose email nobody answers for.
+ */
+export function Unowned(org: string): $CancellablePromise<account$0.UnownedEmail[] | null> {
+    return $Call.ByID(1115567050, org);
+}
+
+/**
+ * WriteAgain lets org's bots write to an address an email came back
+ * from.
+ */
+export function WriteAgain(org: string, address: string): $CancellablePromise<void> {
+    return $Call.ByID(3763233287, org, address);
 }

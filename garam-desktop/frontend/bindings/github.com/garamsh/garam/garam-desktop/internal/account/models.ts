@@ -217,6 +217,11 @@ export interface Email {
     "virus": boolean;
 
     /**
+     * Spam says it is in the spam folder.
+     */
+    "spam": boolean;
+
+    /**
      * Send is the ID of the send of one that went.
      */
     "send": string;
@@ -281,6 +286,12 @@ export interface EmailParty {
      * You says it is the signed-in person.
      */
     "you": boolean;
+
+    /**
+     * Since is when a member listed by EmailReaders joined, which tells
+     * two of one name apart. It is nil elsewhere.
+     */
+    "since": string | null;
 }
 
 /**
@@ -376,10 +387,25 @@ export interface EmailThread {
     "sendsUnread": boolean;
 
     /**
-     * Responsible answers a send that takes a press. It is read only where
-     * there is one, and nil where nobody is named.
+     * Responsible answers what waits, deletes and takes out of the spam
+     * folder, nil where nobody is named.
      */
     "responsible": EmailParty | null;
+
+    /**
+     * ResponsibleUnread says that who that is could not be read.
+     */
+    "responsibleUnread": boolean;
+}
+
+/**
+ * EmailThreadLine is a thread of a bot's email in a list.
+ */
+export interface EmailThreadLine {
+    "id": string;
+    "subject": string;
+    "with": Mailbox[] | null;
+    "lastAt": string;
 }
 
 /**
@@ -1079,4 +1105,22 @@ export interface StoreProduct {
     "chain": ChainLink[] | null;
     "maker": MakerCounts | null;
     "createdAt": string;
+}
+
+/**
+ * UnownedEmail is the email of a bot that nobody answers for. It tells
+ * no word of it.
+ */
+export interface UnownedEmail {
+    /**
+     * Bot is its slug, which a bot that is gone keeps here.
+     */
+    "bot": string;
+    "name": string;
+    "addresses": string[] | null;
+
+    /**
+     * Threads is how many there are, nil where garam does not say.
+     */
+    "threads": number | null;
 }

@@ -81,6 +81,153 @@ const pane = () =>
 describe("InboxScreen", () => {
   afterEach(() => forgetHeld());
 
+  it("keeps spam at the very end, closed, and no news of anybody", async () => {
+    const one = row({
+      id: "s1",
+      link: "spam1",
+      kind: "mail",
+      what: "email",
+      title: "You won",
+      from: { ...sender("Win"), outside: true },
+    });
+    const spam = vi.fn(async () => [one]);
+    const port = show(
+      [question],
+      { spam },
+      { rows: [row({ id: "d", link: "d", title: "Was done", done: true })] },
+    );
+    const fold = await line(/arrivals.spam.*arrivals.showSpam 1/);
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("You won")).toBeNull();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[buttons.length - 1]).toBe(fold);
+    const user = userEvent.setup();
+    await user.click(fold);
+    expect(fold.textContent).toContain("arrivals.hideSpam");
+    const listed = screen.getByRole("list", { name: "arrivals.spam" });
+    // It is opened, and neither marked nor put away.
+    expect(within(listed).getAllByRole("button")).toHaveLength(1);
+    await user.click(within(listed).getByRole("button"));
+    expect(pane().getByRole("heading").textContent).toBe("You won");
+    expect(port.mark).not.toHaveBeenCalled();
+    await user.click(fold);
+    expect(screen.queryByRole("list", { name: "arrivals.spam" })).toBeNull();
+  });
+
+  it("lists spam where nothing else came", async () => {
+    show([], {
+      spam: async () => [row({ id: "s", link: "s", title: "You won" })],
+    });
+    expect(await line(/arrivals.showSpam 1/)).toBeTruthy();
+    expect(screen.queryByText("arrivals.empty")).toBeNull();
+  });
+
+  it("lists the spam of the organization that is chosen", async () => {
+    const space = (id: string) => ({ id, name: id });
+    show([], {
+      read: async () =>
+        read({
+          orgs: [
+            { ...space("seum"), yours: 0 },
+            { ...space("hanbit"), yours: 0 },
+          ],
+        }),
+      spam: async () => [
+        row({ id: "a", link: "a", title: "Of seum", space: space("seum") }),
+        row({ id: "b", link: "b", title: "Of hanbit", space: space("hanbit") }),
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/arrivals.showSpam 2/));
+    await user.click(await line(/^(. ?)?hanbit$/));
+    expect(await line(/Of hanbit/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Of seum/ })).toBeNull();
+  });
+
+  it("reads spam again once a line was answered", async () => {
+    const spam = vi.fn(async () => [
+      row({ id: "s", link: "s", title: "You won", what: "email" }),
+    ]);
+    const body = (_: InboxRow, answered: () => void) => (
+      <button onClick={answered}>not spam</button>
+    );
+    show([], { spam }, {}, { body });
+    const user = userEvent.setup();
+    await user.click(await line(/arrivals.showSpam 1/));
+    await user.click(await line(/You won/));
+    expect(spam).toHaveBeenCalledTimes(1);
+    await user.click(pane().getByRole("button", { name: "not spam" }));
+    expect(spam).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that nothing came beside more to be read, and not beside spam", async () => {
+    const more = { read: async () => read({ more: "after" }) };
+    let came = (_: InboxRow[]) => {};
+    const spam = () =>
+      new Promise<InboxRow[]>((done) => {
+        came = done;
+      });
+    show([], { ...more, spam });
+    expect(await screen.findByText("arrivals.empty")).toBeTruthy();
+    came([row({ id: "s", link: "s", title: "You won" })]);
+    await line(/arrivals.showSpam 1/);
+    expect(screen.queryByText("arrivals.empty")).toBeNull();
+  });
+
+  it("reads spam once what came is read", async () => {
+    const ends: (() => void)[] = [];
+    const spam = vi.fn(async () => []);
+    show([], {
+      spam,
+      read: () =>
+        new Promise<InboxRead>((done) => ends.push(() => done(read()))),
+    });
+    await act(async () => {});
+    expect(spam).not.toHaveBeenCalled();
+    await act(async () => ends.forEach((end) => end()));
+    expect(spam).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads spam where what came could not be read", async () => {
+    const spam = vi.fn(async () => []);
+    show([], {
+      spam,
+      read: async () => {
+        throw new Error("no connection");
+      },
+    });
+    await waitFor(() => expect(spam).toHaveBeenCalledTimes(1));
+  });
+
+  it("drops a read of spam that answers after a newer one", async () => {
+    const ends: ((rows: InboxRow[]) => void)[] = [];
+    const spam = () => new Promise<InboxRow[]>((done) => ends.push(done));
+    const email = row({ id: "e", link: "thread", title: "An order" });
+    const body = (_: InboxRow, answered: () => void) => (
+      <button onClick={answered}>not spam</button>
+    );
+    show([email], { spam }, {}, { body });
+    const user = userEvent.setup();
+    await user.click(await line(/An order/));
+    await user.click(pane().getByRole("button", { name: "not spam" }));
+    expect(ends).toHaveLength(2);
+    await act(async () => ends[1]!([]));
+    await act(async () =>
+      ends[0]!([row({ id: "s", link: "s", title: "You won" })]),
+    );
+    expect(screen.queryByText(/arrivals.showSpam/)).toBeNull();
+  });
+
+  it("is as it was where the spam folder is not read", async () => {
+    const spam = vi.fn(async () => {
+      throw new Error("no connection");
+    });
+    show([], { spam });
+    expect(await screen.findByText("arrivals.empty")).toBeTruthy();
+    expect(spam).toHaveBeenCalled();
+    expect(screen.queryByText("no connection")).toBeNull();
+  });
+
   it("leaves what the app draws of a row to it alone", async () => {
     const email = row({
       id: "e",

@@ -16,6 +16,7 @@ import type { Word as AppWord } from "../messages.en";
 import { type ArrivalsCalls, arrivalsPort, EVERY } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
 import { CompanyData } from "./CompanyData";
+import { EmailLeft } from "./EmailLeft";
 import { EmailThread, threadOf } from "./EmailThread";
 import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
@@ -148,6 +149,8 @@ export function ArrivalsPage({
           />
         ) : undefined,
       body: (row: InboxRow, answered: () => void) => {
+        if (row.what === "email_unowned" && row.space && keeper)
+          return <EmailLeft core={keeper} org={row.space.id} />;
         const at = threadOf(row.link);
         return at && keeper ? (
           <EmailThread core={keeper} at={at} when={when} answered={answered} />

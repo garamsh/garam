@@ -47,7 +47,12 @@ const draw = async (
         ? [`${change.name}@agents.seum.kr`]
         : email.addresses,
       readers:
-        change.readers?.map((grn) => ({ grn, name: grn, you: false })) ?? [],
+        change.readers?.map((grn) => ({
+          grn,
+          name: grn,
+          you: false,
+          since: null,
+        })) ?? [],
     }),
   );
   const core = stubCore({
@@ -147,9 +152,19 @@ test("turns an address the bot has on and off at once", async () => {
 test("sets whether a send asks, and who else reads it", async () => {
   const { set, user } = await draw(on(), {
     emailReaders: async () => [
-      { grn: "grn:root/iam/user/seoyeon", name: "박서연", you: true },
-      { grn: "grn:acme/iam/group/sales", name: "Sales", you: false },
-      { grn: "grn:root/iam/user/jun", name: "Jun", you: false },
+      {
+        grn: "grn:root/iam/user/seoyeon",
+        name: "박서연",
+        you: true,
+        since: null,
+      },
+      {
+        grn: "grn:acme/iam/group/sales",
+        name: "Sales",
+        you: false,
+        since: null,
+      },
+      { grn: "grn:root/iam/user/jun", name: "Jun", you: false, since: null },
     ],
   });
   await open(user);
@@ -254,7 +269,7 @@ test("shows what is set to a person who may not change it", async () => {
       mayConfigure: false,
       value: "ask",
       domains: [],
-      responsible: { grn: "g", name: "Seoyeon Park", you: false },
+      responsible: { grn: "g", name: "Seoyeon Park", you: false, since: null },
     }),
   );
   await open(user);

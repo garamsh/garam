@@ -3,7 +3,6 @@ package account
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -28,9 +27,11 @@ type EmailThread struct {
 	Sends []EmailSend `json:"sends"`
 	// SendsUnread says that what the bot asked to send could not be read.
 	SendsUnread bool `json:"sendsUnread"`
-	// Responsible answers a send that takes a press. It is read only where
-	// there is one, and nil where nobody is named.
+	// Responsible answers what waits, deletes and takes out of the spam
+	// folder, nil where nobody is named.
 	Responsible *EmailParty `json:"responsible"`
+	// ResponsibleUnread says that who that is could not be read.
+	ResponsibleUnread bool `json:"responsibleUnread"`
 }
 
 // Mailbox is who an email is from or to. Name is their own claim.
@@ -62,6 +63,8 @@ type Email struct {
 	// it was not kept.
 	Truncated bool `json:"truncated"`
 	Virus     bool `json:"virus"`
+	// Spam says it is in the spam folder.
+	Spam bool `json:"spam"`
 	// Send is the ID of the send of one that went.
 	Send string `json:"send"`
 }
@@ -110,16 +113,6 @@ type EmailSentTo struct {
 	Returned bool   `json:"returned"`
 }
 
-// The states of a send that takes a press.
-const (
-	emailSendWaiting = "waiting"
-	emailSendUnclear = "unclear"
-)
-
-// codeEmailAnswerUnknown is a press of which the app cannot tell whether
-// garam took it.
-const codeEmailAnswerUnknown = "email.answer_unknown"
-
 // EmailAnswer is a press on a send: send or refuse one that waits,
 // send_again or end one of which it is not known whether it went.
 type EmailAnswer struct {
@@ -164,11 +157,9 @@ func (c *Client) EmailThread(ctx context.Context, org, bot, thread string) (Emai
 	} else {
 		out.Sends = sends
 	}
-	if slices.ContainsFunc(out.Sends, func(s EmailSend) bool { return s.State == emailSendWaiting || s.State == emailSendUnclear }) {
-		email, err := c.BotEmail(ctx, org, bot)
-		if err != nil {
-			return EmailThread{}, err
-		}
+	if email, err := c.BotEmail(ctx, org, bot); err != nil {
+		out.ResponsibleUnread = true
+	} else {
 		out.Responsible = email.Responsible
 	}
 	slices.SortStableFunc(out.Emails, func(a, b Email) int { return a.At.Compare(b.At) })
@@ -207,17 +198,12 @@ func (c *Client) AnswerEmailSend(ctx context.Context, org, bot, send string, a E
 		Answer: platformsdk.EmailSendAnswerAnswer(a.Answer), Revision: a.Revision, ToReplyTo: &a.ToReplyTo,
 	})
 	if err != nil {
-		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
+		return emailUnknown(err, "answer what waits to be sent")
 	}
 	if resp.JSON200 != nil {
 		return nil
 	}
-	err = emailRefusal(resp.HTTPResponse, resp.Body)
-	var r refused
-	if resp.StatusCode() >= http.StatusInternalServerError && errors.As(err, &r) && r.code == "" {
-		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
-	}
-	return err
+	return emailNotDone(resp.HTTPResponse, resp.Body, "answer what waits to be sent")
 }
 
 // EmailFile names an attachment: of the email, or else of the send.
@@ -284,7 +270,7 @@ func emailOf(e platformsdk.Email) Email {
 		ID: e.Id, At: e.At, Out: held(e.Direction) == platformsdk.EmailOut, From: mailbox(held(e.From)),
 		To: mailboxes(e.To), Cc: mailboxes(e.Cc), Subject: text(e.Subject), Text: text(e.Text),
 		Attachments: attachments(e.Attachments), SenderKnown: held(e.SenderKnown), Truncated: held(e.Truncated),
-		Virus: held(e.Virus), Send: text(e.Send),
+		Virus: held(e.Virus), Spam: held(e.Spam), Send: text(e.Send),
 	}
 	if e.ReplyTo != nil {
 		to := mailbox(*e.ReplyTo)

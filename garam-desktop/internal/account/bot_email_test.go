@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -192,8 +193,9 @@ func TestEmailReaders_ListsActiveMembersAndTeams(t *testing.T) {
 	}
 	got, err := signedIn(t, f).EmailReaders(t.Context(), "acme")
 	require.NoError(t, err)
+	since := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	assert.Equal(t, []account.EmailParty{
-		{GRN: "grn:root/iam/user/mina", Name: "mina"},
+		{GRN: "grn:root/iam/user/mina", Name: "mina", Since: &since},
 		{GRN: "grn:acme/iam/group/sales", Name: "Sales"},
 		{GRN: "grn:acme/iam/group/dev", Name: "Dev"},
 	}, got)

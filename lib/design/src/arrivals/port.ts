@@ -76,6 +76,9 @@ export interface InboxPort {
     done: boolean;
     page?: string;
   }): Promise<InboxRead>;
+  // What is taken for spam, which stands at the list's very end and is
+  // no news. Without it there is none.
+  spam?(): Promise<readonly InboxRow[]>;
   // The pages a row's task or card links, by the reader's own right.
   documents(row: InboxRow): Promise<readonly LinkPreview[]>;
   answer(row: InboxRow, answer: Answer): Promise<void>;

@@ -39,11 +39,17 @@ const came = (over: Partial<Email> = {}): Email => ({
   senderKnown: true,
   truncated: false,
   virus: false,
+  spam: false,
   send: "",
   ...over,
 });
 
-const seoyeon = { grn: "grn:user:seoyeon", name: "박서연", you: true };
+const seoyeon = {
+  grn: "grn:user:seoyeon",
+  name: "박서연",
+  you: true,
+  since: null,
+};
 
 const asked = (over: Partial<EmailSend> = {}): EmailSend => ({
   id: "s1",
@@ -75,6 +81,10 @@ function draw(
   const core = {
     answerEmailSend: vi.fn(async () => {}),
     saveEmailAttachment: vi.fn(async () => {}),
+    emailIsNoSpam: vi.fn(async () => {}),
+    deleteEmailThread: vi.fn(async () => {}),
+    writeToReturned: vi.fn(async () => {}),
+    organizationRole: vi.fn(async () => "member"),
     ...over,
     emailThread: vi.fn(
       over.emailThread ??
@@ -88,6 +98,7 @@ function draw(
             sends: [],
             sendsUnread: false,
             responsible: seoyeon,
+            responsibleUnread: false,
             ...thread,
           })),
     ),
@@ -342,6 +353,7 @@ describe("what a thread shows", () => {
       sends: [],
       sendsUnread: false,
       responsible: null,
+      responsibleUnread: false,
     };
     const emailThread = vi
       .fn<EmailCore["emailThread"]>()
@@ -600,6 +612,7 @@ describe("what waits for a press", () => {
           sends: [asked({ replyTo: replyTo.address, revision })],
           sendsUnread: false,
           responsible: seoyeon,
+          responsibleUnread: false,
         }),
       },
     );
@@ -637,13 +650,14 @@ describe("what waits for a press", () => {
             sends: sends(),
             sendsUnread: false,
             responsible: seoyeon,
+            responsibleUnread: false,
           };
         },
       },
     );
     const locked = () =>
       screen
-        .getAllByRole("button")
+        .getAllByRole("button", { name: /^(Allow|Deny)$/ })
         .map((one) => (one as HTMLButtonElement).disabled);
     await user.click(await screen.findByRole("button", { name: "Allow" }));
     expect(locked()).toEqual([true, true]);
@@ -789,7 +803,9 @@ describe("where a send stands", () => {
   ])("%o is said with no press", async (over, words) => {
     draw({ sends: [asked(over)] });
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      within(screen.getByRole("article")).queryByRole("button"),
+    ).toBeNull();
   });
 
   it("says of an email that went that it came back", async () => {
@@ -806,6 +822,257 @@ describe("where a send stands", () => {
       await screen.findByText("It came back from minjun@hanbit.kr."),
     ).toBeTruthy();
     expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+});
+
+describe("what may be done to a thread", () => {
+  it("shows the emails where who answers was not read, and offers nothing of theirs", async () => {
+    draw({
+      emails: [came()],
+      sends: [asked()],
+      responsible: null,
+      responsibleUnread: true,
+    });
+    expect(
+      await screen.findByText("Who answers this couldn’t be read."),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("takes one out of the spam folder, which is all that is offered", async () => {
+    const { core, answered, user } = draw({ emails: [came({ spam: true })] });
+    const button = await screen.findByRole("button", { name: "Not spam" });
+    expect(screen.getAllByRole("button")).toEqual([button]);
+    await user.click(button);
+    expect(core.emailIsNoSpam).toHaveBeenCalledWith("seum", "roa", "e1");
+    await waitFor(() => expect(answered).toHaveBeenCalled());
+    await waitFor(() => expect(core.emailThread).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers neither to who does not answer for the email", async () => {
+    const responsible = { ...seoyeon, you: false };
+    draw({ emails: [came({ spam: true })], responsible });
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+    draw({ emails: [came()], responsible });
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("deletes one whose emails are not all spam", async () => {
+    draw({ emails: [came({ spam: true }), came({ id: "b" })] });
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeTruthy();
+    const [first, second] = screen.getAllByRole("article");
+    const no = { name: "Not spam" };
+    expect(within(first!).getByRole("button", no)).toBeTruthy();
+    expect(within(second!).queryByRole("button", no)).toBeNull();
+  });
+
+  it("says why it stays in the spam folder", async () => {
+    const { user } = draw(
+      { emails: [came({ spam: true })] },
+      {
+        emailIsNoSpam: async () => {
+          throw new Error("no connection");
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Not spam" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn’t do that: no connection",
+    );
+  });
+
+  it("deletes it once that is confirmed", async () => {
+    const { core, answered, user } = draw({
+      emails: [came()],
+      sends: [asked({ state: "sent" })],
+    });
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const first = await screen.findByRole("alertdialog");
+    expect(first.textContent).toContain(
+      "Delete all the emails of this thread (2) for good?",
+    );
+    expect(first.textContent).toContain(
+      "Their attachments go too. They can’t be had again.",
+    );
+    await user.click(within(first).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(core.deleteEmailThread).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    const second = await screen.findByRole("alertdialog");
+    await user.click(within(second).getByRole("button", { name: "Delete" }));
+    expect(core.deleteEmailThread).toHaveBeenCalledWith("seum", "roa", "t1");
+    await waitFor(() => expect(answered).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("holds the dialog until it is deleted", async () => {
+    let end = () => {};
+    const { user } = draw(
+      { sends: [asked({ state: "sent" })] },
+      {
+        deleteEmailThread: () =>
+          new Promise<void>((done) => {
+            end = done;
+          }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const open = await screen.findByRole("alertdialog");
+    await user.click(within(open).getByRole("button", { name: "Delete" }));
+    for (const one of within(open).getAllByRole<HTMLButtonElement>("button"))
+      expect(one.disabled).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBe(open);
+    end();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it.each([
+    [new Error("not yours"), "Couldn’t delete them: not yours"],
+    [
+      Object.assign(new Error("cut"), {
+        cause: { code: "email.answer_unknown" },
+      }),
+      "The connection was lost, so it isn’t known whether they were deleted.",
+    ],
+  ])(
+    "says in the dialog of %s what it means, and reads again",
+    async (error, words) => {
+      const { core, answered, user } = draw(
+        { emails: [came()] },
+        {
+          deleteEmailThread: async () => {
+            throw error;
+          },
+        },
+      );
+      await user.click(await screen.findByRole("button", { name: "Delete" }));
+      const open = await screen.findByRole("alertdialog");
+      await user.click(within(open).getByRole("button", { name: "Delete" }));
+      expect((await within(open).findByRole("alert")).textContent).toBe(words);
+      expect(answered).toHaveBeenCalled();
+      await waitFor(() => expect(core.emailThread).toHaveBeenCalledTimes(2));
+    },
+  );
+
+  const back = asked({
+    state: "returned",
+    to: [
+      { address: "a@hanbit.kr", ascii: "", returned: true },
+      { address: "b@hanbit.kr", ascii: "", returned: false },
+    ],
+  });
+
+  it("lets an administrator write again to an address that it came back from", async () => {
+    const { core, user } = draw(
+      { sends: [back] },
+      { organizationRole: async () => "admin" },
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Write to this address again",
+      }),
+    );
+    expect(
+      (core.writeToReturned as ReturnType<typeof vi.fn>).mock.calls,
+    ).toEqual([["seum", "a@hanbit.kr"]]);
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "The organization’s bots can write to it again.",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Write to this address again" }),
+    ).toBeNull();
+  });
+
+  it("asks for each address, and then for those alone that did not go through", async () => {
+    const wrote: string[] = [];
+    let down = true;
+    const { user } = draw(
+      {
+        sends: [
+          asked({
+            state: "returned",
+            to: ["a", "b", "c"].map((one) => ({
+              address: `${one}@hanbit.kr`,
+              ascii: "",
+              returned: true,
+            })),
+          }),
+        ],
+      },
+      {
+        organizationRole: async () => "admin",
+        writeToReturned: async (_, address) => {
+          wrote.push(address);
+          if (down && address !== "b@hanbit.kr")
+            throw new Error("no connection");
+        },
+      },
+    );
+    const button = await screen.findByRole("button", {
+      name: "Write to this address again",
+    });
+    await user.click(button);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "a@hanbit.kr: Couldn’t do that: no connection\nc@hanbit.kr: Couldn’t do that: no connection",
+    );
+    expect(wrote.splice(0)).toEqual([
+      "a@hanbit.kr",
+      "b@hanbit.kr",
+      "c@hanbit.kr",
+    ]);
+    down = false;
+    await user.click(button);
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(wrote).toEqual(["a@hanbit.kr", "c@hanbit.kr"]);
+  });
+
+  it("says that bots write again only once they may", async () => {
+    let end = () => {};
+    const { user } = draw(
+      { sends: [back] },
+      {
+        organizationRole: async () => "admin",
+        writeToReturned: () =>
+          new Promise<void>((done) => {
+            end = done;
+          }),
+      },
+    );
+    const button = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Write to this address again",
+    });
+    await user.click(button);
+    expect(button.disabled).toBe(true);
+    expect(screen.queryByRole("status")).toBeNull();
+    end();
+    expect(await screen.findByRole("status")).toBeTruthy();
+  });
+
+  it.each([
+    ["a member", async () => "member"],
+    [
+      "one whose role is not read",
+      async () => {
+        throw new Error("unreachable");
+      },
+    ],
+  ])("offers %s no such thing", async (_, role) => {
+    const organizationRole = vi.fn(role);
+    draw({ sends: [back] }, { organizationRole });
+    await screen.findByText("It came back from a@hanbit.kr.");
+    await Promise.allSettled(
+      organizationRole.mock.results.map((one) => one.value as Promise<string>),
+    );
+    expect(organizationRole).toHaveBeenCalledWith("seum");
+    expect(
+      screen.queryByRole("button", { name: "Write to this address again" }),
+    ).toBeNull();
   });
 });
 

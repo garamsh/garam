@@ -21,6 +21,13 @@ type BotEmails interface {
 	EmailThread(ctx context.Context, org, bot, thread string) (account.EmailThread, error)
 	AnswerEmailSend(ctx context.Context, org, bot, send string, answer account.EmailAnswer) error
 	EmailAttachment(ctx context.Context, org, bot string, file account.EmailFile) (io.ReadCloser, error)
+	EmailSpam(ctx context.Context, org, bot string) ([]account.EmailThreadLine, error)
+	EmailIsNoSpam(ctx context.Context, org, bot, email string) error
+	DeleteEmailThread(ctx context.Context, org, bot, thread string) error
+	WriteToReturned(ctx context.Context, org, address string) error
+	UnownedEmail(ctx context.Context, org string) ([]account.UnownedEmail, error)
+	AnswerForEmail(ctx context.Context, org, bot, person string) error
+	DeleteUnownedEmail(ctx context.Context, org, bot string) error
 }
 
 var _ BotEmails = (*account.Client)(nil)
@@ -68,6 +75,44 @@ func (s *BotEmailService) Thread(ctx context.Context, org, bot, thread string) (
 // Answer presses on what org's bot asked to send.
 func (s *BotEmailService) Answer(ctx context.Context, org, bot, send string, answer account.EmailAnswer) error {
 	return s.emails.AnswerEmailSend(ctx, org, bot, send, answer)
+}
+
+// Spam lists what is taken for spam in the email of org's bot.
+func (s *BotEmailService) Spam(ctx context.Context, org, bot string) ([]account.EmailThreadLine, error) {
+	return s.emails.EmailSpam(ctx, org, bot)
+}
+
+// NotSpam takes an email of org's bot out of its spam folder.
+func (s *BotEmailService) NotSpam(ctx context.Context, org, bot, email string) error {
+	return s.emails.EmailIsNoSpam(ctx, org, bot, email)
+}
+
+// DeleteThread deletes a thread of the email of org's bot for good.
+func (s *BotEmailService) DeleteThread(ctx context.Context, org, bot, thread string) error {
+	return s.emails.DeleteEmailThread(ctx, org, bot, thread)
+}
+
+// WriteAgain lets org's bots write to an address an email came back
+// from.
+func (s *BotEmailService) WriteAgain(ctx context.Context, org, address string) error {
+	return s.emails.WriteToReturned(ctx, org, address)
+}
+
+// Unowned lists the bots of org whose email nobody answers for.
+func (s *BotEmailService) Unowned(ctx context.Context, org string) ([]account.UnownedEmail, error) {
+	return s.emails.UnownedEmail(ctx, org)
+}
+
+// AnswerFor names who answers for the email of org's bot that nobody
+// does.
+func (s *BotEmailService) AnswerFor(ctx context.Context, org, bot, person string) error {
+	return s.emails.AnswerForEmail(ctx, org, bot, person)
+}
+
+// DeleteUnowned deletes for good the email of org's bot that nobody
+// answers for.
+func (s *BotEmailService) DeleteUnowned(ctx context.Context, org, bot string) error {
+	return s.emails.DeleteUnownedEmail(ctx, org, bot)
 }
 
 // SaveAttachment saves an attachment where the person chooses.

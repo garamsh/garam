@@ -34,12 +34,17 @@ func (d Distributions) asRoot(ctx context.Context, name, script string, stdin io
 	return err
 }
 
-// mine answers an error where name is none of garam's, or sum is no
-// SHA-256.
-func (d Distributions) mine(ctx context.Context, name, sum string) error {
+// keeper answers an error where sum is no SHA-256, or name is none of
+// garam's.
+func (d Distributions) keeper(ctx context.Context, name, sum string) error {
 	if !sha256Form.MatchString(sum) {
 		return fmt.Errorf("%q is no SHA-256", sum)
 	}
+	return d.mine(ctx, name)
+}
+
+// mine answers an error where name is none of garam's.
+func (d Distributions) mine(ctx context.Context, name string) error {
 	if !d.ours(name) {
 		return fmt.Errorf("%w: %s", ErrNotOurs, name)
 	}
@@ -66,7 +71,7 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 			return fmt.Errorf("%q is no SHA-256", other)
 		}
 	}
-	if err := d.mine(ctx, name, sum); err != nil {
+	if err := d.keeper(ctx, name, sum); err != nil {
 		return err
 	}
 	kept := "*/" + sum + ".img"
@@ -91,7 +96,7 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 // start of the distribution, and does nothing where that image is mounted
 // already.
 func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) error {
-	if err := d.mine(ctx, name, sum); err != nil {
+	if err := d.keeper(ctx, name, sum); err != nil {
 		return err
 	}
 	file := programsFolder + "/" + sum + ".img"

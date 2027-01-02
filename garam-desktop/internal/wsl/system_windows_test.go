@@ -68,19 +68,15 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{name}, made)
 
-	// What a start of it finds of the PC, as root and as the account.
-	for _, as := range []string{"root", "garam"} {
-		out, err := exe.Run(ctx, nil, "--distribution", name, "--user", as, "--exec", "/bin/sh", "-c",
-			"id; uname -r; cat /proc/self/mounts; ls -l /proc/sys/fs/binfmt_misc /run/WSL /mnt; cat /proc/sys/fs/binfmt_misc/WSLInterop* /sys/kernel/security/lsm; env; true")
-		require.NoError(t, err)
-		t.Logf("as %s:\n%s", as, out)
-	}
+	require.NoError(t, d.Walls(ctx, name))
+	noWindowsProgramRuns(ctx, t, exe, name)
 
 	// The account that the bots run as cannot write the mark.
 	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "garam", "--exec", "/bin/sh", "-c", "echo x >>/etc/garam/mark.json")
 	require.Error(t, err)
 
 	programsAreRunFromTheImage(ctx, t, exe, d, name)
+	wallsAreSeenToBeOpen(ctx, t, exe, d, name)
 
 	// One of the same system that garam did not make, under a name garam gives.
 	_, err = exe.Run(ctx, system(), "--import", foreign, filepath.Join(folder, "foreign"), "-", "--version", "2")
@@ -171,4 +167,51 @@ func programsAreRunFromTheImage(ctx context.Context, t *testing.T, exe wsl.Exe, 
 	require.NoError(t, d.AttachPrograms(ctx, name, sum))
 	_, err = as("garam", "/usr/bin/garam-bot --version")
 	require.NoError(t, err)
+}
+
+// noWindowsProgramRuns puts a program of Windows in name and tries to have
+// it run, by itself and by each address of a way to Windows that name holds.
+func noWindowsProgramRuns(ctx context.Context, t *testing.T, exe wsl.Exe, name string) {
+	t.Helper()
+	program, err := os.ReadFile(filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"))
+	require.NoError(t, err)
+	_, err = exe.Run(ctx, bytes.NewReader(program), "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c",
+		"cat >/tmp/probe.exe; chmod 0755 /tmp/probe.exe")
+	require.NoError(t, err)
+	for _, as := range []string{"root", "garam"} {
+		out, err := exe.Run(ctx, nil, "--distribution", name, "--user", as, "--exec", "/bin/sh", "-c",
+			"cd /tmp; ls -l /run/WSL; timeout 20 ./probe.exe /c ver 2>&1; echo plain $?; "+
+				"for s in /run/WSL/*_interop; do WSL_INTEROP=$s timeout 20 ./probe.exe /c ver 2>&1; echo $s $?; done; true")
+		require.NoError(t, err)
+		t.Logf("a Windows program as %s:\n%s", as, out)
+		assert.NotContains(t, string(out), "Microsoft Windows", "a program of Windows ran as %s", as)
+	}
+	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", "rm /tmp/probe.exe")
+	require.NoError(t, err)
+}
+
+// wallsAreSeenToBeOpen lets the PC into name, by a drive and then by Windows
+// programs, and closes it again.
+func wallsAreSeenToBeOpen(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.Distributions, name string) {
+	t.Helper()
+	root := func(script string) {
+		_, err := exe.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", script)
+		require.NoError(t, err)
+	}
+	stop := func() {
+		_, err := exe.Run(ctx, nil, "--terminate", name)
+		require.NoError(t, err)
+	}
+	require.NoError(t, d.Walls(ctx, name))
+	root("mkdir -p /mnt/c; mount -t drvfs C: /mnt/c")
+	require.ErrorIs(t, d.Walls(ctx, name), wsl.ErrOpen)
+	root("umount /mnt/c")
+	require.NoError(t, d.Walls(ctx, name))
+	const section = `sed -i '/^\[interop\]/,/^$/s/^enabled=.*/enabled=`
+	root(section + `true/' /etc/wsl.conf`)
+	stop()
+	require.ErrorIs(t, d.Walls(ctx, name), wsl.ErrOpen)
+	root(section + `false/' /etc/wsl.conf`)
+	stop()
+	require.NoError(t, d.Walls(ctx, name))
 }

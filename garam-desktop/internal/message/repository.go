@@ -113,9 +113,9 @@ type Repository interface {
 	// ErrNoTask where bot has no such task.
 	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
 	TurnMarks(ctx context.Context, bot, task string) (Marks, error)
-	// MarkWriters and TurnSaid are the service's.
+	// MarkWriters and TurnBearing are the service's.
 	MarkWriters(ctx context.Context, bot, task string, repository int64) error
-	TurnSaid(ctx context.Context, bot, task string) (Said, error)
+	TurnBearing(ctx context.Context, bot, task string) (Bearing, error)
 	// MarkItems adds marks to each item, and ItemsMarked answers the
 	// marks of them together. An empty item is none.
 	MarkItems(ctx context.Context, items []string, marks Marks) error

@@ -93,7 +93,7 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		isolation, unread = running.Under, nil
 	}
 	// A wait that could wake nobody is refused and not kept.
-	said := running.Said()
+	said := running.Bearing()
 	narrow, err := s.narrow(ctx, bot, said)
 	if err != nil {
 		return Wait{}, err

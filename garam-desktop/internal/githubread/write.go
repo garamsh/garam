@@ -125,7 +125,9 @@ var (
 	errNotTaken = errorx.New(errorx.KindFailedPrecondition, "GitHub did not take that write")
 	errWrite    = errorx.New(errorx.KindInvalidArgument, "the write does not say what to change")
 	errMake     = errorx.New(errorx.KindInvalidArgument, "a new one needs a title, and a pull request its head and base")
-	errVerdict  = errorx.New(errorx.KindInvalidArgument,
+	errRerun    = errorx.New(errorx.KindPermissionDenied, "this tool runs again only a run of a pull request, "+
+		"or of a push to a branch that is not the default one: another may release or deploy")
+	errVerdict = errorx.New(errorx.KindInvalidArgument,
 		"a review comments or requests changes, and names the commit it read as 40 hexadecimal digits")
 )
 
@@ -412,6 +414,46 @@ func (s *service) Review(ctx context.Context, bot string, r Review) (Written, er
 // runPaths is the path of each thing done to a run.
 var runPaths = map[string]string{RerunAll: "rerun", RerunFailed: "rerun-failed-jobs", CancelRun: "cancel"}
 
+// again answers nil where the run may be run again: one of a pull
+// request, or of a push to a branch that is not the default one. Any
+// other may release or deploy, which is a heavy write.
+func (j *judge) again(ctx context.Context, id string) error {
+	var run struct {
+		Event  string `json:"event"`
+		Branch string `json:"head_branch"`
+	}
+	if err := j.read(ctx, &run, of(j.pick.Repository, "actions", "runs", id), nil); err != nil {
+		return err
+	}
+	if run.Event == "pull_request" {
+		return nil
+	}
+	found, err := j.find(ctx, j.pick.Repository)
+	if err != nil {
+		return err
+	}
+	parts, err := checkBranch(run.Branch)
+	if run.Event != "push" || run.Branch == found.Default || err != nil {
+		return errRerun
+	}
+	head, err := j.head(ctx, run.Branch, parts)
+	if err != nil {
+		return err
+	}
+	if head == "" {
+		return errRerun
+	}
+	// A push of a tag names the tag where a branch's names the branch.
+	err = j.read(ctx, &object{}, of(j.pick.Repository, append([]string{"git", "ref", "tags"}, parts...)...), nil)
+	switch {
+	case errors.Is(err, errUnshown):
+		return nil
+	case err != nil:
+		return err
+	}
+	return errRerun
+}
+
 // ControlRun implements Writes.
 func (s *service) ControlRun(ctx context.Context, bot string, c RunControl) (Written, error) {
 	path, ok := runPaths[c.Action]
@@ -423,6 +465,11 @@ func (s *service) ControlRun(ctx context.Context, bot string, c RunControl) (Wri
 		return Written{}, err
 	}
 	run := strconv.FormatInt(c.Run, 10)
+	if c.Action != CancelRun {
+		if err := j.again(ctx, run); err != nil {
+			return Written{}, err
+		}
+	}
 	if err := j.send(ctx, http.MethodPost, of(j.pick.Repository, "actions", "runs", run, path), nil, nil); err != nil {
 		return Written{}, err
 	}

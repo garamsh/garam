@@ -27,6 +27,10 @@ func (a allowList) Permits(_ context.Context, task, tool string) (bool, error) {
 	return slices.Contains(a.tools, tool), a.err
 }
 
+func (a allowList) Names(_ context.Context, task, tool string) (bool, error) {
+	return task == "t1" && slices.Contains(a.tools, tool), a.err
+}
+
 // The task of an automation's firing calls only the tools the
 // automation allows; a tool it allows goes on to the grant every call
 // is checked for.

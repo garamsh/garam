@@ -166,14 +166,14 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner) {
 		return of, toldNothing, nil
 	}
-	took, err := s.repository.TurnSaid(ctx, e.Bot, of.StartedBy)
+	took, err := s.repository.TurnBearing(ctx, e.Bot, of.StartedBy)
 	if errors.Is(err, ErrNoTask) {
 		return of, toldNothing, nil
 	}
 	if err != nil {
 		return of, toldNothing, err
 	}
-	said := Said{of.Marks, of.Writers}.And(took)
+	said := Bearing{of.Marks, of.Writers}.And(took)
 	of.marks, of.writers = said.Marks, said.Writers
 	if of.marks.Away() && s.keptHere != nil {
 		// It would be given no such turn.
@@ -275,11 +275,11 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 	deepest := named[0]
 	by := &WokeWorkers{From: named[0].StartedBy}
 	said := make([]string, len(named))
-	var all Said
+	var all Bearing
 	for i, of := range named {
 		by.Ended = append(by.Ended, WokeWorker{ID: of.event.Worker, Name: OneLine(of.Name), Turn: of.event.Ref, How: of.How})
 		said[i] = by.Ended[i].line()
-		all = all.And(Said{of.marks, of.writers})
+		all = all.And(Bearing{of.marks, of.writers})
 		if of.start.Depth > deepest.start.Depth {
 			deepest = of
 		}

@@ -464,7 +464,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
 		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Pressed, &m.Here,
-		&m.Beginner.Kind, &m.Beginner.ID, &m.AboutWorker, &m.Chat, &m.Marks,
+		&m.Beginner.Kind, &m.Beginner.ID, &m.AboutWorker, &m.Chat, &m.Marks, &m.Writers,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

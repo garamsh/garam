@@ -95,7 +95,7 @@ type Messages interface {
 	MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error
 	TurnMarked(ctx context.Context, bot, task string) (message.Marks, error)
 	MarkWriters(ctx context.Context, bot, task string, repository int64) error
-	TurnSaid(ctx context.Context, bot, task string) (message.Said, error)
+	TurnBearing(ctx context.Context, bot, task string) (message.Bearing, error)
 	MarkItems(ctx context.Context, items []string, marks message.Marks) error
 	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
 	// Origin, Happened and Seen are message.Service's: what a bot writes
@@ -214,6 +214,9 @@ type Automations interface {
 	// handles, may call the tool named tool: true for a task no
 	// automation's firing gave, and else what that automation allows.
 	Permits(ctx context.Context, task, tool string) (bool, error)
+	// Names says whether an automation's firing gave the task and that
+	// automation names the tool, which allowing every tool does not.
+	Names(ctx context.Context, task, tool string) (bool, error)
 }
 
 // Option sets what NewService is given besides its parts.

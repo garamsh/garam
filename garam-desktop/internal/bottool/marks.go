@@ -167,7 +167,7 @@ func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks, f
 }
 
 // tookWriters is tookMarked of what the writers of the picked repository
-// of GitHub's number wrote, which a wake is given too.
+// of GitHub's number wrote, whose mark is narrow.
 func (s *service) tookWriters(ctx context.Context, c Call, repository int64) error {
 	if open, err := s.open(ctx, c); err != nil {
 		return err

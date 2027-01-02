@@ -73,6 +73,9 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(path, "/logs"):
 		w.Header().Set("Location", "/blob")
 		w.WriteHeader(http.StatusFound)
+	case strings.Contains(path, "/rules/branches/"):
+		// GitHub answers so of a branch with no rule, there or not.
+		_ = json.NewEncoder(w).Encode([]object{})
 	case path == "/graphql":
 		pull := object{}
 		for k, v := range g.pull {

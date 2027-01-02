@@ -215,7 +215,7 @@ type Message struct {
 	// Marks are the reasons the message is held back for. A send takes
 	// those of the task it is sent from, and no caller removes one.
 	Marks Marks `json:"-"`
-	// Writers narrows the mark of outside words, as Said says. Only a
+	// Writers narrows the mark of outside words, as Bearing says. Only a
 	// wake of garam's has it.
 	Writers int64 `json:"-"`
 	// Files lists what the message carries: name, type and size of each
@@ -414,9 +414,9 @@ type Task struct {
 // Sends are the marks of all the turn writes.
 func (t Task) Sends() Marks { return t.Message.Marks | t.Marks }
 
-// Said is Sends, and what narrows its mark of outside words.
-func (t Task) Said() Said {
-	return Said{t.Message.Marks, t.Message.Writers}.And(Said{t.Marks, t.Writers})
+// Bearing is Sends, and what narrows its mark of outside words.
+func (t Task) Bearing() Bearing {
+	return Bearing{t.Message.Marks, t.Message.Writers}.And(Bearing{t.Marks, t.Writers})
 }
 
 // Entry is one message of a conversation.

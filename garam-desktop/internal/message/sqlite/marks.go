@@ -38,17 +38,17 @@ func (r *Repository) MarkWriters(ctx context.Context, bot, task string, reposito
 	return nil
 }
 
-// TurnSaid implements message.Repository.
-func (r *Repository) TurnSaid(ctx context.Context, bot, task string) (message.Said, error) {
-	var began, took message.Said
+// TurnBearing implements message.Repository.
+func (r *Repository) TurnBearing(ctx context.Context, bot, task string) (message.Bearing, error) {
+	var began, took message.Bearing
 	err := r.db.QueryRowContext(ctx,
 		"SELECT "+messageMarks+", m.writers, t.marks, t.writers FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE t.bot = ?1 AND t.message = ?2", bot, task).Scan(&began.Marks, &began.Writers, &took.Marks, &took.Writers)
 	if errors.Is(err, sql.ErrNoRows) {
-		return message.Said{}, message.ErrNoTask
+		return message.Bearing{}, message.ErrNoTask
 	}
 	if err != nil {
-		return message.Said{}, errorx.Wrap(err, "read the turn's marks")
+		return message.Bearing{}, errorx.Wrap(err, "read the turn's marks")
 	}
 	return began.And(took), nil
 }

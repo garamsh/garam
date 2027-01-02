@@ -81,6 +81,9 @@ type Service interface {
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
 	AllowsTool(ctx context.Context, id, tool string) (bool, error)
+	// NamesTool says whether the automation id names the tool among those
+	// it allows.
+	NamesTool(ctx context.Context, id, tool string) (bool, error)
 	// AllowsConnector says whether the automation id allows a tool of
 	// the connector.
 	AllowsConnector(ctx context.Context, id, connector string) (bool, error)
@@ -359,6 +362,13 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	return s.repository.Remove(ctx, id)
 }
 
+// NamesTool implements Service.
+func (s *service) NamesTool(ctx context.Context, id, tool string) (bool, error) {
+	allow, err := s.allowOf(ctx, id)
+	return allow.Names(tool), err
+}
+
+// AllowsTool implements Service.
 func (s *service) AllowsTool(ctx context.Context, id, tool string) (bool, error) {
 	allow, err := s.allowOf(ctx, id)
 	return allow.Permits(tool), err

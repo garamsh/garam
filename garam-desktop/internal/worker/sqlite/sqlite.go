@@ -294,7 +294,7 @@ func one(ctx context.Context, q queryer, missing error, query string, args ...an
 
 // Mark implements worker.Repository.
 func (r *Repository) Mark(ctx context.Context, id string, marks message.Marks) error {
-	if err := one(ctx, r.db, worker.ErrUnknown, 
+	if err := one(ctx, r.db, worker.ErrUnknown,
 		// A mark of outside words a worker is given after it started is not
 		// narrow.
 		"UPDATE workers SET writers = CASE WHEN ?1 & ?3 THEN 0 ELSE writers END, marks = marks | ?1 WHERE id = ?2",

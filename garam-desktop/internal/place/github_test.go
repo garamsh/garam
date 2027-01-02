@@ -51,7 +51,12 @@ func TestGitHub_TellsARefusedPushFromOneThatMayHaveBeenMade(t *testing.T) {
 		{http.StatusForbidden, v1alpha1.ErrGitHubRefused, false},
 		{http.StatusConflict, v1alpha1.ErrGitHubPushRejected, false},
 		{http.StatusConflict, v1alpha1.ErrGitHubDefaultBranch, false},
+		{http.StatusConflict, v1alpha1.ErrFolderChanged, false},
+		{http.StatusConflict, v1alpha1.ErrBranchCheckedOut, false},
+		{http.StatusBadRequest, v1alpha1.ErrInvalidRequest, false},
+		{http.StatusNotFound, v1alpha1.ErrNotFound, false},
 		{http.StatusBadGateway, v1alpha1.ErrGitHubUnreachable, true},
+		{http.StatusBadRequest, "", true},
 		{http.StatusInternalServerError, "internal", true},
 	} {
 		daemon.status, daemon.answer = c.status, `{"error":"`+c.code+`"}`

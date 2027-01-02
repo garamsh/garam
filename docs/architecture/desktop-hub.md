@@ -1976,18 +1976,32 @@ waits while any worker's secrets cannot be taken back.
   releasing. Each repository has a switch for merging and approving, one
   for workflows and one for releases, off at first. Off, the owner is
   asked and a worker is refused.
-- **A write is judged by one table of who the turn works for**
-  (`internal/bottool`). The owner's chat, an automation and another bot of
-  the owner's write. Work given to the bot is refused. The first version
-  also refuses every write from a wake, until a wait keeps what kind of
-  turn made it; of a worker, until a worker's connection to the hub
-  opens that cell; and every one that needs the owner's confirmation,
-  until a card asks them for one of garam's own writes. An approval and
-  the other heavy writes are not made at all.
-- **A fetch marks its turn** with the mark of outside words, until the
-  narrow mark is built.
+- **A write by these tools is judged by one table of who the turn works
+  for** (`internal/bottool`). The owner's chat writes, and an automation
+  that names the tool. Work given to the bot is refused. The first version
+  also refuses with these tools every write from a wake, until a wait
+  keeps what kind of turn made it; of another bot's turn, until the turn it
+  starts takes the kind of the one that sent it; of a worker, until a
+  worker's connection to the hub opens that cell; and every one that needs
+  the owner's confirmation, until a card asks them for one of garam's own
+  writes. An approval and the other heavy writes are not made at all.
+- **A CI run is run again** only where a pull request began it, or a push
+  to a branch other than the default one. Any run is cancelled.
+- **A read or a fetch marks its turn** with the narrow mark of that
+  repository. A turn whose only outside words are of one repository makes
+  the ordinary writes to it: an issue, a comment, a review, a pull
+  request, a push to a branch of the bot's own and a CI run run again.
+  For a forced push, another repository and every send outside these
+  tools it is the mark of outside words
+  ([ADR-0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)).
+- **A push passes no protection.** To a branch that is there it goes only
+  where GitHub shows no protection of the branch and no rule but one that
+  keeps it from deletion or a forced push; a new branch only where no such
+  other rule holds its name. Where GitHub shows the sign-in no rules, an
+  unprotected branch is pushed to without force.
 - **A forced push goes only over a branch the bot made by a push,** still
-  at the commit it left it at, with no protection and no rule.
+  at the commit it left it at or last set out to push, with no protection
+  and no rule.
 - **The shell of a turn the owner did not ask for reaches no GitHub,** a
   worker's among them. The owner's own turn reaches it and bears the mark
   from then on.
@@ -2953,6 +2967,8 @@ signs.
 - [ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
   — accepted, not built: a bot's GitHub tools, and the shell of a turn
   its owner did not ask for
+- [ADR-0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)
+  — accepted, not built: a turn marked by one repository's writers writes it
 - [ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
   — accepted, not built: a bot's chats and workers as works apart
 - [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)

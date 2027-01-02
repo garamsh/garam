@@ -21,6 +21,10 @@ type reading struct {
 	repositories  []githubread.RepositoryQuery
 }
 
+func (r *reading) Identify(_ context.Context, _, repository string) (int64, error) {
+	return pickedNumbers[repository], nil
+}
+
 func (r *reading) Read(_ context.Context, _ string, q githubread.RepositoryQuery) (githubread.RepositoryAnswer, error) {
 	r.repositories = append(r.repositories, q)
 	return githubread.RepositoryAnswer{}, nil

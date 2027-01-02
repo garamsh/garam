@@ -180,7 +180,8 @@ var githubWriteTools = []Tool{
 	{
 		Name: ReviewPullRequest,
 		Description: "Review a pull request of a repository your owner picked, at the head commit you read. " +
-			"verdict is comment or request_changes; you cannot approve. lines says something of lines of the diff.",
+			"verdict is comment or request_changes; you cannot approve. A pull request opened under your " +
+			"owner's name, as yours are, takes comment alone. lines says something of lines of the diff.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
 			`"verdict":{"type":"string","enum":["comment","request_changes"]},` +

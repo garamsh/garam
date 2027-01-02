@@ -2,8 +2,11 @@ package githubread
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -66,8 +69,12 @@ var (
 		"a forced push goes only to a branch that you made by push_branch and that is still where you left it")
 	errOthersBranch = errorx.New(errorx.KindPermissionDenied,
 		"this turn pushes only to a new branch, or one you made by push_branch that nobody else moved")
-	errProtected = errorx.New(errorx.KindPermissionDenied, "a protected branch is not pushed to by force")
-	errNoDaemon  = errorx.New(errorx.KindUnavailable, "this computer cannot fetch or push")
+	errProtected = errorx.New(errorx.KindPermissionDenied,
+		"GitHub protects that branch or has a rule of it that this push may not pass; "+
+			"push to another branch and open a pull request")
+	errUnread = errorx.New(errorx.KindPermissionDenied,
+		"GitHub does not show the owner's sign-in the rules of that branch, so it is not pushed to by force")
+	errNoDaemon = errorx.New(errorx.KindUnavailable, "this computer cannot fetch or push")
 )
 
 // Fetch implements Writes. A branch that may not be read is not fetched.
@@ -136,8 +143,9 @@ func (s *service) Push(ctx context.Context, bot string, p Push) (Pushed, error) 
 	if p.Branch == found.Default {
 		return Pushed{}, errDefaultPush
 	}
-	// The commit the bot left the branch at, and the one it is at.
-	own, err := s.repository.Own(ctx, bot, j.pick.ID, p.Branch)
+	// The commit the bot left the branch at, the one it last set out to
+	// push there, and the one the branch is at.
+	left, pushing, err := s.repository.Own(ctx, bot, j.pick.ID, p.Branch)
 	if err != nil {
 		return Pushed{}, err
 	}
@@ -145,15 +153,22 @@ func (s *service) Push(ctx context.Context, bot string, p Push) (Pushed, error) 
 	if err != nil {
 		return Pushed{}, err
 	}
-	mine := own != "" && own == head
+	mine := head != "" && (head == left || head == pushing)
 	if p.OwnOnly && head != "" && !mine {
 		return Pushed{}, errOthersBranch
 	}
-	if p.Replaces != "" {
-		if !mine || p.Replaces != head {
-			return Pushed{}, errForce
-		}
-		if err := j.unprotected(ctx, parts); err != nil {
+	if p.Replaces != "" && (!mine || p.Replaces != head) {
+		return Pushed{}, errForce
+	}
+	if err := j.unguarded(ctx, parts, head != "", p.Replaces != ""); err != nil {
+		return Pushed{}, err
+	}
+	// A branch the bot makes, or moves from where it had left it, is its
+	// own. One another moved meanwhile is not. It is kept before the push
+	// too, so that a push whose end is not heard of loses no branch.
+	keeps := head == "" || mine
+	if keeps {
+		if err := s.repository.SetOwn(ctx, bot, j.pick.ID, p.Branch, head, p.Commit); err != nil {
 			return Pushed{}, err
 		}
 	}
@@ -166,10 +181,8 @@ func (s *service) Push(ctx context.Context, bot string, p Push) (Pushed, error) 
 	if err != nil {
 		return Pushed{}, err
 	}
-	// A branch the bot made, or moved from where it had left it, is its
-	// own. One another moved meanwhile is not.
-	if head == "" || mine {
-		if err := s.repository.SetOwn(ctx, bot, j.pick.ID, p.Branch, got.Commit); err != nil {
+	if keeps {
+		if err := s.repository.SetOwn(ctx, bot, j.pick.ID, p.Branch, got.Commit, ""); err != nil {
 			return Pushed{}, after(err)
 		}
 	}
@@ -191,25 +204,69 @@ func (j *judge) head(ctx context.Context, branch string, parts []string) (string
 	return ref.Object.SHA, nil
 }
 
-// unprotected answers nil where GitHub shows neither a protection of the
-// branch nor a rule of it. The sign-in may pass them, so they are judged
-// here.
-func (j *judge) unprotected(ctx context.Context, parts []string) error {
+// passable are the rules a push that forces nothing and deletes nothing
+// cannot pass.
+var passable = map[string]bool{"deletion": true, "non_fast_forward": true}
+
+// rulesListed is the most rules of a branch one question reads.
+const rulesListed = 100
+
+// unguarded answers nil where a push of the branch passes no protection
+// and no rule of it. The sign-in may pass them, so they are judged here.
+// A branch that is not there yet has its rules alone.
+func (j *judge) unguarded(ctx context.Context, parts []string, there, forced bool) error {
 	var branch struct {
-		Protected *bool `json:"protected"`
+		Protected  *bool `json:"protected"`
+		Protection *struct {
+			Enabled *bool `json:"enabled"`
+		} `json:"protection"`
 	}
-	if err := j.read(ctx, &branch, of(j.pick.Repository, append([]string{"branches"}, parts...)...), nil); err != nil {
-		return err
+	protected := false
+	if there {
+		at := of(j.pick.Repository, append([]string{"branches"}, parts...)...)
+		if err := j.read(ctx, &branch, at, nil); err != nil {
+			return err
+		}
+		if branch.Protected == nil {
+			return errProtected
+		}
+		protected = *branch.Protected
 	}
-	if branch.Protected == nil || *branch.Protected {
+	if forced && protected {
 		return errProtected
 	}
-	got, _, cut, err := j.ask(ctx, http.MethodGet,
-		of(j.pick.Repository, append([]string{"rules", "branches"}, parts...)...), jsonAnswer, nil)
-	if err != nil {
+	got, header, cut, err := j.ask(ctx, http.MethodGet,
+		of(j.pick.Repository, append([]string{"rules", "branches"}, parts...)...), jsonAnswer, nil,
+		url.Values{"per_page": {strconv.Itoa(rulesListed)}})
+	switch {
+	// A plan of GitHub's with no rules refuses the question of them.
+	case errors.Is(err, errForbidden) && forced:
+		return errUnread
+	case errors.Is(err, errForbidden) && !protected:
+		return nil
+	case errors.Is(err, errForbidden):
+		return errProtected
+	case err != nil:
 		return err
 	}
-	if cut || strings.TrimSpace(string(got)) != "[]" {
+	var rules []struct {
+		Type string `json:"type"`
+	}
+	if cut || strings.Contains(header.Get("Link"), `rel="next"`) || json.Unmarshal(got, &rules) != nil || rules == nil {
+		return errProtected
+	}
+	if forced && len(rules) > 0 {
+		return errProtected
+	}
+	for _, rule := range rules {
+		if !passable[rule.Type] {
+			return errProtected
+		}
+	}
+	// GitHub says a branch under a rule set alone is protected, and that
+	// no protection of the branch itself is enabled.
+	if protected && (len(rules) == 0 || branch.Protection == nil || branch.Protection.Enabled == nil ||
+		*branch.Protection.Enabled) {
 		return errProtected
 	}
 	return nil

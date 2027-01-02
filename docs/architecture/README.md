@@ -3617,3 +3617,7 @@ ADRs:
   registration there alone, a seat is asked for from a bot's own page,
   and the Teams head leads to the table; supersedes 0365 in part;
   accepted, built
+- [0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)
+  — a turn whose only outside words are what one repository's writers
+  wrote makes the ordinary writes to that repository; amends 0506;
+  accepted, not built

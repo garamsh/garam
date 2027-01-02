@@ -566,7 +566,7 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent, stands isolationAnsw
 	// Only the owner's press starts what is marked (ADR-0451 decision
 	// 15), a wait with a narrow mark of a bot with a sandbox aside.
 	if m.Marks.Outside() && !e.Pressed {
-		narrow, err := s.narrow(ctx, e.Bot, Said{m.Marks, m.Writers})
+		narrow, err := s.narrow(ctx, e.Bot, Bearing{m.Marks, m.Writers})
 		if err != nil || !narrow || e.Due.IsZero() {
 			return m, false, err
 		}
@@ -661,13 +661,13 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
-	var said Said
+	var said Bearing
 	var senders []string
 	var ids []int64
 	var ended []string
 	tasks, owners := 0, 0
 	for _, a := range named {
-		said = said.And(Said{a.message.Marks, a.message.Writers})
+		said = said.And(Bearing{a.message.Marks, a.message.Writers})
 		ids = append(ids, a.event.ID)
 		switch {
 		case !a.event.Due.IsZero():

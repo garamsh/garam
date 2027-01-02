@@ -51,6 +51,9 @@ func (a Allow) Permits(tool string) bool {
 	return false
 }
 
+// Names says whether a names the tool, which All does not.
+func (a Allow) Names(tool string) bool { return slices.Contains(a.Tools, tool) }
+
 // PermitsConnector says whether a allows a tool of the connector id.
 func (a Allow) PermitsConnector(id string) bool {
 	return a.All || slices.ContainsFunc(a.Tools, func(t string) bool { return strings.HasPrefix(t, id+"__") })

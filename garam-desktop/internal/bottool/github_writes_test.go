@@ -26,6 +26,13 @@ func (w *writing) take(what any) (githubread.Written, error) {
 
 func (w *writing) Connector(context.Context, string) (string, error) { return "github", nil }
 
+// pickedNumbers are GitHub's numbers of the repositories picked.
+var pickedNumbers = map[string]int64{"o/r": 100, "o/s": 200}
+
+func (w *writing) Identify(_ context.Context, _, repository string) (int64, error) {
+	return pickedNumbers[repository], nil
+}
+
 func (w *writing) WritePull(_ context.Context, _ string, p githubread.PullWrite) (githubread.Written, error) {
 	return w.take(p)
 }
@@ -102,7 +109,7 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 		}), made: true},
 		"another bot of the owner's": {handles: from(func(m *message.Message) {
 			m.Own, m.Sender = false, "noor"
-		}), made: true},
+		})},
 		"a wake": {handles: from(func(m *message.Message) { m.Wake, m.Own = true, false })},
 		"a task's result": {handles: from(func(m *message.Message) {
 			m.Own, m.Sender, m.Result = false, "noor", true
@@ -133,7 +140,8 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			github := &writing{}
-			s := writingService(&messages{handles: c.handles, woken: c.woken, work: c.work}, github)
+			s := writingService(&messages{handles: c.handles, woken: c.woken, work: c.work}, github,
+				bottool.WithAutomations(allowList{tools: []string{bottool.CommentOnGitHub}}))
 
 			got := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
 
@@ -141,6 +149,43 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 			assert.Equal(t, c.made, len(github.made) == 1)
 		})
 	}
+}
+
+// allowingAll is an automation that allows every tool and names none.
+type allowingAll struct{}
+
+func (allowingAll) Permits(context.Context, string, string) (bool, error) { return true, nil }
+func (allowingAll) Names(context.Context, string, string) (bool, error)   { return false, nil }
+
+func TestCall_AnAutomationWritesGitHubOnlyByAToolItNames(t *testing.T) {
+	given := ownersWords()
+	given.Own, given.Automation = false, "a1"
+	for name, opts := range map[string][]bottool.Option{
+		"that allows every tool": {bottool.WithAutomations(allowingAll{})},
+		"that is not read":       nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			github := &writing{}
+
+			got := writingService(&messages{handles: given}, github, opts...).
+				Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+			assert.True(t, got.Failed, got.Text)
+			assert.Contains(t, got.Text, "does not name the tool")
+			assert.Empty(t, github.made)
+		})
+	}
+}
+
+// A call of a turn that is over is not told it is no chat of the owner's.
+func TestCall_AGitHubWriteOfATurnThatIsOverSaysSo(t *testing.T) {
+	later := ownersWords()
+	later.ID = "t2"
+
+	got := writingService(&messages{handles: later}, &writing{}).
+		Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+	assert.Contains(t, got.Text, "is over")
 }
 
 // Each reason alone keeps the owner's own turn from writing.
@@ -227,24 +272,74 @@ func TestCall_AGitHubWriteThatMayHaveBeenMadeSaysSo(t *testing.T) {
 	assert.Contains(t, got.Text, "look before you try again")
 }
 
-// What a fetch brings was written outside, so the turn is marked, and
-// what it writes after waits for its owner.
+// What a fetch brings was written by the repository's writers, so the turn
+// is marked narrowly: it writes that repository and no other.
 func TestCall_AFetchMarksItsTurn(t *testing.T) {
 	kept, github := &messages{handles: ownersWords()}, &writing{}
 	s := writingService(kept, github)
+	fetch := call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`)
 
-	got := s.Call(t.Context(), call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`))
-	after := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+	succeeded(t, s.Call(t.Context(), fetch))
 
-	succeeded(t, got)
 	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
-	assert.True(t, after.Failed, after.Text)
-	require.Len(t, github.made, 1)
+	succeeded(t, s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment)))
+	assert.True(t, s.Call(t.Context(),
+		call(bottool.CommentOnGitHub, `{"repository":"o/s","number":7,"body":"done"}`)).Failed)
+	require.Len(t, github.made, 2)
 
 	kept.turnFails = assert.AnError
-	assert.True(t, s.Call(t.Context(),
-		call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`)).Failed)
-	assert.Len(t, github.made, 1, "nothing is fetched for a turn that cannot be marked")
+	assert.True(t, s.Call(t.Context(), fetch).Failed)
+	assert.Len(t, github.made, 2, "nothing is fetched for a turn that cannot be marked")
+}
+
+// A narrow mark writes the one repository it is of, and nothing by force.
+func TestCall_AGitHubWriteUnderANarrowMark(t *testing.T) {
+	read := func(repository string) bottool.Call {
+		return call(bottool.ReadPullRequest, `{"repository":"`+repository+`","number":7}`)
+	}
+	comment := call(bottool.CommentOnGitHub, aComment)
+	push := `{"repository":"o/r","folder":"r","branch":"h","commit":"c"`
+	for name, c := range map[string]struct {
+		before []string
+		marked bool
+		write  bottool.Call
+		made   bool
+	}{
+		"read R, write R":             {before: []string{"o/r"}, write: comment, made: true},
+		"read R twice, write R":       {before: []string{"o/r", "o/r"}, write: comment, made: true},
+		"read S, write R":             {before: []string{"o/s"}, write: comment},
+		"read R and S, write R":       {before: []string{"o/r", "o/s"}, write: comment},
+		"read R, then other words":    {before: []string{"o/r"}, marked: true, write: comment},
+		"read R, push":                {before: []string{"o/r"}, write: call(bottool.PushBranch, push+`}`), made: true},
+		"read R, push by force":       {before: []string{"o/r"}, write: call(bottool.PushBranch, push+`,"replaces":"d"}`)},
+		"nothing read, push by force": {write: call(bottool.PushBranch, push+`,"replaces":"d"}`), made: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept, github := &messages{handles: ownersWords()}, &writing{}
+			s := writingService(kept, github, bottool.WithGitHubReads(&reading{}))
+			for _, repository := range c.before {
+				succeeded(t, s.Call(t.Context(), read(repository)))
+			}
+			if c.marked {
+				require.NoError(t, kept.MarkTurn(t.Context(), "mira", "t1", message.MarkOutside))
+			}
+
+			got := s.Call(t.Context(), c.write)
+
+			assert.Equal(t, !c.made, got.Failed, got.Text)
+			assert.Equal(t, c.made, len(github.made) == 1)
+			if p, ok := last(github.made).(githubread.Push); ok {
+				assert.Equal(t, len(c.before) > 0, p.OwnOnly, "a marked turn moves its own branches alone")
+			}
+		})
+	}
+}
+
+func last(all []any) any {
+	if len(all) == 0 {
+		return nil
+	}
+	return all[len(all)-1]
 }
 
 func TestGitHubWriteTools_AreListedWhereTheyAreServed(t *testing.T) {

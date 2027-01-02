@@ -229,7 +229,7 @@ type Worker struct {
 	// ever added to.
 	Marks message.Marks
 	// Writers narrows the mark of outside words among Marks, as
-	// message.Said says.
+	// message.Bearing says.
 	Writers int64
 
 	// What follows is as the worker started and is never changed.

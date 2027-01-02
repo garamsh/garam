@@ -744,6 +744,18 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	return a.automations.AllowsTool(ctx, m.Automation, tool)
 }
 
+// Names implements bottool.Automations.
+func (a automationTasks) Names(ctx context.Context, task, tool string) (bool, error) {
+	m, err := a.messages.Message(ctx, task)
+	if errors.Is(err, message.ErrUnknown) {
+		return false, nil
+	}
+	if err != nil || m.Automation == "" {
+		return false, err
+	}
+	return a.automations.NamesTool(ctx, m.Automation, tool)
+}
+
 // PermitsConnector is Permits of any tool of a connector.
 func (a automationTasks) PermitsConnector(ctx context.Context, task, connector string) (bool, error) {
 	m, err := a.messages.Message(ctx, task)

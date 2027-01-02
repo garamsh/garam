@@ -25,9 +25,9 @@ func (s *service) MarkWriters(ctx context.Context, bot, task string, repository 
 	return s.repository.MarkWriters(ctx, bot, task, repository)
 }
 
-// TurnSaid implements Service.
-func (s *service) TurnSaid(ctx context.Context, bot, task string) (Said, error) {
-	return s.repository.TurnSaid(ctx, bot, task)
+// TurnBearing implements Service.
+func (s *service) TurnBearing(ctx context.Context, bot, task string) (Bearing, error) {
+	return s.repository.TurnBearing(ctx, bot, task)
 }
 
 // TurnMarked implements Service.

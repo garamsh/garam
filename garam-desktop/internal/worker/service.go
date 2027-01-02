@@ -97,6 +97,21 @@ func (s *Reader) Kept(ctx context.Context, bot string) ([]Worker, error) {
 	return slices.DeleteFunc(all, func(w Worker) bool { return w.Kept == nil }), nil
 }
 
+// Working answers how many workers of each bot are at work.
+func (s *Reader) Working(ctx context.Context) (map[string]int, error) {
+	all, err := s.repository.Workers(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	for _, w := range all {
+		if w.State == StateWorking {
+			at[w.Bot]++
+		}
+	}
+	return at, nil
+}
+
 // Service starts, speaks to, stops and dismisses workers, and gives
 // their turns as there is room. Who may do which is not asked here.
 type Service struct {

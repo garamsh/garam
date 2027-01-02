@@ -309,7 +309,7 @@ func (s *service) beginHeld(ctx context.Context, r Run) (Run, Held, error) {
 }
 
 // BeginGiven implements Service.
-func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (string, Held, error) {
+func (s *service) BeginGiven(ctx context.Context, bot string, rows []string, outside bool) (string, Held, error) {
 	acting, err := s.registrations.Acting(ctx, bot)
 	if err != nil {
 		return "", Held{}, err
@@ -329,7 +329,7 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 	if !unanswered {
 		r = Run{
 			Turn: uuid.NewString(), Bot: bot, Organization: acting.Organization, Slug: acting.Slug,
-			Request: uuid.NewString(), Rows: rows, Renewed: s.now(),
+			Request: uuid.NewString(), Rows: rows, Outside: outside, Renewed: s.now(),
 		}
 		if err := s.repository.Keep(ctx, r); err != nil {
 			return "", Held{}, err
@@ -354,6 +354,7 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 	if held.Rows == nil {
 		held.Rows = r.Rows
 	}
+	held.Outside = held.Outside || r.Outside
 	return r.Turn, held, nil
 }
 

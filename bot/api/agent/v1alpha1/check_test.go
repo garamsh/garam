@@ -140,6 +140,32 @@ func TestReservedEnvironmentName_ENV1(t *testing.T) {
 	}
 }
 
+func TestCheckSession_MODEL1Cloud(t *testing.T) {
+	spec := func(url string, cloud v1alpha1.Cloud) v1alpha1.SessionSpec {
+		return v1alpha1.SessionSpec{
+			Bot:   v1alpha1.Bot{Name: "ada"},
+			Model: v1alpha1.Model{BaseURL: url, KeyFile: "/run/garam-bot/model/key", Cloud: &cloud},
+		}
+	}
+	bedrock := v1alpha1.Cloud{API: v1alpha1.CloudBedrock, Region: "eu-west-1"}
+	vertex := v1alpha1.Cloud{API: v1alpha1.CloudVertex, Region: "global", Project: "our-project"}
+	for _, cloud := range []v1alpha1.Cloud{bedrock, vertex} {
+		require.NoError(t, v1alpha1.CheckSession("s", spec("https://cloud.example", cloud)))
+		require.Error(t, v1alpha1.CheckSession("s", spec("http://cloud.example", cloud)), "no TLS")
+	}
+	for name, cloud := range map[string]v1alpha1.Cloud{
+		"no form":             {Region: "eu-west-1"},
+		"another form":        {API: "other", Region: "eu-west-1"},
+		"no region":           {API: v1alpha1.CloudBedrock},
+		"a region of a path":  {API: v1alpha1.CloudBedrock, Region: "eu/west"},
+		"bedrock's project":   {API: v1alpha1.CloudBedrock, Region: "eu-west-1", Project: "our-project"},
+		"vertex's no project": {API: v1alpha1.CloudVertex, Region: "global"},
+	} {
+		require.Error(t, v1alpha1.CheckSession("s", spec("https://cloud.example", cloud)), name)
+	}
+	require.Error(t, v1alpha1.CheckSession("s", v1alpha1.SessionSpec{Bot: v1alpha1.Bot{Name: "ada"}, Model: v1alpha1.Model{UserLogin: true, Cloud: &bedrock}}))
+}
+
 func TestCheckSession_HOME1(t *testing.T) {
 	home := func(files ...v1alpha1.HomeFile) v1alpha1.SessionSpec {
 		spec := valid()

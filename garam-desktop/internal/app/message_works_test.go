@@ -16,6 +16,10 @@ import (
 // workReads is a hub of one chat whose works are read.
 type workReads struct{ message.Service }
 
+func (workReads) Chat(context.Context, string) (message.Chat, error) {
+	return message.Chat{}, message.ErrUnknownChat
+}
+
 func (workReads) Conversation(context.Context, string, string) ([]message.Entry, error) {
 	return nil, nil
 }

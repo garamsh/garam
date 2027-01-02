@@ -10,14 +10,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { AiAccounts } from "./AiAccounts";
 import type { Clouds } from "./accounts";
-import { ClaudeLogin } from "./ClaudeLogin";
-import { CloudComing } from "./CloudComing";
-import { LanguageProvider } from "../i18n";
 import {
   AccountsState,
   type CloudAccount,
   type EngineAccount,
-  type LoginAnswer,
 } from "../core/place";
 import { AccountsProvider } from "./SignIns";
 import { stubCore } from "../testing/stubCore";
@@ -25,7 +21,7 @@ import { stubCore } from "../testing/stubCore";
 afterEach(cleanup);
 
 const REGISTERED =
-  "Switching also moves bots registered to organization seats to this resource.";
+  "Switching also moves bots registered to organization seats to this cloud.";
 
 const NAME = "Microsoft Foundry · team-east";
 const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
@@ -34,6 +30,11 @@ const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
   inUse: false,
   gone: false,
   canUse: true,
+  next: "",
+  unusable: "",
+  setting: "",
+  signIn: false,
+  refresh: false,
   ...over,
 });
 const login = (over: Partial<EngineAccount> = {}) =>
@@ -45,17 +46,13 @@ const login = (over: Partial<EngineAccount> = {}) =>
     ...over,
   }) as EngineAccount;
 
-async function show(
-  first: CloudAccount[],
-  accounts = [login()],
-  coming: string[] = [],
-) {
+async function show(first: CloudAccount[], accounts = [login()]) {
   let now = first;
   const clouds = {
     list: vi.fn(async () => now),
     use: vi.fn(async () => (now = [cloud({ inUse: true })])),
     leave: vi.fn(async () => (now = [cloud()])),
-    coming: vi.fn(async () => coming),
+    signIn: vi.fn(async () => (now = [{ ...now[0], signIn: false }])),
   } satisfies Clouds;
   const use = vi.fn(async () => read(accounts));
   const core = stubCore({
@@ -133,7 +130,7 @@ it("shows the cloud beside no login at all, and leaves it", async () => {
     [login({ state: "missing", inUse: undefined })],
   );
   expect(
-    within(row()).getByText(/settings do not name this resource/),
+    within(row()).getByText(/settings do not name this cloud/),
   ).toBeTruthy();
   await press(row(), "Stop using");
   expect(clouds.leave).toHaveBeenCalledOnce();
@@ -155,53 +152,71 @@ it("chooses the login the person switches to before it leaves the cloud", async 
   );
 });
 
-it.each([
-  ["bedrock", /Amazon Bedrock\. Bots cannot use it yet/],
-  ["vertex", /Google Vertex AI\. Bots cannot use it yet/],
-])(
-  "says that no bot runs on %s yet, whether or not there is a login",
-  async (id, words) => {
-    await show([], [login()], [id]);
-    expect(screen.getByText(words)).toBeTruthy();
-    cleanup();
-    await show([], [login({ state: "missing", inUse: undefined })], [id]);
-    expect(screen.getByText(words)).toBeTruthy();
-    cleanup();
-    await show([]);
-    expect(screen.queryByText(/cannot use it yet/)).toBeNull();
-  },
-);
+const EVERY = /every model this cloud account can/;
+const named = (name: string) => screen.getByRole("group", { name });
 
-it("says so where the first bot asks for a login", async () => {
-  render(
-    <ClaudeLogin
-      core={stubCore({
-        login: async () =>
-          ({ state: "read", login: { state: "missing" } }) as LoginAnswer,
-        clouds: {
-          coming: async () => ["bedrock"],
-        } as Partial<Clouds> as Clouds,
-      })}
-      choose={() => {}}
-    />,
-  );
-  expect(await screen.findByText(/Amazon Bedrock\. Bots cannot/)).toBeTruthy();
+it("has the person sign in again by the command their settings name", async () => {
+  const vertex = { id: "vertex", where: "our-project · global", inUse: true };
+  const { clouds } = await show([
+    cloud({ ...vertex, signIn: true, refresh: true }),
+  ]);
+  const row = () => named("Google Vertex AI · our-project · global");
+  expect(within(row()).getByText(/signed out of this cloud/)).toBeTruthy();
+  expect(within(row()).getByText(EVERY)).toBeTruthy();
+  expect(within(row()).queryByText("API key")).toBeNull();
+  expect(clouds.signIn).not.toHaveBeenCalled();
+
+  await press(row(), "Sign in again");
+  expect(clouds.signIn).toHaveBeenCalledOnce();
+  expect(within(row()).queryByText(/signed out/)).toBeNull();
 });
 
-it.each([
-  ["bedrock", /Amazon Bedrock을 씁니다/],
-  ["vertex", /Google Vertex AI를 씁니다/],
-])("reads in Korean with the particle of %s", async (id, words) => {
-  render(
-    <LanguageProvider
-      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
-    >
-      <CloudComing
-        core={stubCore({
-          clouds: { coming: async () => [id] } as Partial<Clouds> as Clouds,
-        })}
-      />
-    </LanguageProvider>,
+it("says to sign in where a switch finds the person signed out", async () => {
+  const bedrock = { id: "bedrock", where: "default · eu-west-1" };
+  const { clouds } = await show([cloud(bedrock)]);
+  clouds.use.mockRejectedValueOnce(
+    new Error("signed out", { cause: { code: "cloud.sign_in" } }),
   );
-  expect(await screen.findByText(words)).toBeTruthy();
+  const row = () => named("Amazon Bedrock · default · eu-west-1");
+  await press(row(), "Switch");
+  expect(within(row()).getByText(/with its own tool/)).toBeTruthy();
+  expect(
+    within(row()).queryByRole("button", { name: "Sign in again" }),
+  ).toBeNull();
+  expect(within(row()).queryByText("In use")).toBeNull();
+});
+
+it("says why a cloud cannot be used, and offers no switch to it", async () => {
+  await show([
+    cloud({
+      id: "bedrock",
+      where: "us-east-1",
+      canUse: false,
+      unusable: "credentials",
+      setting: "AWS_ACCESS_KEY_ID",
+    }),
+  ]);
+  const row = named("Amazon Bedrock · us-east-1");
+  expect(
+    within(row).getByText(/Cannot be used: AWS_ACCESS_KEY_ID names/),
+  ).toBeTruthy();
+  expect(within(row).queryByRole("button")).toBeNull();
+});
+
+it("moves to what the settings name now by a press alone", async () => {
+  const { clouds } = await show([
+    cloud({
+      id: "bedrock",
+      where: "old · us-east-1",
+      inUse: true,
+      gone: true,
+      next: "new · us-east-1",
+    }),
+  ]);
+  const row = named("Amazon Bedrock · old · us-east-1");
+  expect(within(row).getByText(/now name new · us-east-1/)).toBeTruthy();
+  expect(within(row).getByRole("button", { name: "Stop using" })).toBeTruthy();
+  expect(clouds.use).not.toHaveBeenCalled();
+  await press(row, "Switch");
+  expect(clouds.use).toHaveBeenCalledOnce();
 });

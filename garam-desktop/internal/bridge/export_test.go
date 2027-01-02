@@ -47,3 +47,6 @@ func SetPeerUID(uid int) (back func()) {
 	peerUID = func(net.Conn) (int, error) { return uid, nil }
 	return func() { peerUID = was }
 }
+
+// Pipe is pipe.
+var Pipe = pipe

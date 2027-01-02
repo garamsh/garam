@@ -143,7 +143,7 @@ func TestBegin_ARunSplitFromGivenWorkNamesItAndNoRunBefore(t *testing.T) {
 func TestSplitOf_IsTheRunOfGivenWorkAndNoneOfTheOwners(t *testing.T) {
 	p := newPC(t)
 	p.own(t, "t1")
-	given, _, err := p.BeginGiven(t.Context(), "mira", []string{"row"})
+	given, _, err := p.BeginGiven(t.Context(), "mira", []string{"row"}, false)
 	require.NoError(t, err)
 	p.turns.at(given, message.WorkRunning)
 

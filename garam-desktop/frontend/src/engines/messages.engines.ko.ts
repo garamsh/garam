@@ -1,6 +1,9 @@
 import type { enginesEn } from "./messages.engines.en";
 
 export const enginesKo: Record<keyof typeof enginesEn, string> = {
+  "getEngine.nameKept":
+    "이름은 적어 두었습니다. 봇을 만들려면 AI를 하나 받아 주세요.",
+  "getEngine.thenSignIn": "다 받으면 로그인으로 이어집니다.",
   "getEngine.get": "받기",
   "getEngine.one": "봇이 쓸 AI를 하나 받아 주세요.",
   "getEngine.from": "{maker}에서 {size}를 받습니다.",

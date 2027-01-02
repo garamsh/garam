@@ -62,6 +62,7 @@ export function GetEngine({
   port,
   engine,
   onInstalled,
+  onFetching,
   after,
   frame = (row) => row,
 }: {
@@ -69,6 +70,8 @@ export function GetEngine({
   engine: Pick<Engine, "id" | "name">;
   // Called once the engine, lacked when this row came, is there.
   onInstalled?: () => void;
+  // Told when a fetch of this engine starts and ends.
+  onFetching?: (id: string, fetching: boolean) => void;
   // What takes the row's place once the engine is there: what is said
   // and the button. Without it the row goes away.
   after?: { word: Word; label: string; press: () => void };
@@ -89,6 +92,11 @@ export function GetEngine({
       onInstalled?.();
     }
   }, [installed, onInstalled]);
+
+  const running = !!fetch && !fetch.installed && fetch.fetching;
+  useEffect(() => {
+    onFetching?.(engine.id, running);
+  }, [engine.id, running, onFetching]);
 
   if (!fetch || (fetch.installed && !after)) return null;
   const press = (asked: Promise<unknown>) => {

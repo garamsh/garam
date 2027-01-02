@@ -1,5 +1,8 @@
 // The words of the row that fetches an engine on a Mac (ADR-0502).
 export const enginesEn = {
+  "getEngine.nameKept":
+    "Your bot’s name is kept. Download an AI to create the bot.",
+  "getEngine.thenSignIn": "You’ll sign in once it’s downloaded.",
   "getEngine.get": "Download",
   "getEngine.one": "Download an AI for your bot to use.",
   "getEngine.from": "{size} from {maker}.",

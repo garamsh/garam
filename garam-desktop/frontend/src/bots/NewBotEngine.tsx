@@ -19,8 +19,14 @@ export function NewBotEngine({
   openLink,
   onCheck,
   port,
+  kept,
+  onFetching,
 }: {
   port: FetchPort;
+  // Where the name of a bot waits for an engine: whether one is being
+  // fetched.
+  kept?: "kept" | "fetching";
+  onFetching?: (id: string, fetching: boolean) => void;
   catalog: Engine[];
   engine: Engine | undefined;
   // The bot works apart from this PC, whose programs it does not run.
@@ -55,7 +61,15 @@ export function NewBotEngine({
         <p className="text-sm">{t("newBot.runsOn", { engine: engine.name })}</p>
       )}
       {none && toGet.length > 0 && (
-        <p className="text-sm">{t("getEngine.one")}</p>
+        <p role="status" className="text-sm">
+          {t(
+            kept === "fetching"
+              ? "getEngine.thenSignIn"
+              : kept
+                ? "getEngine.nameKept"
+                : "getEngine.one",
+          )}
+        </p>
       )}
       {toGet.map((each) => (
         <GetEngine
@@ -63,6 +77,7 @@ export function NewBotEngine({
           port={port}
           engine={each}
           onInstalled={() => void onCheck()}
+          onFetching={onFetching}
           frame={engineCard}
         />
       ))}

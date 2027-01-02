@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   useCallback,
+  useEffect,
 } from "react";
 
 import { unready } from "../auth/accounts";
@@ -104,6 +105,18 @@ export function FirstBot({
   // Whether the Claude sign-in was seen to be needed, so its end is
   // told apart from its first, unread answer.
   const needed = useRef(false);
+  // Enter was pressed with every engine still to fetch: the bot is made
+  // once one is there (ADR-0502).
+  const [wanted, setWanted] = useHanded("firstBot.wanted", false);
+  const [fetching, setFetching] = useState<string[]>([]);
+  const onFetching = useCallback(
+    (id: string, is: boolean) =>
+      setFetching((all) => [
+        ...all.filter((one) => one !== id),
+        ...(is ? [id] : []),
+      ]),
+    [],
+  );
 
   // The bot, made once the service answers; a service just started is
   // given a little while to.
@@ -173,6 +186,12 @@ export function FirstBot({
       return;
     }
     if (!name.trim() || busy) return;
+    // Nothing is disabled or moved: the cursor stays in the name, so
+    // that a second Enter fetches nothing.
+    if (!apart && noEngine(catalog) && catalog.some((one) => one.fetched)) {
+      setWanted(true);
+      return;
+    }
     setBusy(true);
     setFailure(undefined);
     setServiceDown(false);
@@ -199,6 +218,16 @@ export function FirstBot({
       )
       .finally(() => setBusy(false));
   };
+
+  // Made only as an engine comes: a name typed later waits for Enter.
+  const ready = catalog.length > 0 && !noEngine(catalog);
+  const go = useRef(submit);
+  go.current = submit;
+  useEffect(() => {
+    if (!wanted || !ready) return;
+    setWanted(false);
+    go.current();
+  }, [wanted, ready, setWanted]);
 
   if (made && step === "workspace")
     return (
@@ -257,6 +286,10 @@ export function FirstBot({
           <div className="flex w-full max-w-md flex-col items-center gap-3 text-left">
             <NewBotEngine
               port={core}
+              kept={
+                wanted ? (fetching.length ? "fetching" : "kept") : undefined
+              }
+              onFetching={onFetching}
               catalog={catalog}
               engine={offered(catalog)}
               apart={apart}

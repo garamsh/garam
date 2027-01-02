@@ -33,6 +33,7 @@ type Draft struct {
 	Beginner  Beginner
 	Marks     message.Marks
 	Isolation string
+	SplitFrom string
 	Given     []Item
 	// Clones are the repositories of the lead's to copy, by folder,
 	// name and branch.
@@ -141,6 +142,8 @@ type Service struct {
 	chats   Chats
 	now     func() time.Time
 	touch   chan struct{}
+	// runs is WithRuns's, nil for none.
+	runs Runs
 
 	// mu holds one change at a time, a round of the loop among them, so
 	// that none gives a turn another is stopping.
@@ -151,6 +154,8 @@ type Service struct {
 	// served orders the leads by the last turn each was given.
 	served map[string]int
 	begun  int
+	// signedOut holds when a turn last found nobody signed in to garam.
+	signedOut map[string]time.Time
 
 	// making are the side Bots a start is making now.
 	making map[string]bool
@@ -167,13 +172,20 @@ type Service struct {
 }
 
 // NewService returns the Service over its parts, telling time by now.
-func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, folders Folders, chats Chats, now func() time.Time) *Service {
-	return &Service{
+func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, folders Folders, chats Chats, now func() time.Time, opts ...Option) *Service {
+	s := &Service{
 		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
 		chats: chats, now: now,
-		touch: make(chan struct{}, 1), served: map[string]int{}, due: map[string]time.Time{},
-		making: map[string]bool{}, holds: map[string]int{}, files: map[string]chan struct{}{},
+		touch: make(chan struct{}, 1), served: map[string]int{}, signedOut: map[string]time.Time{},
+		due: map[string]time.Time{}, making: map[string]bool{}, holds: map[string]int{}, files: map[string]chan struct{}{},
 	}
+	for _, o := range opts {
+		o(s)
+	}
+	if s.runs != nil {
+		s.runs.ReadTurns(func(others message.RunTurns) message.RunTurns { return runTurns{workers: s, others: others} })
+	}
+	return s
 }
 
 // drawn is a random name after kind, which says nothing of the work.
@@ -196,8 +208,8 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	now := s.now()
 	w := Worker{
 		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
-		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, Given: d.Given, Created: now,
-		Clones: d.Clones,
+		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, SplitFrom: d.SplitFrom,
+		Given: d.Given, Created: now, Clones: d.Clones,
 	}
 	// A bot at a limit has nothing made for it.
 	if err := s.room(ctx, d.Bot); err != nil {
@@ -454,8 +466,34 @@ func (s *Service) Ask(ctx context.Context, sideBot, turn, question string) error
 }
 
 // Mark adds marks of outside words to the worker's. None is taken away.
+// Where it fails, the words may not come into the turn in hand: garam is
+// told of them first.
 func (s *Service) Mark(ctx context.Context, id string, marks message.Marks) error {
+	bot, turn, err := s.mark(ctx, id, marks)
+	if err != nil || turn == "" || s.runs == nil || !marks.Outside() {
+		return err
+	}
+	// Not under mu: a run that garam stops stops the worker.
+	return s.runs.Outside(ctx, bot, turn)
+}
+
+// mark keeps the marks and answers the worker's lead with the turn in
+// hand, empty for none.
+func (s *Service) mark(ctx context.Context, id string, marks message.Marks) (bot, turn string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.repository.Mark(ctx, id, marks)
+	if err := s.repository.Mark(ctx, id, marks); err != nil {
+		return "", "", err
+	}
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	turns, err := s.repository.Turns(ctx, id)
+	for _, t := range turns {
+		if t.State == TurnGiven {
+			turn = t.ID
+		}
+	}
+	return w.Bot, turn, err
 }

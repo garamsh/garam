@@ -197,6 +197,47 @@ func TestBotConnections_TellsARefusedCallFromOneThatMayHaveBeenMade(t *testing.T
 	}
 }
 
+func TestBotConnections_GivesWorkersNoToolWhereGaramCannotRefuseAnAsk(t *testing.T) {
+	const tools = `"tools":[{"name":"slack__post","connection":"slack","tool":"post","service":"Slack","personOnly":true},` +
+		`{"name":"slack__find","connection":"slack","tool":"find","service":"Slack"}]`
+	for name, c := range map[string]struct {
+		said       string
+		given      int
+		personOnly []string
+	}{
+		"a garam from before": {`{` + tools + `}`, 0, nil},
+		"one that refuses":    {`{"refusesAsked":true,` + tools + `}`, 2, []string{"slack__post"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			connections, _ := connectionsOver(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+				_, _ = io.WriteString(w, c.said)
+			})
+
+			got, err := connections.ForWorkers(botrun.WithID(t.Context(), aRun), "keeper")
+
+			require.NoError(t, err)
+			assert.Equal(t, "acme", got.Organization)
+			assert.Len(t, got.Tools, c.given)
+			assert.Equal(t, c.personOnly, got.PersonOnly)
+		})
+	}
+}
+
+func TestBotConnections_ACallThatMayAskNobodySaysSoAndIsToldApart(t *testing.T) {
+	connections, _ := connectionsOver(t, func(w http.ResponseWriter, r *http.Request, path string) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.Contains(t, string(body), `"refuseAsked":true`)
+		refuses(http.StatusConflict, "connection.asked_first")(w, r, path)
+	})
+
+	_, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionRequest{
+		Request: uuid.New(), Connection: "slack", Tool: "post", Arguments: json.RawMessage(`{}`), RefuseAsked: true,
+	})
+
+	assert.ErrorIs(t, err, bottool.ErrAskedFirst)
+}
+
 func TestBotConnections_ReadsInTheRunHowACallEnded(t *testing.T) {
 	connections, garam := connectionsOver(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
 		_, _ = io.WriteString(w, `{"id":"c1","bot":"b","connection":"slack","tool":"post","service":"Slack","revision":1,`+

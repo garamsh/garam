@@ -38,6 +38,12 @@ func (p RegisteredBots) BeginRun(ctx context.Context, r botrun.Run) (botrun.Held
 		beginning.Outside = &r.Outside
 	}
 	switch {
+	case r.SplitFrom != "":
+		from, err := uuid.Parse(r.SplitFrom)
+		if err != nil {
+			return botrun.Held{}, errorx.Wrap(err, "read the run this one is split from", errorx.KindInternal)
+		}
+		beginning.SplitFrom = &from
 	case r.After == "" && len(r.Rows) > 0:
 		beginning.Rows = &r.Rows
 	case r.After == "":

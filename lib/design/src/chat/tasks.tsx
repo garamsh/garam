@@ -166,11 +166,11 @@ function Card({ chat, task }: { chat: Chat; task: string }) {
       data-share-at={task}
       data-share-side="start"
       onClick={() => chat.port.open(task)}
-      className="flex min-h-15 w-full max-w-100 min-w-0 items-center gap-4 rounded-xl bg-muted px-4 py-3 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex min-h-15 w-full max-w-100 min-w-0 items-center gap-3 rounded-xl bg-muted px-4 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {seen && <StageGlyph stage={seen.stage} />}
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-sm font-semibold">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-name font-semibold">
           {seen
             ? seen.title || words.untitled
             : read === "shut" || read === "unread"

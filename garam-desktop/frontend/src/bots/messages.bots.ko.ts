@@ -109,7 +109,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.pick": "허용할 대상",
   "botPermissions.allow": "허용",
   "botPermissions.mailOnly":
-    "봇은 다른 봇과 채팅하거나 깨우지 않습니다. 내 봇끼리의 메시지는 허용이 필요 없고, 이 허용은 태스크와 멘션에 쓰입니다.",
+    "봇은 다른 봇과 채팅하거나 깨우지 않습니다. 내 봇끼리의 메시지는 허용이 필요 없고, 이 허용은 할 일과 멘션에 쓰입니다.",
   "botPermissions.limits":
     "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메시지 {mails}개, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
   "botPermissions.hosts": "닿을 수 있는 사이트",
@@ -365,7 +365,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "checkTasks.button": "지금 확인시키기",
   "checkTasks.sent": "요청했습니다. 답은 채팅으로 옵니다.",
   "checkTasks.instruction":
-    "지금 Cowork에서 당신의 태스크를 확인하세요. 당신이 담당자이고 끝나지 않은 태스크입니다. 각 태스크가 당신에게 기다리는 일을 하고, 확인한 내용을 알려 주세요.",
+    "지금 Cowork에서 당신의 할 일을 확인하세요. 당신이 담당자이고 끝나지 않은 것입니다. 각 할 일에서 당신이 해야 할 것을 하고, 확인한 내용을 알려 주세요.",
   "botProfile.apply": "{organization}에 자리 신청",
   "place.cluster": "조직 클러스터",
   "place.personalPc": "이 PC",
@@ -473,7 +473,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "waking.notIsolatedWhy": "메시지로 깨우지 않습니다. 여기서 바꿀 수 없습니다",
   "givenWork.label": "받은 일로 {name} 시작하기",
   "givenWork.hint":
-    "받은 태스크, 돌려받은 일, 봇을 부른 댓글입니다. 꺼 두면 인박스에 쌓이기만 합니다. 주인이 태스크로 준 일은 꺼져 있어도 시작합니다.",
+    "받은 할 일, 돌려받은 일, 봇을 부른 댓글입니다. 꺼 두면 인박스에 쌓이기만 합니다. 주인이 할 일로 준 것은 꺼져 있어도 시작합니다.",
   "givenWork.told":
     "{name}은(는) 고른 상대에게 작업 공간과 메모리에 있는 것을 말할 수 있고, 시작할 때마다 내 요금제나 키를 씁니다.",
   "givenWork.whose": "누구의 일로 시작할지",

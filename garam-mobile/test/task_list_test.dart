@@ -33,7 +33,7 @@ Future<void> _home(WidgetTester tester, {TasksPort? tasks}) async {
 
 Future<void> _open(WidgetTester tester, {TaskList? list}) async {
   await _home(tester, tasks: FakeTasks(list));
-  await tester.tap(find.byTooltip('태스크'));
+  await tester.tap(find.byTooltip('할 일'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
@@ -42,7 +42,7 @@ void main() {
   testWidgets('a build with no tasks has no way to them', (tester) async {
     usePhone(tester);
     await _home(tester);
-    expect(find.byTooltip('태스크'), findsNothing);
+    expect(find.byTooltip('할 일'), findsNothing);
   });
 
   testWidgets('the header opens the tasks, open ones first', (tester) async {
@@ -110,7 +110,7 @@ void main() {
     expect(tester.widgetList(find.byType(InitialAvatar)).length, lessThan(30));
     await tester.tap(find.text('완료 0'));
     await tester.pump();
-    expect(find.text('태스크가 없습니다'), findsOneWidget);
+    expect(find.text('할 일이 없습니다'), findsOneWidget);
   });
 
   testWidgets('the largest text fits', (tester) async {
@@ -149,9 +149,9 @@ void main() {
     }
 
     await show(FakeTasks()..organizations = const []);
-    expect(find.byTooltip('새 태스크'), findsNothing);
+    expect(find.byTooltip('새 할 일'), findsNothing);
     await show(FakeTasks());
-    expect(find.byTooltip('새 태스크'), findsOneWidget);
+    expect(find.byTooltip('새 할 일'), findsOneWidget);
   });
 
   testWidgets('one organization of two is looked at alone', (tester) async {
@@ -162,7 +162,7 @@ void main() {
         TaskOrg(slug: demoMarker, name: '세움'),
       ];
     await _home(tester, tasks: tasks);
-    await tester.tap(find.byTooltip('태스크'));
+    await tester.tap(find.byTooltip('할 일'));
     await tester.pumpAndSettle();
     expect(find.text('결제 재시도 간격 정하기'), findsOneWidget);
     await tester.tap(

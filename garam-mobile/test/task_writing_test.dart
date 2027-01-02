@@ -437,7 +437,7 @@ void main() {
       await tester.enterText(_editTitle(), '새 제목');
       await tester.pump();
       await _press(tester, '저장');
-      expect(find.text('태스크가 바뀌었습니다. 다시 읽어 주세요.'), findsOneWidget);
+      expect(find.text('할 일이 바뀌었습니다. 다시 읽어 주세요.'), findsOneWidget);
       expect(find.text('새 제목'), findsOneWidget);
     });
 
@@ -635,7 +635,7 @@ void main() {
       await _show(tester, _open(question: _mine), tasks: tasks);
       await _press(tester, '질문 거두기');
       await _press(tester, '거두기');
-      expect(find.textContaining('태스크가 바뀌었습니다'), findsNothing);
+      expect(find.textContaining('할 일이 바뀌었습니다'), findsNothing);
       expect(find.text('질문을 거두었습니다'), findsNothing);
     });
   });

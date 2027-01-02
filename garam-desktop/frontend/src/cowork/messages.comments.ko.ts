@@ -17,7 +17,7 @@ export const commentWordsKo: Record<CommentWord, string> = {
   "comment.resolve": "해결",
   "comment.reopen": "다시 열기",
   "comment.resolvedBy": "{who} 해결함, {when}",
-  "comment.makeTask": "태스크로 만들기",
+  "comment.makeTask": "할 일로 만들기",
   "comment.actions": "{who}의 댓글 메뉴",
   "comment.edit": "고치기",
   "comment.keep": "저장",

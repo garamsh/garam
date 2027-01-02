@@ -135,7 +135,7 @@ void main() {
       (_card(kind: CardKind.unknown), '답하려면 앱을 업데이트해 주세요.'),
       (_card(state: CardState.unknown), '답하려면 앱을 업데이트해 주세요.'),
       (_card(state: CardState.withdrawn), '질문을 거두었습니다'),
-      (_card(task: 't1'), '태스크에서 답해 주세요.'),
+      (_card(task: 't1'), '할 일에서 답해 주세요.'),
     ]) {
       await tester.pumpWidget(const SizedBox());
       await _show(tester, card);
@@ -200,7 +200,7 @@ void main() {
       _card(task: 't1'),
       onOpenTask: (_, task) => opened = task,
     );
-    await _press(tester, '태스크 열기');
+    await _press(tester, '할 일 열기');
     expect(opened, 't1');
   });
 

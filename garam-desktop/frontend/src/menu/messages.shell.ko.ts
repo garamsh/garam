@@ -288,8 +288,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "할 일은 예정, 진행 중, 기다리는 중, 사람 확인 필요, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
   "error.cowork.accountable": "할 일은 사람 또는 봇이 책임집니다.",
   "error.cowork.server_property":
-    "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
-  "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
+    "할 일이 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 할 일의 단계로만 바뀝니다.",
+  "error.cowork.task_moved": "읽은 뒤에 할 일이 바뀌었습니다.",
   "error.held_comment.not_allowed":
     "댓글은 달았지만 항상 허용은 저장하지 못했습니다.",
   "error.held_comment.unknown": "이 댓글은 더 이상 보류되어 있지 않습니다.",
@@ -302,17 +302,17 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "댓글이 달렸는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 달리지 않았으면 봇에게 다시 맡기세요.",
   "error.held_comment.refused": "Cowork가 받지 않는 내용이라 달지 않았습니다.",
   "error.held_task.not_allowed":
-    "태스크는 보냈지만 항상 허용은 저장하지 못했습니다.",
-  "error.held_task.unknown": "이 태스크는 더 이상 보류되어 있지 않습니다.",
+    "할 일은 보냈지만 항상 허용은 저장하지 못했습니다.",
+  "error.held_task.unknown": "이 할 일은 더 이상 보류되어 있지 않습니다.",
   "error.held_task.moved":
-    "봇이 쓴 뒤에 태스크나 페이지가 바뀌어 보내지 않았습니다.",
+    "봇이 쓴 뒤에 할 일이나 페이지가 바뀌어 보내지 않았습니다.",
   "error.held_task.nobody": "봇이나 받을 상대가 없어져 보내지 않았습니다.",
   "error.held_task.no_page":
-    "태스크의 페이지가 없어졌거나 휴지통에 있어 보내지 않았습니다.",
+    "할 일의 페이지가 없어졌거나 휴지통에 있어 보내지 않았습니다.",
   "error.held_task.unsure":
     "보내졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 보내지지 않았으면 봇에게 다시 맡기세요.",
   "error.held_task.over_limit":
-    "본문이나 링크가 이제 태스크에 담을 수 있는 것보다 많아 보내지 않았습니다. 아직 여기에 남아 있습니다.",
+    "본문이나 링크가 이제 할 일에 담을 수 있는 것보다 많아 보내지 않았습니다. 아직 여기에 남아 있습니다.",
   "error.held_task.refused": "Cowork가 받지 않는 내용이라 보내지 않았습니다.",
   "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
   "error.cowork.question_withdrawn": "거둬들인 질문입니다.",

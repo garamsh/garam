@@ -267,19 +267,20 @@ func TestDriver_EndsWorkThatGaramSaysMayNotGoOn(t *testing.T) {
 func TestChatSource_TakesWorkOnlyWhereEachRunHasAWayOfItsOwn(t *testing.T) {
 	for name, c := range map[string]struct {
 		harness string
+		release string
 		blind   bool
 		takes   []string
 	}{
-		"an engine whose runs have ways":               {agentfake.Harness, false, []string{"given", "automation", "wait"}},
-		"an adapter that cannot tell what a run left":  {agentfake.Harness, true, nil},
-		"a body, which takes only what a person wrote": {"adam", false, nil},
+		"an engine whose runs have ways":              {agentfake.Harness, agent.SpecRelease, false, []string{"given", "automation", "wait"}},
+		"an adapter that cannot tell what a run left": {agentfake.Harness, agent.SpecRelease, true, nil},
+		"a body that is told who speaks":              {"adam", agent.SpecRelease, false, []string{"given", "automation", "wait"}},
+		"a body that cannot be told":                  {"adam", "0.23.0", false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := startGaram(t)
 			p := startAdapter(t)
-			release := agent.SpecRelease
 			p.harness = c.harness
-			p.release.Store(&release)
+			p.release.Store(&c.release)
 			p.blind.Store(c.blind)
 			source := chatBot(t, g, &logs{})
 			driver, err := bot.NewDriver(bot.DriverConfig{Bot: driverBot(c.harness), Place: p, Messages: source,

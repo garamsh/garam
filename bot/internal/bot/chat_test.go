@@ -808,7 +808,7 @@ func TestDriver_WaitsAsBeforeWhereGaramRefusesTheTokenObtained(t *testing.T) {
 	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}, backoffs(waits)[:4])
 }
 
-func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
+func TestChatSource_GivesABodyEveryTurnOfAKindItKnows(t *testing.T) {
 	turns := []turn{
 		{id: "turn-1", sender: person, body: "two arrived", kind: "given"},
 		{id: "turn-2", sender: person, body: "the daily round", kind: "automation"},
@@ -818,17 +818,21 @@ func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
 		{id: "turn-6", sender: person, body: "ping", kind: "chat"},
 		{id: "turn-7", sender: person, body: "pong"},
 	}
-	for harness, given := range map[string][]string{
-		"adam":            {"turn-6", "turn-7"},
-		agentfake.Harness: {"work-turn-1", "work-turn-2", "work-turn-3", "work-turn-4", "turn-5", "turn-6", "turn-7"},
+	every := []string{"work-turn-1", "work-turn-2", "work-turn-3", "turn-5", "turn-6", "turn-7"}
+	for name, c := range map[string]struct {
+		harness, release string
+		given            []string
+	}{
+		"a body":                       {"adam", agent.SpecRelease, every},
+		"a body that is not told who":  {"adam", "0.23.0", []string{"turn-6", "turn-7"}},
+		"a harness that is not a body": {agentfake.Harness, agent.SpecRelease, append(every[:3:3], "work-turn-4", "turn-5", "turn-6", "turn-7")},
 	} {
-		t.Run(harness, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			g := startGaram(t)
 			p := startAdapter(t)
-			release := agent.SpecRelease
-			p.harness = harness
-			p.release.Store(&release)
-			runDriverOn(t, p, driverBot(harness), chatBot(t, g, &logs{}), &sleeps{}, &logs{})
+			p.harness = c.harness
+			p.release.Store(&c.release)
+			runDriverOn(t, p, driverBot(c.harness), chatBot(t, g, &logs{}), &sleeps{}, &logs{})
 
 			g.chatPost(turns...)
 			require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return len(acked) == len(turns) },
@@ -838,10 +842,10 @@ func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
 			for _, task := range p.tasksGiven() {
 				ids = append(ids, task.ID)
 			}
-			assert.Equal(t, given, ids)
+			assert.Equal(t, c.given, ids)
 			_, replies := g.chatRecord()
 			for _, turn := range turns {
-				if !slices.Contains(given, turn.id) && !slices.Contains(given, "work-"+turn.id) {
+				if !slices.Contains(c.given, turn.id) && !slices.Contains(c.given, "work-"+turn.id) {
 					assert.Equal(t, bot.NoticeNotAPersons, replies[turn.id], turn.id)
 				}
 			}

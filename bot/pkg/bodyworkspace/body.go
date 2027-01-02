@@ -230,7 +230,7 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 	spec := adamSpec{
 		Name: string(name),
 		// What the host says is a turn, which garam marks where it is not a person's own words (ADR 0148).
-		Host: adamHost{To: containerBrain, TrustedSources: []string{"person"}, From: containerAnswers},
+		Host: adamHost{To: containerBrain, TrustedSources: []string{"person", "garam"}, From: containerAnswers},
 		Plugins: []adamPlugin{
 			{
 				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.AdamImage,

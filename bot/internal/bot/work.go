@@ -30,9 +30,11 @@ const (
 )
 
 // TakesWork is whether the Bot runs what nobody typed: where each run has a way of its own, by which it
-// reaches what its work may, and not on Adam's body, whose brain takes what it is given as a person's own
-// words (ADR 0153). It is read while the driver waits for its next message.
-func (d *Driver) TakesWork() bool { return d.endsRuns() && d.info.Harness != bodyHarness }
+// reaches what its work may. A body's adapter before 0.24.0 cannot be told that nobody typed it, and takes
+// none (ADR 0160). It is read while the driver waits for its next message.
+func (d *Driver) TakesWork() bool {
+	return d.endsRuns() && (d.info.Harness != bodyHarness || d.namesOrigins())
+}
 
 // mayBegin asks the source whether the engine may start on the current message, whose run has its way.
 // Where the source does not answer, the message is held with its way and asked of again.

@@ -162,7 +162,7 @@ func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
 	}
 	assert.ElementsMatch(t, wanted, brought)
 	assert.Equal(t, brain.Name, spec.Host.To)
-	assert.Equal(t, []string{"person"}, spec.Host.TrustedSources)
+	assert.Equal(t, []string{"person", "garam"}, spec.Host.TrustedSources)
 }
 
 // TestNoBodyIsMadeWhereThePolicyIsNotFound answers the dry run as an API server does in each state.

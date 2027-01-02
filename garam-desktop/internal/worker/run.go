@@ -19,8 +19,9 @@ const (
 )
 
 // Run gives and reads the workers' turns, and apart from that looks
-// after their folders, until ctx ends, and reports each failure once by
-// failed. A folder takes long to check, and holds up no turn.
+// after their folders and makes their copies, until ctx ends, and reports
+// each failure once by failed. A folder takes long to check or to copy
+// into, and holds up no turn.
 func (s *Service) Run(ctx context.Context, failed func(error)) {
 	var (
 		one sync.Mutex
@@ -32,6 +33,20 @@ func (s *Service) Run(ctx context.Context, failed func(error)) {
 		failed(err)
 	}
 	wg.Go(func() { every(ctx, nil, s.keep, report) })
+	wg.Go(func() {
+		every(ctx, s.copyTouch, func(ctx context.Context) error {
+			jobs, err := s.copiesOwed(ctx)
+			// Each apart, so that one repository holds up no other worker.
+			for _, job := range jobs {
+				wg.Go(func() {
+					if err := job(ctx); err != nil && ctx.Err() == nil {
+						report(err)
+					}
+				})
+			}
+			return err
+		}, report)
+	})
 	every(ctx, s.touch, s.turns, report)
 	wg.Wait()
 }
@@ -62,13 +77,17 @@ func every(ctx context.Context, touched <-chan struct{}, do func(context.Context
 
 // Round does once what Run does.
 func (s *Service) Round(ctx context.Context) error {
-	err := s.turns(ctx)
-	return errors.Join(err, s.keep(ctx))
+	jobs, err := s.copiesOwed(ctx)
+	failed := []error{err}
+	for _, job := range jobs {
+		failed = append(failed, job(ctx))
+	}
+	return errors.Join(append(failed, s.turns(ctx), s.keep(ctx))...)
 }
 
 // keep looks after the workers' lifetimes and folders once.
 func (s *Service) keep(ctx context.Context) error {
-	return errors.Join(s.dismissIdle(ctx), s.tidy(ctx), s.sweep(ctx))
+	return errors.Join(s.dismissIdle(ctx), s.tidy(ctx))
 }
 
 // turns follows the turns in hand and gives those there is room for.
@@ -194,6 +213,10 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 	if err != nil {
 		return nil, err
 	}
+	owed, err := s.repository.Uncopied(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var (
 		ready []queued
 		seen  = map[string]bool{}
@@ -212,7 +235,7 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 		if err != nil {
 			return nil, err
 		}
-		if inHand || s.taking[t.Worker] {
+		if inHand || s.taking[t.Worker] || slices.Contains(owed, w.SideBot) {
 			continue
 		}
 		why, until, err := s.leads.Held(ctx, w.Bot)

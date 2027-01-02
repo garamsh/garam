@@ -11,5 +11,5 @@ ALTER TABLE workers ADD COLUMN idle_from INTEGER NOT NULL DEFAULT 0;
 -- Set while a lead's chat is still to be told that it was dismissed idle.
 ALTER TABLE workers ADD COLUMN dismissal_untold INTEGER NOT NULL DEFAULT 0;
 
--- A side Bot being made for a worker that is not kept yet.
+-- A side Bot whose worker is still owed copies.
 CREATE TABLE worker_making (side_bot TEXT PRIMARY KEY) STRICT;

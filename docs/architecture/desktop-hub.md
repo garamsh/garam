@@ -1871,8 +1871,13 @@ in hand or to come, and it is given none while something is taken. A take
 that outlasts the call says what may have arrived.
 
 `internal/worker/` keeps how long a worker and its folder last
-(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
-worker starts and starts none where one fails. It dismisses a worker
+(ADR-0505 decisions 12 to 14). It keeps a worker before its clones are
+made: the start answers at once, the worker waits as copying, and its
+first turn is given once every clone is made. Where one cannot be made,
+the worker fails with which and why, its lead is woken and what was made
+is removed. A worker whose clones an app that ended left unfinished fails
+the same way. Stopping a worker leaves its clones to be made, and
+dismissing it ends the making. It dismisses a worker
 nobody has spoken to for seven days, counted from when its last turn
 ended where that is later; one with a turn still to run, or whose lead
 is stopped or held by the stop switch, is not idle, and the seven days
@@ -1884,13 +1889,12 @@ what in its folder is nowhere else: the folder is deleted, as it was
 looked at, only where that is proved, and with files outside its clones
 only seven days after they were first found. Any other answer keeps it,
 looked at again later, until the owner deletes it. A worker no turn of
-which began and that has no clone is deleted without asking. The owner
-deletes what they were shown, or, where the folder cannot be read,
-deletes it as one whose contents are unknown. A side Bot that a start
-was making when the app ended is removed by the next. `dismiss_worker`
-tells the lead how much of a kept folder is unsaved, and names none of
-it. Folders are looked after apart from the turns, so that a check holds
-up no stop.
+which began and that has no clone, or never got all of its clones, is
+deleted without asking. The owner deletes what they were shown, or, where
+the folder cannot be read, deletes it as one whose contents are unknown.
+`dismiss_worker` tells the lead how much of a kept folder is unsaved, and
+names none of it. Folders are copied into and looked after apart from the
+turns, so that neither holds up a stop.
 
 **Not built:** what runs a worker's turns, what carries those calls to
 the daemon, telling the lead the

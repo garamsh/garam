@@ -151,14 +151,20 @@ func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.T
 		if taken {
 			return worker.ErrNameTaken
 		}
+		why := worker.WhyRoom
+		if w.Uncopied() {
+			why = worker.WhyCopying
+		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
-			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
+			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, why, 0, nanos(w.Created), w.Marks,
 			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created))
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM worker_making WHERE side_bot = ?", w.SideBot); err != nil {
-			return err
+		if w.Uncopied() {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_making (side_bot) VALUES (?)", w.SideBot); err != nil {
+				return err
+			}
 		}
 		for _, i := range w.Given {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_given (worker, kind, item, name) VALUES (?, ?, ?, ?)",
@@ -338,23 +344,17 @@ func (r *Repository) ToldDismissed(ctx context.Context, id string) error {
 	return r.set(ctx, "keep that a chat was told of a dismissal", "UPDATE workers SET dismissal_untold = 0 WHERE id = ?", id)
 }
 
-// Making implements worker.Repository.
-func (r *Repository) Making(ctx context.Context, sideBot string) error {
-	_, err := r.db.ExecContext(ctx, "INSERT OR IGNORE INTO worker_making (side_bot) VALUES (?)", sideBot)
-	return errorx.Wrap(err, "keep that a side Bot is being made")
-}
-
-// Made implements worker.Repository.
-func (r *Repository) Made(ctx context.Context, sideBot string) error {
+// Copied implements worker.Repository.
+func (r *Repository) Copied(ctx context.Context, sideBot string) error {
 	_, err := r.db.ExecContext(ctx, "DELETE FROM worker_making WHERE side_bot = ?", sideBot)
-	return errorx.Wrap(err, "keep that a side Bot is not being made")
+	return errorx.Wrap(err, "keep that a worker's copies are no longer owed")
 }
 
-// Unmade implements worker.Repository.
-func (r *Repository) Unmade(ctx context.Context) ([]string, error) {
+// Uncopied implements worker.Repository.
+func (r *Repository) Uncopied(ctx context.Context) ([]string, error) {
 	all, err := list(ctx, r.db, func(s scanner) (name string, err error) { return name, s.Scan(&name) },
 		"SELECT side_bot FROM worker_making ORDER BY side_bot")
-	return all, errorx.Wrap(err, "list the side Bots being made")
+	return all, errorx.Wrap(err, "list the side Bots that are owed copies")
 }
 
 func keepClone(ctx context.Context, q queryer, id string, c worker.Clone) error {
@@ -437,6 +437,26 @@ func (r *Repository) BeginTurn(ctx context.Context, turn string, at time.Time) (
 			return "", err
 		}
 		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, began_at = ? WHERE id = ?", worker.TurnGiven, nanos(at), turn)
+		return id, err
+	})
+}
+
+// FailTurn implements worker.Repository.
+func (r *Repository) FailTurn(ctx context.Context, turn string, why worker.Why, at time.Time) (worker.Worker, error) {
+	return r.change(ctx, "fail a worker's turn", func(tx *sql.Tx) (string, error) {
+		id, err := turnOf(ctx, tx, turn, worker.TurnQueued)
+		if err != nil {
+			return "", err
+		}
+		if err := apply(ctx, tx, id, worker.Event{Kind: worker.EventFailed, Why: why}, at); err != nil {
+			return "", err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ended_at = ?, failed = ? WHERE id = ?",
+			worker.TurnEnded, nanos(at), why, turn); err != nil {
+			return "", err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ended_at = ? WHERE worker = ? AND state = ?",
+			worker.TurnDropped, nanos(at), id, worker.TurnQueued)
 		return id, err
 	})
 }

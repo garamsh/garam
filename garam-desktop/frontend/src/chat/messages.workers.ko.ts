@@ -34,6 +34,7 @@ export const workersKo: Record<WorkerWord, string> = {
   "worker.state.stopped": "멈춤",
   "worker.state.dismissed": "거둠",
   "worker.waits.room": "메모리가 모자라 차례를 기다림",
+  "worker.waits.copying": "폴더를 복사하는 중",
   "worker.waits.usage_limit": "사용량 한도에 닿음",
   "worker.waits.usage_limit_until": "사용량 한도에 닿음, {time}에 이어서 함",
   "worker.waits.sign_in": "로그인 필요",

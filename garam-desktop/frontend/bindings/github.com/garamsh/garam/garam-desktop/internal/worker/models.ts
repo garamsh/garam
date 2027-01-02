@@ -63,6 +63,11 @@ export enum Why {
     WhyLeadStopped = "lead_stopped",
 
     /**
+     * WhyCopying is a worker whose copies are being made.
+     */
+    WhyCopying = "copying",
+
+    /**
      * Why a worker failed, where garam knows it by name.
      */
     WhyMemory = "memory",

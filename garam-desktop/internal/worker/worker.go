@@ -4,6 +4,7 @@
 package worker
 
 import (
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -35,6 +36,8 @@ const (
 	WhySignIn      Why = "sign_in"
 	WhyStopSwitch  Why = "stop_switch"
 	WhyLeadStopped Why = "lead_stopped"
+	// WhyCopying is a worker whose copies are being made.
+	WhyCopying Why = "copying"
 )
 
 // Why a worker failed, where garam knows it by name.
@@ -151,7 +154,7 @@ func Next(s Status, e Event, at time.Time) (Status, error) {
 
 func waits(why Why) bool {
 	switch why {
-	case WhyRoom, WhyUsageLimit, WhySignIn, WhyStopSwitch, WhyLeadStopped:
+	case WhyRoom, WhyUsageLimit, WhySignIn, WhyStopSwitch, WhyLeadStopped, WhyCopying:
 		return true
 	}
 	return false
@@ -261,6 +264,11 @@ type Worker struct {
 	// Left is what the check of a dismissal found in a folder that stays.
 	// It is not kept.
 	Left *Unsaved
+}
+
+// Uncopied says whether a copy of w's is still to be made.
+func (w Worker) Uncopied() bool {
+	return slices.ContainsFunc(w.Clones, func(c Clone) bool { return c.Base == "" })
 }
 
 // Check answers ErrInvalid for a worker that may not be started.

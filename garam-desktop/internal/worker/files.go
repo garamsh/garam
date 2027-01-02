@@ -107,50 +107,40 @@ type Folders interface {
 	RemoveChecked(ctx context.Context, sideBot, checked string) error
 }
 
-// furnish declares w's side Bot and makes its clones, answering them
-// with where each begins. Where one cannot be made, nothing stays.
-func (s *Service) furnish(ctx context.Context, w Worker) ([]Clone, error) {
-	if len(w.Clones) == 0 {
-		return nil, nil
-	}
-	// Kept before the daemon is asked, so that what an app that ends here
-	// leaves is removed by the next.
-	if err := s.repository.Making(ctx, w.SideBot); err != nil {
-		return nil, err
-	}
+// furnish declares w's side Bot and makes its clones, keeping where each
+// begins.
+func (s *Service) furnish(ctx context.Context, w Worker) error {
 	if err := s.daemon.Declare(ctx, w); err != nil {
-		return nil, andDiscarding(errorx.Wrap(err, "make a worker's bot"), s.discard(ctx, w.SideBot))
+		return fmt.Errorf("its bot could not be made: %w", err)
 	}
-	made := slices.Clone(w.Clones)
-	for i, c := range made {
-		base, err := s.folders.Clone(ctx, w, c)
-		if err != nil {
-			return nil, andDiscarding(errorx.Wrap(err, fmt.Sprintf("make a worker's copy of %s at %s", c.Folder, c.Branch)),
-				s.discard(ctx, w.SideBot))
+	for _, c := range w.Clones {
+		base, err := s.clone(ctx, w, c)
+		if err == nil {
+			c.Base = base
+			err = s.repository.KeepClone(ctx, w.ID, c)
 		}
-		made[i].Base = base
+		if err != nil {
+			return fmt.Errorf("its copy of %s at %s could not be made: %w", c.Folder, c.Branch, err)
+		}
 	}
-	return made, nil
+	return nil
 }
 
-// andDiscarding is err, with what failed in removing after it. It keeps
-// err's kind, which a join alone hides from a caller that reads it.
-func andDiscarding(err, discarding error) error {
-	if discarding == nil {
-		return err
+func (s *Service) clone(ctx context.Context, w Worker, c Clone) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, checkFor)
+	defer cancel()
+	base, err := s.folders.Clone(ctx, w, c)
+	if err == nil && base == "" {
+		err = errors.New("no commit was named for it")
 	}
-	return errorx.Wrap(errors.Join(err, discarding), "start a worker", errorx.KindOf(err))
+	return base, err
 }
 
-// discard removes the folder of a worker that never started, in which
-// nothing has run.
+// discard removes the folder of a worker in which nothing has run.
 func (s *Service) discard(ctx context.Context, sideBot string) error {
 	ctx, cancel := detached(ctx)
 	defer cancel()
-	if err := s.folders.Remove(ctx, sideBot); err != nil {
-		return errorx.Wrap(err, "remove what was made for a worker")
-	}
-	return s.repository.Made(ctx, sideBot)
+	return errorx.Wrap(s.folders.Remove(ctx, sideBot), "remove what was made for a worker")
 }
 
 // standing answers the worker id where its folder may still be there.
@@ -218,6 +208,9 @@ func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
 		return Taking{}, err
 	}
 	defer release()
+	if w.Uncopied() {
+		return Taking{}, errorx.Wrap(ErrState, "that worker never got its copies: there is nothing to take")
+	}
 	call, cancel := context.WithTimeout(ctx, checkFor)
 	defer cancel()
 	t, err := s.folders.Take(call, w, p)

@@ -210,10 +210,16 @@ func TestWorkers_TakeNothingFromAWorkerOfAnotherChat(t *testing.T) {
 
 func TestWorkers_SayWhichCopyCouldNotBeMade(t *testing.T) {
 	l := newLead(t)
-
 	answer := l.call("start_worker", `{"name":"a","work":"w","copies":[{"folder":"gone","branch":"main"}]}`)
+	require.False(t, answer.Failed, answer.Text)
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	require.Len(t, all, 1)
 
-	assert.True(t, answer.Failed)
+	require.Error(t, l.workers.Round(t.Context()))
+
+	answer = l.call("read_worker", `{"id":"`+all[0].ID+`"}`)
+	require.False(t, answer.Failed, answer.Text)
 	assert.Contains(t, answer.Text, "copy of gone at main")
 }
 

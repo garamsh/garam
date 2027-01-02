@@ -747,6 +747,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "shelf.off": "꺼 둠",
   "shelf.search": "어떤 일을 가르칠까요?",
   "shelf.give": "주기",
+  "shelf.wholeOrg": "{org} 전체",
   "library.title": "스킬",
   "library.new": "새 스킬",
   "library.new.write": "직접 쓰기",

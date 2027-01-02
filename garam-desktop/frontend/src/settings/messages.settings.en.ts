@@ -751,6 +751,7 @@ export const settingsEn = {
   "shelf.off": "Off",
   "shelf.search": "What should it learn?",
   "shelf.give": "Give",
+  "shelf.wholeOrg": "All of {org}",
   "library.title": "Skills",
   "library.new": "New skill",
   "library.new.write": "Write one",

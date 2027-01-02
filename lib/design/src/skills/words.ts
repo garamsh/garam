@@ -9,6 +9,7 @@ export type Word =
   | "shelf.off"
   | "shelf.search"
   | "shelf.give"
+  | "shelf.wholeOrg"
   | "library.title"
   | "library.new"
   | "library.new.write"

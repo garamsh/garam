@@ -128,7 +128,7 @@ test("each skill says where it is given", async () => {
   expect((await row("unused")).textContent).toContain(
     "Not given to anyone yet",
   );
-  expect((await row("whole")).textContent).toContain("All bots");
+  expect((await row("whole")).textContent).toContain("All of Acme");
   expect((await row("of-ops")).textContent).toContain("Ops");
   expect((await row("hidden-team")).textContent).toContain("Other teams");
   expect((await row("draft")).textContent).toContain("Not given to anyone yet");

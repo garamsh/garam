@@ -1345,6 +1345,7 @@ function Screens({ core }: { core: Core }) {
                     NEW_FRAME ? (
                       <TeamSkills
                         head={teamHead}
+                        openPage={openCowork}
                         library={core.library}
                         skills={core.skills}
                         account={person?.id}

@@ -23,7 +23,7 @@ export function SkillRow({
   action?: ReactNode;
 }) {
   return (
-    <li className="relative flex min-h-13 items-center gap-3 rounded-row px-1 py-2 has-[button]:hover:bg-muted">
+    <li className="relative flex min-h-15 items-center gap-3.5 rounded-xl px-3 py-1.5 has-[button]:hover:bg-muted">
       <span
         aria-hidden
         className="shrink-0 text-muted-foreground [&>svg]:size-4.5"
@@ -36,21 +36,21 @@ export function SkillRow({
             <button
               type="button"
               onClick={open}
-              className="min-w-0 truncate text-left text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-row focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="min-w-0 truncate text-left text-name font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {name}
             </button>
           ) : (
-            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="truncate text-name font-semibold">{name}</span>
           )}
           {mark && <span className="shrink-0 text-xs text-warn">{mark}</span>}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-sm text-muted-foreground">
           {summary}
         </span>
       </span>
       {end && (
-        <span className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
+        <span className="max-w-2/5 shrink-0 truncate text-sm text-muted-foreground">
           {end}
         </span>
       )}

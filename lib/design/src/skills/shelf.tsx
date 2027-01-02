@@ -2,7 +2,7 @@ import { GlobeIcon, GraduationCapIcon, SearchIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
-import { SettingsButton, SETTINGS_FIELD } from "../settings/frame";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
 import { STATES } from "./in-use";
@@ -11,11 +11,32 @@ import type { Skill } from "./port";
 import { SkillRow } from "./skill-row";
 import { useTargetWords } from "./target";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Heading({ title, count }: { title: string; count?: number }) {
+  return (
+    <h2 className="flex gap-1.5 pb-1.5 text-name font-bold">
+      {title}
+      {count !== undefined && (
+        <span className="font-normal text-muted-foreground tabular-nums">
+          {count}
+        </span>
+      )}
+    </h2>
+  );
+}
+
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={title} className="mt-6">
-      <h2 className="pb-1 text-sm font-semibold">{title}</h2>
-      <ul>{children}</ul>
+      <Heading title={title} count={count} />
+      <ul className="-mx-3">{children}</ul>
     </section>
   );
 }
@@ -59,12 +80,18 @@ function OrgSection({
   const place = (skill: Skill) => {
     if (!skill.on && skill.version !== undefined) return t("shelf.off");
     if (skill.version === undefined) return <Nobody />;
-    return words(skill.target);
+    return skill.target?.all
+      ? t("shelf.wholeOrg", { org: org.name })
+      : words(skill.target);
   };
   const own = new Map(referred.map((one) => [one.origin.skill, one]));
   const held = new Set(org.skills.map((skill) => skill.id));
+  const gone = referred.filter((one) => !held.has(one.origin.skill ?? ""));
   return (
-    <Section title={t("shelf.org", { org: org.name })}>
+    <Section
+      title={t("shelf.org", { org: org.name })}
+      count={org.skills.length + gone.length}
+    >
       {org.skills.map((skill) => {
         const mine = own.get(skill.id);
         return (
@@ -78,17 +105,15 @@ function OrgSection({
           />
         );
       })}
-      {referred
-        .filter((one) => !held.has(one.origin.skill ?? ""))
-        .map((one) => (
-          <SkillRow
-            key={one.id}
-            icon={<GraduationCapIcon />}
-            name={one.state ? t("library.org.skill") : one.name}
-            summary={one.state ? t(STATES[one.state]) : one.summary}
-            open={() => openOwn(one.id)}
-          />
-        ))}
+      {gone.map((one) => (
+        <SkillRow
+          key={one.id}
+          icon={<GraduationCapIcon />}
+          name={one.state ? t("library.org.skill") : one.name}
+          summary={one.state ? t(STATES[one.state]) : one.summary}
+          open={() => openOwn(one.id)}
+        />
+      ))}
     </Section>
   );
 }
@@ -139,7 +164,7 @@ export function SkillShelf({
   return (
     <>
       {!!written.length && (
-        <Section title={t("shelf.mine")}>
+        <Section title={t("shelf.mine")} count={written.length}>
           {written.map((skill) => (
             <SkillRow
               key={skill.id}
@@ -166,7 +191,7 @@ export function SkillShelf({
         ))}
       {!!open?.length && (
         <section aria-label={t("shelf.public")} className="mt-6">
-          <h2 className="pb-2 text-sm font-semibold">{t("shelf.public")}</h2>
+          <Heading title={t("shelf.public")} />
           <div className="relative">
             <SearchIcon
               aria-hidden
@@ -177,10 +202,10 @@ export function SkillShelf({
               aria-label={t("library.search")}
               placeholder={t("shelf.search")}
               onChange={(event) => setSearch(event.target.value)}
-              className={`${SETTINGS_FIELD} pl-9`}
+              className="h-11 rounded-xl border-0 bg-muted pl-10 text-name md:text-name"
             />
           </div>
-          <ul className="pt-1">
+          <ul className="-mx-3 pt-1">
             {found.map((skill) => (
               <SkillRow
                 key={skill.id}
@@ -194,9 +219,13 @@ export function SkillShelf({
                       {t("library.added")}
                     </span>
                   ) : (
-                    <SettingsButton onClick={() => give(skill)}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => give(skill)}
+                      className="h-8 rounded-row px-3 font-semibold"
+                    >
                       {t("shelf.give")}
-                    </SettingsButton>
+                    </Button>
                   )
                 }
               />

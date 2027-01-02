@@ -1,8 +1,8 @@
 -- The deletions of chats that were asked for and have not ended, so that
 -- one that was cut off is finished (ADR-0505 decision 4). It takes what
--- the chat held when it was asked for: messages up to seq upto that were
--- sent by asked_at. next_at is when it is tried again after tries that
--- failed. Times are in milliseconds.
+-- the chat held when it was asked for: messages up to seq upto, which is
+-- zero once they are gone, and cards asked by asked_at. next_at is when it
+-- is tried again after tries that failed. Times are in milliseconds.
 CREATE TABLE chat_deletions (
     chat     TEXT PRIMARY KEY,
     bot      TEXT NOT NULL,

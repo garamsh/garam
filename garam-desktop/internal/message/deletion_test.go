@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -123,7 +125,50 @@ func TestResumeDeletions_KeepsWhatWasSaidSinceItWasAskedFor(t *testing.T) {
 
 	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
 
-	assert.Equal(t, []string{"still here", "a late answer", "while it goes"}, h.bodies(t))
+	assert.Equal(t, []string{"still here", "while it goes"}, h.bodies(t))
+}
+
+// What a bot wrote in the turn of a deleted message goes with it, the
+// turn's result too.
+func TestResumeDeletions_TakesTheResultOfATurnItDeletes(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	h.deliver(t)
+	h.cutOff(t)
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "the result"))
+	require.Len(t, h.deliver(t), 1)
+
+	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
+
+	assert.Empty(t, h.said(t))
+}
+
+func TestDeleteChat_TakesWhatWasThereThoughTheClockWentBack(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.deliver(t)
+	h.later -= time.Hour
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Empty(t, h.said(t))
+}
+
+// A message's sequence is given again once the last one is gone.
+func TestResumeDeletions_KeepsWhatTookTheSequenceOfAnotherChatsMessage(t *testing.T) {
+	h := team(t)
+	h.send(t, "one")
+	_, err := h.ask(t, "noor", "the newest")
+	require.NoError(t, err)
+	h.cutOff(t)
+	_, err = h.DeleteChat(t.Context(), "noor")
+	require.NoError(t, err)
+	h.send(t, "two")
+
+	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
+
+	assert.Equal(t, []string{"two"}, h.bodies(t))
 }
 
 func TestResumeDeletions_KeepsTheDeletionUntilWhatGoesWithTheChatIsDropped(t *testing.T) {
@@ -132,12 +177,14 @@ func TestResumeDeletions_KeepsTheDeletionUntilWhatGoesWithTheChatIsDropped(t *te
 	h.cutOff(t)
 	d := dropped{err: errors.New("the cards stay")}
 	require.ErrorIs(t, h.ResumeDeletions(t.Context(), d.drop), d.err)
+	h.send(t, "anew")
 
 	d.err = nil
 	h.later += time.Minute
 	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
 
 	assert.Equal(t, []string{"mira/mira", "mira/mira"}, d.chats)
+	assert.Equal(t, []string{"anew"}, h.bodies(t), "its sequence is one the deleted had")
 	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
 	assert.Len(t, d.chats, 2)
 }

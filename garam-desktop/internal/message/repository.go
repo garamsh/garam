@@ -77,10 +77,12 @@ type Repository interface {
 	BeginDeletion(ctx context.Context, id string, at time.Time) (ChatCut, error)
 	// CutMessages answers the messages cut takes, in order.
 	CutMessages(ctx context.Context, cut ChatCut) ([]ChatMessage, error)
-	// DeleteCut deletes the messages ids with their files, tasks, tool
-	// uses and work and, in the same step, removes the name the owner did
-	// not give the chat, and the chat where nothing is left of it. It answers ErrDeletedAgain, and deletes nothing, where
-	// the deletion kept is no longer cut.
+	// DeleteCut deletes the messages ids, and what bots wrote to the owner
+	// in their turns, with their files, tasks, tool uses and work. In the
+	// same step it removes the name the owner did not give the chat, the
+	// chat where nothing is left of it, and the messages from what the
+	// deletion kept still takes. It answers ErrDeletedAgain, and deletes
+	// nothing, where the deletion kept is no longer cut.
 	DeleteCut(ctx context.Context, cut ChatCut, ids []string) error
 	// DeferDeletion keeps that finishing the chat's deletion failed, to be
 	// tried again at next.

@@ -131,7 +131,7 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 		{"the card dropped", func() error { return cards.Drop(ctx, "c1") }, []string{"card c1 gone"}},
 		{"a task deleted by itself", func() error { return exec("DELETE FROM tasks") }, []string{"work m1 gone"}},
 		{"messages deleted", func() error { return deleteSaid(ctx, r, "nobody", "m1", "m2") },
-			[]string{"message m1 gone", "message m2 gone", "message r1"}},
+			[]string{"message m1 gone", "message m2 gone", "message r1 gone"}},
 	}
 	var last int64
 	for _, step := range steps {

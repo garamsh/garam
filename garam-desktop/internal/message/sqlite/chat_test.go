@@ -87,31 +87,20 @@ func deleteSaid(ctx context.Context, r *messagesqlite.Repository, chat string, i
 	return r.DeleteCut(ctx, cut, ids)
 }
 
-// A deletion takes what was there when it was asked for: by its place, for
-// what the clock calls older, and by the clock, for what took the place of
-// a deleted message.
-func TestRepository_CutMessagesHoldsBothBoundsOfTheDeletion(t *testing.T) {
-	db, r := openHub(t)
+// A deletion takes what was there when it was asked for, whatever the
+// clock calls it.
+func TestRepository_CutMessagesTakesWhatWasThereWhenAskedFor(t *testing.T) {
+	_, r := openHub(t)
 	ctx := t.Context()
 	require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), ""))
-	_, err := db.ExecContext(ctx, "UPDATE messages SET sent_at = 1000")
+	cut, err := r.BeginDeletion(ctx, "mira", time.UnixMilli(1))
 	require.NoError(t, err)
-	before, err := r.BeginDeletion(ctx, "mira", time.UnixMilli(999))
-	require.NoError(t, err)
-	after, err := r.BeginDeletion(ctx, "noa", time.UnixMilli(5000))
-	require.NoError(t, err)
-	after.Chat = "mira"
 	require.NoError(t, r.Add(ctx, chat("m2", "owner", "mira"), ""))
-	_, err = db.ExecContext(ctx, "UPDATE messages SET sent_at = 1000")
-	require.NoError(t, err)
 
-	early, err := r.CutMessages(ctx, before)
-	require.NoError(t, err)
-	late, err := r.CutMessages(ctx, after)
-	require.NoError(t, err)
+	said, err := r.CutMessages(ctx, cut)
 
-	assert.Empty(t, early, "sent after the asking")
-	assert.Equal(t, []message.ChatMessage{{ID: "m1"}}, late, "added after the asking")
+	require.NoError(t, err)
+	assert.Equal(t, []message.ChatMessage{{ID: "m1"}}, said)
 }
 
 // The name drawn from the deleted words goes also where the chat stays.

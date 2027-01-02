@@ -115,12 +115,13 @@ type ChatMessage struct {
 }
 
 // ChatCut is a deletion of a chat that was asked for and has not ended. It
-// takes what the chat held when it was asked for, and nothing said later.
+// takes what the chat held when it was asked for and what bots answer to
+// that, and nothing else said later.
 type ChatCut struct {
 	Chat string
 	Bot  string
-	// AskedAt and UpTo are the bounds of what it takes: the messages up to
-	// the sequence UpTo that were sent by AskedAt.
+	// UpTo bounds the messages it takes by their sequence, zero once they
+	// are gone, and AskedAt bounds the cards.
 	AskedAt time.Time
 	UpTo    int64
 	// Tries counts the times finishing it failed, and NextAt is when it is

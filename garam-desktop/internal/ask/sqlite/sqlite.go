@@ -173,7 +173,8 @@ func (r *Repository) Delete(ctx context.Context, bot string) error {
 	return nil
 }
 
-// DeleteChat implements ask.Repository.
+// DeleteChat implements ask.Repository. The bound is by the PC's clock:
+// cards have no number that only grows.
 func (r *Repository) DeleteChat(ctx context.Context, chat string, until time.Time) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE chat = ? AND deferred = 0 AND asked_at <= ?",
 		chat, until.UnixMilli()); err != nil {

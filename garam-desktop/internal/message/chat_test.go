@@ -104,7 +104,11 @@ func TestDeleteChat_KeepsWhatIsSaidMeanwhileAndGivesTheBotNothingOfItMeanwhile(t
 	require.NoError(t, err)
 	_, given := h.inputs.Load(late.ID)
 	assert.False(t, given, "a bot whose chat is being deleted is given nothing")
-	assert.Equal(t, []string{"meanwhile", "a late answer"}, h.bodies(t), "what was said after the asking stays")
+	assert.Equal(t, []string{"meanwhile"}, h.bodies(t), "what answers a deleted message goes with it")
+	_, err = h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "mira", Recipient: participant.OwnerID, Body: "a later answer", Task: first.ID,
+	})
+	require.ErrorIs(t, err, message.ErrNoTask)
 	h.deliver(t)
 	_, given = h.inputs.Load(late.ID)
 	assert.True(t, given, "and is given once the deletion is over")

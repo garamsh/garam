@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -166,17 +167,19 @@ func (r *Repository) EndChatTasks(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// deleteMessages deletes the messages ids with their files, tasks, tool
-// uses and work, with what before and after run in the same transaction.
-// What points at a message from outside the chat stays and points at
-// nothing.
-func (r *Repository) deleteMessages(ctx context.Context, ids []string, before, after func(*sql.Tx) error) error {
-	list, err := json.Marshal(ids)
-	if err != nil {
-		return fmt.Errorf("delete the chat's messages: %w", err)
-	}
-	err = r.write(ctx, func(tx *sql.Tx) error {
-		if err := before(tx); err != nil {
+// deleteMessages deletes the messages of answers with their files, tasks,
+// tool uses and work, and runs after in the same transaction. What points
+// at a message from outside the chat stays and points at nothing.
+func (r *Repository) deleteMessages(
+	ctx context.Context, of func(*sql.Tx) ([]string, error), after func(*sql.Tx) error,
+) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		ids, err := of(tx)
+		if err != nil {
+			return err
+		}
+		list, err := json.Marshal(ids)
+		if err != nil {
 			return err
 		}
 		// A message may answer one deleted after it, so every reference is
@@ -227,13 +230,20 @@ func (r *Repository) BeginDeletion(ctx context.Context, id string, at time.Time)
 		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", id); err != nil {
 			return err
 		}
+		// The last of the chat's own: a later message gets a higher number
+		// as long as that one is there, and DeleteCut drops the bound with
+		// it.
+		var upto int64
+		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(m.seq), 0) FROM messages m WHERE "+inChat,
+			participant.OwnerID, id).Scan(&upto); err != nil {
+			return err
+		}
 		var err error
 		cut, err = scanCut(tx.QueryRowContext(ctx,
 			"INSERT INTO chat_deletions (chat, bot, asked_at, upto) "+
-				"VALUES (?1, COALESCE((SELECT bot FROM chats WHERE id = ?1), ?1), ?2, "+
-				"COALESCE((SELECT MAX(seq) FROM messages), 0)) "+
+				"VALUES (?1, COALESCE((SELECT bot FROM chats WHERE id = ?1), ?1), ?2, ?3) "+
 				"ON CONFLICT (chat) DO UPDATE SET asked_at = excluded.asked_at, upto = excluded.upto, "+
-				"tries = 0, next_at = 0 RETURNING "+cutColumns, id, at.UnixMilli()))
+				"tries = 0, next_at = 0 RETURNING "+cutColumns, id, at.UnixMilli(), upto))
 		return err
 	})
 	if err != nil {
@@ -259,32 +269,61 @@ func scanCut(row interface{ Scan(...any) error }) (message.ChatCut, error) {
 
 // CutMessages implements message.Repository.
 func (r *Repository) CutMessages(ctx context.Context, cut message.ChatCut) ([]message.ChatMessage, error) {
-	return r.chatMessages(ctx, " AND m.seq <= ?3 AND m.sent_at <= ?4",
-		participant.OwnerID, cut.Chat, cut.UpTo, cut.AskedAt.UnixMilli())
+	return r.chatMessages(ctx, " AND m.seq <= ?3", participant.OwnerID, cut.Chat, cut.UpTo)
 }
 
 // DeleteCut implements message.Repository.
 func (r *Repository) DeleteCut(ctx context.Context, cut message.ChatCut, ids []string) error {
-	return r.deleteMessages(ctx, ids, func(tx *sql.Tx) error {
+	return r.deleteMessages(ctx, func(tx *sql.Tx) ([]string, error) {
 		var kept bool
 		if err := tx.QueryRowContext(ctx,
 			"SELECT EXISTS (SELECT 1 FROM chat_deletions WHERE chat = ? AND asked_at = ? AND upto = ?)",
 			cut.Chat, cut.AskedAt.UnixMilli(), cut.UpTo).Scan(&kept); err != nil {
-			return err
+			return nil, err
 		}
 		if !kept {
-			return message.ErrDeletedAgain
+			return nil, message.ErrDeletedAgain
 		}
-		return nil
+		answers, err := answersTo(ctx, tx, ids)
+		return append(slices.Clone(ids), answers...), err
 	}, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
 			"UPDATE chats SET name = '', named_by = '' WHERE id = ? AND named_by <> 'owner'", cut.Chat); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx,
-			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", cut.Chat)
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", cut.Chat); err != nil {
+			return err
+		}
+		// The messages are gone, and their numbers may be given again.
+		_, err := tx.ExecContext(ctx, "UPDATE chat_deletions SET upto = 0 WHERE chat = ?", cut.Chat)
 		return err
 	})
+}
+
+// answersTo are what bots wrote to the owner in the turns of the messages
+// ids: what they chatted there, and the turns' results.
+func answersTo(ctx context.Context, tx *sql.Tx, ids []string) (answers []string, err error) {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx,
+		"SELECT message FROM turn_chats WHERE task IN (SELECT value FROM json_each(?1)) "+
+			"UNION SELECT id FROM messages WHERE result = 1 AND sender <> ?2 "+
+			"AND replied_to IN (SELECT value FROM json_each(?1))", string(list), participant.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		answers = append(answers, id)
+	}
+	return answers, rows.Err()
 }
 
 // DeferDeletion implements message.Repository.

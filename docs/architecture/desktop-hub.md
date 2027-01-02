@@ -1861,8 +1861,9 @@ of it for a further chat, and the hub refuses to begin one.
 
 Deleting a bot with its conversations deletes every chat of it, and
 keeping them archives every one. A deletion takes what the chat held
-when it was asked for: what is said in it after that, by anyone, stays,
-and begins a new record at the engine. The hub keeps the deletion until
+when it was asked for, and what bots write in the turns of those
+messages, however late. What else is said in it after that stays and
+begins a new record at the engine. The hub keeps the deletion until
 the chat's messages, cards and held sends are gone. One that was cut off
 is always finished, within the same bounds, and one that then fails is
 tried again after waits that grow. What the finished one left at the

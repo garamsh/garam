@@ -183,6 +183,11 @@ class _ConversationState extends State<Conversation> {
             SendLine() => SendLineView(
               pc: widget.chat.pc,
               onOpen: widget.onAllow,
+              // Where it is pressed to allow, it leaves the line of a
+              // work above all of its reach.
+              lift: previous is WorkLine && widget.onAllow != null
+                  ? WorkMeasures.reachBelow
+                  : 0,
               gapAbove: switch (previous) {
                 // A reply and the line of a work hold their own room.
                 WorkLine() when widget.onAllow == null =>

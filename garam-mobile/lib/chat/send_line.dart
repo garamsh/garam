@@ -14,6 +14,7 @@ class SendLineView extends StatelessWidget {
     required this.pc,
     required this.onOpen,
     required this.gapAbove,
+    this.lift = 0,
   });
 
   /// The PC to answer on, named where this phone cannot.
@@ -24,6 +25,10 @@ class SendLineView extends StatelessWidget {
 
   /// The room over it, which is no part of what is pressed.
   final double gapAbove;
+
+  /// How far over the middle of what is pressed the line is drawn,
+  /// where the line of a work above reaches into its place.
+  final double lift;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +44,10 @@ class SendLineView extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(SendLineMeasures.text.size) *
         SendLineMeasures.text.height;
     return Padding(
-      padding: EdgeInsets.only(top: gapAbove, bottom: ConversationMeasures.gap),
+      padding: EdgeInsets.only(
+        top: gapAbove + lift,
+        bottom: ConversationMeasures.gap - lift,
+      ),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Semantics(
@@ -50,56 +58,59 @@ class SendLineView extends StatelessWidget {
           label: [asked, ?where].join(', '),
           child: InkWell(
             onTap: onOpen,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: SendLineMeasures.height,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: where == null
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                spacing: SendLineMeasures.gap,
-                children: [
-                  SizedBox(
-                    height: where == null ? SendLineMeasures.icon : first,
-                    child: Center(
-                      widthFactor: 1,
-                      child: Line(
-                        LineIcon.question,
-                        size: SendLineMeasures.icon,
-                        color: palette.warn,
+            child: Transform.translate(
+              offset: Offset(0, -lift),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SendLineMeasures.height,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: where == null
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  spacing: SendLineMeasures.gap,
+                  children: [
+                    SizedBox(
+                      height: where == null ? SendLineMeasures.icon : first,
+                      child: Center(
+                        widthFactor: 1,
+                        child: Line(
+                          LineIcon.question,
+                          size: SendLineMeasures.icon,
+                          color: palette.warn,
+                        ),
                       ),
                     ),
-                  ),
-                  Flexible(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          asked,
-                          style: SendLineMeasures.text.style(
-                            palette.foreground,
-                          ),
-                        ),
-                        if (where != null)
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            where,
-                            style: SendLineMeasures.under.style(
-                              palette.mutedForeground,
+                            asked,
+                            style: SendLineMeasures.text.style(
+                              palette.foreground,
                             ),
                           ),
-                      ],
+                          if (where != null)
+                            Text(
+                              where,
+                              style: SendLineMeasures.under.style(
+                                palette.mutedForeground,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (onOpen != null)
-                    Line(
-                      LineIcon.chevronForward,
-                      size: SendLineMeasures.chevron,
-                      color: palette.mutedForeground,
-                    ),
-                ],
+                    if (onOpen != null)
+                      Line(
+                        LineIcon.chevronForward,
+                        size: SendLineMeasures.chevron,
+                        color: palette.mutedForeground,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

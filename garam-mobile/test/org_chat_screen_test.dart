@@ -106,6 +106,59 @@ void main() {
     expect(find.text('배포 봇'), findsOneWidget);
   }, variant: TargetPlatformVariant.mobile());
 
+  testWidgets('organization rows come late and move no row read', (
+    tester,
+  ) async {
+    usePhone(tester);
+    ChatSummary chat(String id, DateTime at) => ChatSummary(
+      id: id,
+      botName: id,
+      look: const BotLook(BotColor.teal),
+      state: BotState.idle,
+      space: const Personal(),
+      latest: const LatestMessage(''),
+      at: at,
+    );
+    final scroll = ScrollController();
+    Widget list(ChatList? chats, OrgChatList? theirs) => appOn(
+      Scaffold(
+        body: ChatListScreen(
+          chats: chats,
+          organizations: theirs,
+          scroll: scroll,
+          now: () => demoNow,
+          onOpen: (_) {},
+          onOpenOrganization: (_) {},
+        ),
+      ),
+    );
+    final mine = HostChats([
+      for (var i = 0; i < 30; i++)
+        chat('pc$i', demoNow.subtract(Duration(days: 1, minutes: i))),
+    ]);
+    // Newer than every row of the PC, and one organization unread.
+    final theirs = OrgChatList([chat('org', demoNow)], unread: ['대한']);
+
+    await tester.pumpWidget(list(null, theirs));
+    expect(find.byType(ChatRow), findsNothing);
+
+    await tester.pumpWidget(list(mine, null));
+    scroll.jumpTo(300);
+    await tester.pump();
+    final before = tester.getRect(find.text('pc8'));
+
+    await tester.pumpWidget(list(mine, theirs));
+
+    expect(tester.getRect(find.text('pc8')), before);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    expect(find.text('org'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('org')).dy,
+      greaterThan(tester.getTopLeft(find.text('pc29')).dy),
+    );
+  });
+
   testWidgets('what could not be read is said over an empty list', (
     tester,
   ) async {

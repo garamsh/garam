@@ -45,16 +45,13 @@ class ChatListScreen extends StatelessWidget {
       HostChats(:final chats) => chats,
       _ => const <ChatSummary>[],
     };
-    // Each list is in its own order already, and they are joined by
-    // time.
-    final rows = <(ChatSummary, bool)>[for (final chat in mine) (chat, false)];
-    for (final chat in theirs) {
-      final at = chat.at;
-      final before = at == null
-          ? -1
-          : rows.indexWhere((row) => row.$1.at?.isBefore(at) ?? true);
-      rows.insert(before < 0 ? rows.length : before, (chat, true));
-    }
+    // The PC's rows keep their places: garam's come under them, however
+    // late, and only once the PC's are there.
+    final rows = <(ChatSummary, bool)>[
+      for (final chat in mine) (chat, false),
+      if (chats != null)
+        for (final chat in theirs) (chat, true),
+    ];
     final unread = organizations?.unread ?? const <String>[];
     final gap = switch (organizations) {
       OrgChatList(unreached: true) => words.orgChatsUnreadAll,
@@ -67,8 +64,8 @@ class ChatListScreen extends StatelessWidget {
         ScreenHeader(words.titleChats),
         if (differs) ListDiffers(onRelink: onRelink),
         Expanded(
-          // What was not read scrolls with the rows, however long its
-          // names are.
+          // What was not read ends the rows, and scrolls with them
+          // however long its names are.
           child: rows.isNotEmpty
               ? ListView.builder(
                   controller: scroll,
@@ -77,9 +74,10 @@ class ChatListScreen extends StatelessWidget {
                   ),
                   itemCount: rows.length + (gap == null ? 0 : 1),
                   itemBuilder: (context, index) {
-                    if (gap != null && index == 0) return Notice(gap);
-                    final (chat, organization) =
-                        rows[gap == null ? index : index - 1];
+                    if (gap != null && index == rows.length) {
+                      return Notice(gap);
+                    }
+                    final (chat, organization) = rows[index];
                     return ChatRow(
                       chat,
                       key: ValueKey((organization, chat.id)),

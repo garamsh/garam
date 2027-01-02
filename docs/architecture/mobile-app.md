@@ -36,7 +36,8 @@ again. It links to no PC, and says so on Home and Chat.
   it shares no store, notification or memory with a PC's chats: its words
   are held in memory only, while watched; what is still being sent is
   dropped before anything is read in another session. Each organization is asked on its own, and a
-  row or a message of one is never taken from another's answer. The list
+  row or a message of one is never taken from another's answer. Their
+  rows stand under the PC's, so that a late one moves no row. The list
   is read again every 30 seconds and the open chat every 2, only while
   the app is in front, and nothing is marked read behind it. The app lock
   drops an open chat's content. A chat the person may no longer read

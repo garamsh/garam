@@ -124,6 +124,14 @@ func (t localTarget) Close() error {
 	return errors.Join(t.HandedTo(time.Time{}), t.Browser.Close())
 }
 
+// The daemon's browsers are held to their turn: one that did not satisfy these would show and open anything.
+var (
+	_ screen.Showing = heldTarget{}
+	_ screen.Handed  = heldTarget{}
+	_ screen.Showing = localTarget{}
+	_ screen.Handed  = localTarget{}
+)
+
 // turnHeld holds a browser target to its Bot's turn folder (MSG-20).
 type turnHeld struct{ turns string }
 

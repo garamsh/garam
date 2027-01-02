@@ -10,8 +10,9 @@ import (
 	"time"
 )
 
-// A person who holds the Bot's browser opens GitHub in it whatever the turn is (interface 12's MSG-20): what
-// they open is theirs, and no task's. The turn folder says while they do, to the browser's proxy alone.
+// A person who holds the Bot's browser and puts an input to it opens GitHub in it whatever the turn is
+// (interface 12's MSG-20): what they open is theirs, and no task's. The turn folder says while they do, to the
+// browser's proxy alone.
 
 // personFile is the file of a turn folder that says a person holds the Bot's browser.
 const personFile = "person.json"
@@ -21,6 +22,13 @@ type personHold struct {
 	Hold  string    `json:"hold"`
 	Until time.Time `json:"until"`
 }
+
+// A hold with more than keptLeft still to run is not written again, and one that says it runs longer than
+// longestHold from now is no hold: the clock was turned back since it was written.
+const (
+	keptLeft    = 45 * time.Second
+	longestHold = 2 * time.Minute
+)
 
 // HoldForPerson keeps in the turn folder dir that a person holds the Bot's browser until until, and with a zero
 // until that they hold it no more. A hold that is renewed before it ends keeps the connections opened in it.
@@ -36,11 +44,14 @@ func HoldForPerson(dir string, until time.Time) error {
 
 		return nil
 	}
-	name := heldByPerson(dir)
-	if name == "" {
-		name = rand.Text()
+	hold, held := readHold(dir)
+	if held && min(time.Until(hold.Until), time.Until(until)) > keptLeft {
+		return nil
 	}
-	raw, err := json.Marshal(personHold{Hold: name, Until: until})
+	if !held {
+		hold.Hold = rand.Text()
+	}
+	raw, err := json.Marshal(personHold{Hold: hold.Hold, Until: until})
 	if err != nil {
 		return err
 	}
@@ -48,20 +59,45 @@ func HoldForPerson(dir string, until time.Time) error {
 		return err
 	}
 
-	return writeSynced(path, raw)
+	return writeRenamed(path, raw)
 }
 
-// heldByPerson is the name of the hold a person has now by the turn folder dir, empty where they have none or
-// it cannot be read.
-func heldByPerson(dir string) string {
+// writeRenamed puts data at path, whole, and does not wait for the disk: a hold does not outlive the machine.
+func writeRenamed(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(file.Name()) }()
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+
+	return os.Rename(file.Name(), path)
+}
+
+// readHold is the hold a person has now by the turn folder dir, and whether they have one that can be read.
+func readHold(dir string) (personHold, bool) {
 	raw, err := os.ReadFile(filepath.Join(dir, personFile))
 	if err != nil {
-		return ""
+		return personHold{}, false
 	}
 	var hold personHold
-	if json.Unmarshal(raw, &hold) != nil || !time.Now().Before(hold.Until) {
-		return ""
+	if json.Unmarshal(raw, &hold) != nil {
+		return personHold{}, false
 	}
+	left := time.Until(hold.Until)
+	if left <= 0 || left > longestHold {
+		return personHold{}, false
+	}
+
+	return hold, true
+}
+
+// heldByPerson is the name of the hold a person has now, empty where they have none.
+func heldByPerson(dir string) string {
+	hold, _ := readHold(dir)
 
 	return hold.Hold
 }

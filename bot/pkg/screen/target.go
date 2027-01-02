@@ -86,6 +86,9 @@ type Handed interface {
 
 // Showing is a Target that holds what its pages show to what the Bot's task may be shown.
 type Showing interface {
+	// Drawn are the hosts of the documents tab shows now: its own and those of the frames in it. An address it
+	// is on the way to is not one of them. It fails for a tab it does not find.
+	Drawn(ctx context.Context, tab string) ([]string, error)
 	// Shows is asked before the Bot is answered what a page of host shows, and fails where it is not to be.
 	Shows(host string) error
 }

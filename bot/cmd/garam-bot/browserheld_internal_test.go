@@ -180,3 +180,20 @@ func TestHeldTarget_IsOutdatedByANewerProgramOrBuild(t *testing.T) {
 	version = was + "-next"
 	assert.True(t, target.Outdated())
 }
+
+// A browser the daemon runs itself is told of a person at it too, and its end ends the hold.
+func TestLocalTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testing.T) {
+	_, start := heldBrowsers(t)
+	held := start("1.0.0.1")
+	client, err := screen.NewBrowser(t.Context(), held, held.Hosts())
+	require.NoError(t, err)
+	turns := t.TempDir()
+	target := localTarget{Browser: client, turnHeld: turnHeld{turns}}
+	file := filepath.Join(turns, "person.json")
+
+	require.NoError(t, target.HandedTo(time.Now().Add(time.Minute)))
+	require.FileExists(t, file)
+	assert.Error(t, target.Shows("github.com"), "no task has a turn")
+	require.NoError(t, target.Close())
+	assert.NoFileExists(t, file)
+}

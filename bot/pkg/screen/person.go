@@ -46,7 +46,8 @@ func (m *Manager) renewLocked(kind string) {
 	}
 }
 
-// handLocked tells the running target of kind until when the person holds it, where it is one that is told.
+// handLocked tells the running target of kind until when the person holds it, where it is one that is told. A
+// person who has put no input to it is told of as none: one who watches or stops the Bot opens nothing.
 // m.mu is held.
 func (m *Manager) handLocked(kind string) {
 	r, ok := m.running[kind]
@@ -57,7 +58,11 @@ func (m *Manager) handLocked(kind string) {
 	if !ok {
 		return
 	}
-	if err := t.HandedTo(m.held[kind]); err != nil {
+	var until time.Time
+	if m.opened[kind] {
+		until = m.held[kind]
+	}
+	if err := t.HandedTo(until); err != nil {
 		m.log.Warn("a target was not told who holds it", "target", kind, "error", err)
 	}
 }
@@ -140,11 +145,6 @@ func (m *Manager) Hold(ctx context.Context, kind string) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	// Told once the Bot's call has ended, so that none of it passes as the person's.
-	m.mu.Lock()
-	m.handLocked(kind)
-	m.mu.Unlock()
-
 	return nil
 }
 
@@ -232,11 +232,26 @@ func (m *Manager) Do(ctx context.Context, kind string, in Input) error {
 	}
 	m.mu.Lock()
 	held := m.heldLocked(kind)
-	m.renewLocked(kind)
 	m.mu.Unlock()
 	if !held {
 		return ErrNotHeld
 	}
+	// The input waits for the Bot's call to end, so that none of it passes as the person's.
+	select {
+	case r.sem <- struct{}{}:
+		<-r.sem
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	m.mu.Lock()
+	if !m.heldLocked(kind) {
+		m.mu.Unlock()
+		return ErrNotHeld
+	}
+	m.opened[kind] = true
+	m.renewLocked(kind)
+	m.mu.Unlock()
+	m.keep(ctx, kind, r)
 	tab, err := m.tab(ctx, r, "")
 	if err != nil {
 		return err

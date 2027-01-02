@@ -1401,42 +1401,40 @@ final taskTexts = <(String, double, int, int)>[
   ('stage', 14, 600, _foreground),
 ];
 
-// A task's question opened (phone-open-ask and phone-open-answered of the
-// inbox drawings), iPhone alone. The "open the task" button is not built,
-// there being no screen it could open. Neither is the question's second
-// line, which a TaskQuestion does not have, so what is under it stands
-// 30.8 higher than drawn.
+// A task's question opened, iPhone alone: the header of phone-open-ask of
+// the inbox drawings, and under it the one question card, placed as
+// card.css of the card drawings sets it.
 const questionIos = <Drawn>[
   ('header', 0, 47, 500, 64),
   ('back', 4, 56.5, 44, 44),
   ('face', 48, 56.5, 44, 44),
   ('name', 104, 57, null, 23),
   ('org', 129, 79.5, null, 21),
-  ('question', 16, 133, null, 29.7),
-  ('first', 16, 180.7, 229, 48),
-  ('second', 255, 180.7, 229, 48),
-  ('box', 16, 238.7, 468, 50),
-  ('first document', 16, 312.7, 468, 52),
-  ('second document', 16, 364.7, 468, 52),
-  ('document icon', 16, 329.7, 19, 19),
+  ('card', 20, 133, 460, 291.8),
+  ('question', 41, 156, null, 27.2),
+  ('first document', 41, 184.2, 418, 44),
+  ('second document', 41, 228.2, 418, 44),
+  ('document icon', 41, 197.7, 17, 17),
+  ('first', 41, 292.2, 418, 51.8),
+  ('second', 41, 352, 418, 51.8),
+  ('box', 20, 438.8, 460, 50),
 ];
 
 const answeredIos = <Drawn>[
-  ('check', 16, 184, 19, 19),
-  ('said', 44, 180.7, null, 25.5),
-  ('by', 107.4, 182.2, null, 22.5),
-  ('first document', 16, 230.2, 468, 52),
+  ('card', 20, 133, 460, 112.7),
+  ('check', 41, 183.3, 17, 17),
+  ('said', 66, 180.3, null, 24.7),
+  ('by', 66, 204.9, null, 21.8),
 ];
 
 final questionTexts = <(String, double, int, int)>[
   ('name', 17, 650, _foreground),
   ('org', 14, 400, _muted),
-  ('question', 22, 680, _foreground),
+  ('question', 20, 700, _foreground),
 ];
 
 final answeredTexts = <(String, double, int, int)>[
-  ('said', 17, 600, _foreground),
-  ('by', 15, 400, _muted),
+  ('said', 17, 650, _foreground),
 ];
 
 // A new list of devices (b-start-over and b-start-over-done).
@@ -1870,21 +1868,19 @@ const openTaskIos = <Drawn>[
   ('requester face', 104, 267.7, 26, 26),
   ('due label', 16, 313.1, null, 23.25),
   ('text', 16, 371.7, null, 49.6),
-  ('card', 16, 441.3, 468, 235.6),
-  ('asker face', 31, 455.3, 26, 26),
-  ('asker name', 66, 455.9, null, 24.8),
-  ('question', 31, 488.3, null, 49.6),
-  ('first button', 31, 551.9, 214, 48),
-  ('second button', 255, 551.9, 214, 48),
-  ('answer box', 31, 609.9, 438, 50),
-  ('link button', 398.5, 696.9, 85.5, 44),
-  ('first document', 16, 748.9, 468, 52),
-  ('second document', 16, 800.9, 468, 52),
-  ('first face', 16, 924.9, 32, 32),
-  ('first words', 60, 958.9, null, 24),
-  ('second face', 16, 1004.9, 32, 32),
-  ('second words', 60, 1038.9, null, 24),
-  ('box', 16, 1084.9, 468, 50),
+  ('card', 16, 441.3, 468, 230),
+  ('question', 37, 464.3, null, 54.4),
+  ('first button', 37, 538.7, 426, 51.8),
+  ('second button', 37, 598.5, 426, 51.8),
+  ('answer box', 16, 685.3, 468, 50),
+  ('link button', 398.5, 755.3, 85.5, 44),
+  ('first document', 16, 807.3, 468, 52),
+  ('second document', 16, 859.3, 468, 52),
+  ('first face', 16, 983.3, 32, 32),
+  ('first words', 60, 1017.3, null, 24),
+  ('second face', 16, 1063.3, 32, 32),
+  ('second words', 60, 1097.3, null, 24),
+  ('box', 16, 1143.3, 468, 50),
 ];
 
 final openTaskTexts = <(String, double, int, int)>[
@@ -1892,8 +1888,6 @@ final openTaskTexts = <(String, double, int, int)>[
   ('status label', 15.5, 400, _muted),
   ('status', 15.5, 650, _foreground),
   ('assignee', 15.5, 400, _foreground),
-  ('asker name', 16.5, 600, _foreground),
-  ('asker time', 13.5, 400, _muted),
   ('text', 16, 400, _foreground),
 ];
 
@@ -1948,7 +1942,7 @@ const withdrawAskIos = <Drawn>[
   ('no', 20, 748, 170, 54),
   ('yes', 200, 748, 170, 54),
 ];
-const withdrawIos = <Drawn>[('button', 31, null, 102.4, 44)];
+const withdrawIos = <Drawn>[('button', 16, null, 102.4, 44)];
 const myCommentIos = <Drawn>[
   ('face', 16, 672.5, 32, 32),
   ('more', 342, 662.5, 44, 44),
@@ -1982,15 +1976,16 @@ const cardIos = <Drawn>[
   ('back', 4, 56.5, 44, 44),
   ('face', 48, 56.5, 44, 44),
   ('name', 104, 57, null, 23),
-  ('question', 16, 133, null, 29.7),
-  ('first', 16, 180.7, 174, 48),
-  ('second', 200, 180.7, 174, 48),
-  ('box', 16, 238.7, 358, 50),
+  ('card', 20, 133, 350, 202.8),
+  ('question', 41, 156, null, 27.2),
+  ('first', 41, 203.2, 308, 51.8),
+  ('second', 41, 263, 308, 51.8),
+  ('box', 20, 349.8, 350, 50),
 ];
 final cardTexts = <(String, double, int, int)>[
   ('name', 17, 650, _foreground),
   ('org', 14, 400, _muted),
-  ('question', 22, 680, _foreground),
+  ('question', 20, 700, _foreground),
 ];
 
 // An organization's mail (7-가).

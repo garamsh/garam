@@ -107,23 +107,21 @@ void main() {
     expect(cards.sent, [('words', '전화로')]);
   });
 
-  testWidgets('a long or third choice takes a line of its own', (tester) async {
-    await _show(tester, _card());
-    double top(String words) => tester.getTopLeft(find.text(words)).dy;
-    expect(top('문자로'), top('메일로'));
-    await tester.pumpWidget(const SizedBox());
+  testWidgets('each choice takes a line of its own, its note under it', (
+    tester,
+  ) async {
     await _show(
       tester,
       _card(
         choices: const [
           CardChoice('0', '가', note: '덧붙인 말'),
           CardChoice('1', '나'),
-          CardChoice('2', '다'),
         ],
       ),
     );
-    expect(top('나'), greaterThan(top('가')));
-    expect(find.text('덧붙인 말'), findsOneWidget);
+    double top(String words) => tester.getTopLeft(find.text(words)).dy;
+    expect(top('덧붙인 말'), greaterThan(top('가')));
+    expect(top('나'), greaterThan(top('덧붙인 말')));
   });
 
   testWidgets('what a phone cannot answer says where, with no button', (

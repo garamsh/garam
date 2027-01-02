@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../design/answer_box.dart';
 import '../design/ask_heading.dart';
 import '../design/choice_buttons.dart';
-import '../design/icons.dart';
+import '../design/drawn.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
+import '../design/question_card.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'task_list_screen.dart';
@@ -94,54 +95,24 @@ class _QuestionScreenState extends State<QuestionScreen> {
   );
 
   Widget _body(BuildContext context, TaskQuestion question) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
+    final side = cardSide(context);
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        QuestionMeasures.side,
+        side,
         QuestionMeasures.top,
-        QuestionMeasures.side,
+        side,
         QuestionMeasures.bottom + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            question.text,
-            style: QuestionMeasures.text.style(palette.foreground),
-          ),
-        ),
-        if (question.outside) ...[
-          const SizedBox(height: QuestionMeasures.outsideTop),
-          Text(
-            words.questionOutside,
-            style: QuestionMeasures.outside.style(palette.mutedForeground),
-          ),
-        ],
-        const SizedBox(height: QuestionMeasures.answerTop),
-        if (question.answered case final answered?)
-          QuestionAnswered(answered, now: widget.now)
-        else if (question.withdrawn)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              words.questionWithdrawn,
-              style: QuestionMeasures.answered.style(palette.mutedForeground),
-            ),
-          )
-        else if (question.yours)
+        TaskQuestionCard(
+          question,
           // A new question starts with an empty box.
-          QuestionAnswer(
-            question,
-            key: ValueKey(question.id),
-            tasks: widget.tasks,
-            task: widget.task,
-          ),
-        if (question.documents.isNotEmpty) ...[
-          const SizedBox(height: QuestionMeasures.documentsTop),
-          for (final title in question.documents) _Document(title),
-          Divider(height: 1, thickness: 1, color: palette.border),
-        ],
+          key: ValueKey(question.id),
+          tasks: widget.tasks,
+          task: widget.task,
+          now: widget.now,
+          documents: question.documents,
+        ),
       ],
     );
   }
@@ -184,24 +155,36 @@ class _Unread extends StatelessWidget {
   }
 }
 
-/// The buttons a question came with, and a box for other words.
-class QuestionAnswer extends StatefulWidget {
-  const QuestionAnswer(
+/// A task's question as its card, with a box for other words under it
+/// while the reader may answer.
+class TaskQuestionCard extends StatefulWidget {
+  const TaskQuestionCard(
     this.question, {
     super.key,
     required this.tasks,
     required this.task,
+    required this.now,
+    this.documents = const [],
+    this.withdraw,
   });
 
   final TaskQuestion question;
   final TasksPort tasks;
   final TaskKey task;
+  final DateTime Function() now;
+
+  /// The documents named in the card, where the screen lists them nowhere
+  /// else.
+  final List<String> documents;
+
+  /// Takes the question back, shown under one the reader asked.
+  final Widget? withdraw;
 
   @override
-  State<QuestionAnswer> createState() => _QuestionAnswerState();
+  State<TaskQuestionCard> createState() => _TaskQuestionCardState();
 }
 
-class _QuestionAnswerState extends State<QuestionAnswer>
+class _TaskQuestionCardState extends State<TaskQuestionCard>
     with AutomaticKeepAliveClientMixin {
   final _words = TextEditingController();
 
@@ -209,6 +192,9 @@ class _QuestionAnswerState extends State<QuestionAnswer>
   @override
   bool get wantKeepAlive => _words.text.isNotEmpty || _sending;
   var _sending = false;
+
+  /// The button whose answer is on its way.
+  int? _pressed;
 
   /// What is said under the box where an answer did not go.
   String? _problem;
@@ -223,6 +209,7 @@ class _QuestionAnswerState extends State<QuestionAnswer>
     if (_sending) return;
     setState(() {
       _sending = true;
+      _pressed = button;
       _problem = null;
     });
     try {
@@ -253,46 +240,68 @@ class _QuestionAnswerState extends State<QuestionAnswer>
         setState(() => _problem = Words.of(context).answerFailed);
       }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _pressed = null;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final words = Words.of(context);
     final palette = paletteOf(context);
+    final question = widget.question;
+    final answered = question.answered;
+    final open = answered == null && !question.withdrawn && question.yours;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ButtonMeasures.gap,
       children: [
-        if (widget.question.buttons.isNotEmpty)
-          ChoiceButtons(
-            [
-              for (final (index, button) in widget.question.buttons.indexed)
+        QuestionCard(
+          question.text,
+          under: [
+            if (question.outside)
+              Text(
+                words.questionOutside,
+                style: CardMeasures.under.style(palette.cardSecond),
+              ),
+          ],
+          documents: answered == null && !question.withdrawn
+              ? widget.documents
+              : const [],
+          options: [
+            if (open)
+              for (final button in question.buttons)
                 (
-                  label: button.label,
-                  primary: button.kind == ButtonKind.primary,
-                  onPressed: _sending ? null : () => _send(button: index),
+                  title: button.label,
+                  result: button.note,
+                  warns: button.kind == ButtonKind.danger,
                 ),
-            ],
-            warned: {
-              for (final (index, button) in widget.question.buttons.indexed)
-                if (button.kind == ButtonKind.danger) index,
-            },
-          ),
-        for (final button in widget.question.buttons)
-          if (button.note case final note?)
-            Text(
-              '${button.label} · $note',
-              style: QuestionMeasures.answeredBy.style(palette.mutedForeground),
-            ),
-        AnswerBox(
-          controller: _words,
-          enabled: !_sending,
-          onChanged: updateKeepAlive,
-          onSend: (said) => _send(words: said),
+          ],
+          onPick: _sending ? null : (index) => _send(button: index),
+          sending: _pressed,
+          said: answered?.said,
+          saidBy: answered == null
+              ? null
+              : '${answered.by}, '
+                    '${taskTime(answered.at, widget.now(), words)}',
+          note: question.withdrawn ? words.questionWithdrawn : null,
+          closed: question.withdrawn,
         ),
-        if (_problem case final problem?)
+        if (open) ...[
+          const SizedBox(height: QuestionMeasures.boxTop),
+          AnswerBox(
+            controller: _words,
+            enabled: !_sending,
+            onChanged: updateKeepAlive,
+            onSend: (said) => _send(words: said),
+          ),
+        ],
+        if (_problem case final problem?) ...[
+          const SizedBox(height: ButtonMeasures.gap),
           Semantics(
             liveRegion: true,
             child: Text(
@@ -300,85 +309,21 @@ class _QuestionAnswerState extends State<QuestionAnswer>
               style: QuestionMeasures.answeredBy.style(palette.danger),
             ),
           ),
+        ],
+        if (widget.withdraw case final withdraw?
+            when answered == null &&
+                !question.withdrawn &&
+                !question.yours) ...[
+          const SizedBox(height: QuestionMeasures.boxTop),
+          Align(alignment: AlignmentDirectional.centerStart, child: withdraw),
+        ],
       ],
     );
   }
 }
 
-class QuestionAnswered extends StatelessWidget {
-  const QuestionAnswered(this.answered, {super.key, required this.now});
-
-  final TaskAnswered answered;
-  final DateTime Function() now;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Row(
-        children: [
-          Line(
-            LineIcon.check,
-            size: QuestionMeasures.answeredIcon,
-            color: palette.ok,
-          ),
-          const SizedBox(width: QuestionMeasures.answeredGap),
-          Expanded(
-            child: Wrap(
-              spacing: QuestionMeasures.answeredGap,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  answered.said,
-                  style: QuestionMeasures.answered.style(palette.foreground),
-                ),
-                Text(
-                  '${answered.by}, ${taskTime(answered.at, now(), words)}',
-                  style: QuestionMeasures.answeredBy.style(
-                    palette.mutedForeground,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Document extends StatelessWidget {
-  const _Document(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return Container(
-      constraints: const BoxConstraints(minHeight: QuestionMeasures.document),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.border)),
-      ),
-      child: Row(
-        children: [
-          Line(
-            LineIcon.document,
-            size: QuestionMeasures.documentIcon,
-            color: palette.mutedForeground,
-          ),
-          const SizedBox(width: QuestionMeasures.documentGap),
-          Expanded(
-            child: Text(
-              title,
-              style: QuestionMeasures.documentTitle.style(palette.foreground),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// How far a card stands from the screen's sides.
+double cardSide(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) >= ButtonMeasures.stackFrom
+    ? CardMeasures.largeSide
+    : Places.screenSide;

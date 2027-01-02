@@ -24,7 +24,6 @@ import '../l10n/app_localizations.dart';
 import 'edit_task_screen.dart';
 import 'question_screen.dart';
 import 'share_sheet.dart';
-import 'task_list_screen.dart' show taskTime;
 import 'task_sheet_rows.dart';
 import 'task_sheets.dart';
 import 'task_start.dart';
@@ -858,90 +857,25 @@ class _TaskScreenState extends State<TaskScreen> {
     );
   }
 
-  Widget _card(OpenTask task, TaskQuestion question, Words words) {
-    final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
-    final answer = switch (question) {
-      TaskQuestion(:final answered?) => QuestionAnswered(
-        answered,
-        now: widget.now,
-      ),
-      TaskQuestion(withdrawn: true) => Text(
-        words.questionWithdrawn,
-        style: QuestionMeasures.answered.style(muted),
-      ),
-      TaskQuestion(yours: true) => QuestionAnswer(
-        question,
-        key: ValueKey(question.id),
-        tasks: widget.tasks,
-        task: widget.task,
-      ),
-      TaskQuestion(withdrawal: _?) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: HeadButton(
-          words.withdraw,
-          side: TaskScreenMeasures.withdrawSide,
-          scaler: MediaQuery.textScalerOf(context),
-          onPressed: _busy ? null : () => _withdraw(task, question),
-        ),
-      ),
-      _ => null,
-    };
-    return Container(
-      margin: const EdgeInsets.only(top: TaskScreenMeasures.cardTop),
-      padding: const EdgeInsets.fromLTRB(
-        TaskScreenMeasures.cardSide,
-        TaskScreenMeasures.cardTopPad,
-        TaskScreenMeasures.cardSide,
-        TaskScreenMeasures.cardBottom,
-      ),
-      decoration: BoxDecoration(
-        border: Border.all(color: palette.border),
-        borderRadius: BorderRadius.circular(TaskScreenMeasures.cardRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MergeSemantics(
-            child: Row(
-              spacing: TaskScreenMeasures.valueGap,
-              children: [
-                TaskFace(question.by, size: TaskScreenMeasures.face),
-                Expanded(
-                  child: Text(
-                    question.by.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TaskScreenMeasures.asker.style(palette.foreground),
-                  ),
-                ),
-                Text(
-                  taskTime(question.at, widget.now(), words),
-                  style: CommentMeasures.time.style(muted),
-                ),
-              ],
+  Widget _card(OpenTask task, TaskQuestion question, Words words) => Padding(
+    padding: const EdgeInsets.only(top: TaskScreenMeasures.cardTop),
+    child: TaskQuestionCard(
+      question,
+      key: ValueKey(question.id),
+      tasks: widget.tasks,
+      task: widget.task,
+      now: widget.now,
+      documents: question.documents,
+      withdraw: question.withdrawal == null
+          ? null
+          : HeadButton(
+              words.withdraw,
+              side: TaskScreenMeasures.withdrawSide,
+              scaler: MediaQuery.textScalerOf(context),
+              onPressed: _busy ? null : () => _withdraw(task, question),
             ),
-          ),
-          const SizedBox(height: TaskScreenMeasures.cardText),
-          Text(
-            question.text,
-            style: TaskScreenMeasures.text.style(palette.foreground),
-          ),
-          if (question.outside) ...[
-            const SizedBox(height: QuestionMeasures.outsideTop),
-            Text(
-              words.questionOutside,
-              style: QuestionMeasures.outside.style(muted),
-            ),
-          ],
-          if (answer != null) ...[
-            const SizedBox(height: TaskScreenMeasures.answerTop),
-            answer,
-          ],
-        ],
-      ),
-    );
-  }
+    ),
+  );
 
   Widget _document(OpenTask task, TaskLinked document, Words words) {
     final palette = paletteOf(context);

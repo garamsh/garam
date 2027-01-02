@@ -184,7 +184,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    expect(find.text('drop · for good'), findsOneWidget);
+    expect(find.text('for good'), findsOneWidget);
     final palette = paletteOf(tester.element(find.text('drop')));
     expect(tester.widget<Text>(find.text('drop')).style?.color, palette.danger);
     expect(

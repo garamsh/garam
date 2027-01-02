@@ -588,15 +588,20 @@ again. It links to no PC, and says so on Home and Chat.
   page alone and keeps everyone else's role and reach; where the task
   has since left them, nothing is shared.
 - **A question a notification or Home opens has a screen of its own**:
-  the buttons it came with, each by its kind and with its note, a box
-  for other words, what it was answered with once it has an answer, the
-  titles of the linked documents, which open nothing there, and a way
-  to the whole task. Where
+  the buttons it came with, each with its note and one that takes
+  something away by its kind, a box for other words, while it is open
+  the titles of the linked documents, which open nothing there, and a
+  way to the whole task. Where
   words from outside the organization are in the question, or that
   cannot be told, a line says so; a question that cannot be read is
   asked for again. The port answers as `answerTaskQuestion` takes it,
   one button's place or words, and names a task by its organization and
   ID.
+- **A question is one card wherever the phone asks it**
+  (`lib/design/question_card.dart`): a bot's card, a question opened and
+  a task's screen. Each choice takes a line of its own and a press is
+  the answer; once answered, or taken back, the card shrinks to the
+  question and what was answered.
 - **A task is made on a screen of its own** as `createTask` takes it, by
   a person who has an organization and into one of theirs; a personal
   task is a PC's record and the phone cannot make one. Only the title

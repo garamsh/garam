@@ -2,7 +2,7 @@
 /// stylesheet does not hold.
 library;
 
-import 'dart:ui';
+import 'package:flutter/painting.dart';
 
 import 'tokens.g.dart';
 
@@ -20,6 +20,37 @@ extension DrawnColours on Palette {
 
   /// The dot of what is switched off.
   Color get off => Color(_dark ? 0xff85888e : 0xff8a8d93);
+
+  /// The question card: its fill, edge and shadow, which the dark theme
+  /// has none of.
+  Color get cardFill => Color(_dark ? 0xff191b1e : 0xffffffff);
+  Color get cardEdge => Color(_dark ? 0x1cffffff : 0x12141c2b);
+  List<BoxShadow> get cardShadow => _dark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x14141c2b),
+            offset: Offset(0, 14),
+            blurRadius: 36,
+          ),
+          BoxShadow(
+            color: Color(0x0a141c2b),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ];
+
+  /// A card's words under its question, and an option's under its name.
+  Color get cardSecond => Color(_dark ? 0xffb9bcc2 : 0xff4b4f57);
+  Color get optionSecond => Color(_dark ? 0xffa9acb2 : 0xff565a62);
+  Color get option => Color(_dark ? 0xff25272b : 0xfff5f6f8);
+  Color get optionPressed => Color(_dark ? 0xff2e3035 : 0xffeceef1);
+
+  /// A card's chevron and document icon.
+  Color get cardMark => Color(_dark ? 0xff85888e : 0xff8a8d93);
+
+  /// The check of an answered card.
+  Color get chosenMark => Color(_dark ? 0xff7ba3ff : 0xff2f5fd6);
 
   /// A see-through surface, and what it is filled with where it is solid.
   Color get glass => Color(_dark ? 0xd12a2c30 : 0xc7ffffff);

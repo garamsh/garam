@@ -21,6 +21,22 @@ export const inboxEn = {
   "inbox.row.export_downloaded": "Downloaded the company data",
   "inbox.row.export_failed": "The company data could not be prepared",
   "inbox.row.company": "Something changed in the organization’s data or access",
+  "inbox.row.email_domain_asked": "Someone asks to connect a domain for email",
+  "inbox.row.email_domain_stopped":
+    "Email on a domain stopped. Check its records",
+  "inbox.row.email_domain_ended": "A domain is no longer connected for email",
+  "inbox.row.email_domain_mx_gone":
+    "Email no longer arrives on a domain. A record is gone",
+  "inbox.row.email_stopped":
+    "garam stopped the organization’s email from going out",
+  "inbox.row.email_reported":
+    "An email of the organization was reported as spam",
+  "inbox.row.email_unowned": "A bot’s email is left with nobody to read it",
+  "inbox.row.email_responsible_changed":
+    "Who answers for a bot’s email changed",
+  "inbox.row.email_reader_added": "Someone was added to read a bot’s email",
+  "inbox.row.email_unreadable": "An email came that could not be read",
+  "inbox.row.email_notice": "Something changed about a bot’s email",
   "inbox.companyData": "Company data",
   "inbox.row.applications": "Seat applications",
   "inbox.row.handled": "Handled",

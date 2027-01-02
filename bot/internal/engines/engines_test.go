@@ -262,7 +262,7 @@ func TestInstallRefuses(t *testing.T) {
 			p := plain(m)
 			delete(m.files, "/f")
 			return []engines.Piece{p}
-		}, engines.ReasonNetwork},
+		}, engines.ReasonRefused},
 		"one bad piece of several": {func(m *maker, _ *testing.T) []engines.Piece {
 			p := m.piece("/second", []byte("more"), engines.Piece{Unpack: engines.UnpackFile, To: "more"})
 			m.files["/second"] = []byte("evil")
@@ -850,5 +850,18 @@ func TestARecordOfAnotherShapeStillRuns(t *testing.T) {
 	}
 	if held := install(t, sut); held.Version != "2.0" {
 		t.Fatalf("Installed after an update = %+v", held)
+	}
+}
+
+// An address that was not reached is told from one that answered and
+// gave no file.
+func TestReason_TellsARefusalFromNoAnswer(t *testing.T) {
+	for err, want := range map[error]string{
+		pinfetch.ErrFetch:   engines.ReasonNetwork,
+		pinfetch.ErrRefused: engines.ReasonRefused,
+	} {
+		if got := engines.Reason(err); got != want {
+			t.Errorf("Reason(%v) = %q, want %q", err, got, want)
+		}
 	}
 }

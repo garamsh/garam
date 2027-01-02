@@ -1,0 +1,23 @@
+# MICA's chart values for a k3s node, with the sockets a body's containers reach the gateway by.
+gateway:
+  containerSockets:
+    enabled: true
+node:
+  # The cluster's Pod and Service ranges are closed to a workspace and a body, but for the model and
+  # the tool proxy, each where an EgressPolicy names it.
+  egressForbidden: [10.42.0.0/16, 10.43.0.0/16]
+  egressInternal: [fake.peers.svc:443, garam-tool-proxy.tool-proxy.svc:443]
+  kubelet:
+    kubeconfig: /var/lib/rancher/k3s/agent/kubelet.kubeconfig
+    pkiDir: /var/lib/rancher/k3s/agent
+  containerdRunDir: /run/k3s/containerd
+  devices:
+    enabled: true
+    sharedMemoryBytes: 1073741824
+  handlers:
+    mica-light:
+      config:
+        registry: {ca_file: /var/lib/mica/registry-ca.crt}
+    mica-computer:
+      config:
+        registry: {ca_file: /var/lib/mica/registry-ca.crt}

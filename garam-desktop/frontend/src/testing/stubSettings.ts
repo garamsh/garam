@@ -66,6 +66,8 @@ const engine = (
   hosts,
   models,
   keylessKnown: false,
+  fetched: false,
+  unfetchable: false,
 });
 
 // What the core's catalog holds on a PC with Claude Code and Codex.
@@ -106,6 +108,9 @@ export const stubSettings: Pick<
   | "readBot"
   | "updateBot"
   | "engines"
+  | "engineFetches"
+  | "fetchEngine"
+  | "stopFetchingEngine"
   | "setEngine"
   | "setModel"
   | "changePending"
@@ -128,6 +133,9 @@ export const stubSettings: Pick<
   changePending: async () => false,
   cancelChange: async () => {},
   engines: async () => catalog,
+  engineFetches: async () => [],
+  fetchEngine: async () => {},
+  stopFetchingEngine: async () => {},
   setEngine: async () => {},
   setModel: async () => {},
   readBot: async () => botSettings(),

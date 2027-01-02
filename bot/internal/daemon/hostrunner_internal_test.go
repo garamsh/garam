@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
@@ -43,6 +44,26 @@ func childRunner(t *testing.T, body string, workspaces []WorkspaceProvider) (*ho
 	})
 	require.NoError(t, err)
 	return runner.(*hostRunner), ready
+}
+
+func TestNewHostRunner_ClosesTheTurnsOfEndedMessages_MSG20(t *testing.T) {
+	_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
+	giveKeptFromGitHub(t, svc)
+	require.NoError(t, svc.(*service).EndGitHubNotHeld("ada", "kept"))
+	name, _, err := HomeName(svc, "ada", false)
+	require.NoError(t, err)
+	keeper := &turnProvider{Provider: workspacefake.New(workspace.Capabilities{}), running: "kept"}
+	dir := t.TempDir()
+
+	runner, err := NewHostRunner(svc, HostRunnerOptions{
+		Executable: "/bin/true", Dir: filepath.Join(dir, "host"), InboxDir: filepath.Join(dir, "inbox"),
+		Output: io.Discard, Logger: slog.New(slog.DiscardHandler),
+		Workspaces: []WorkspaceProvider{{Name: name, Provider: keeper, Images: map[string]string{}}},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = runner.(*hostRunner).listener.Close() })
+
+	assert.Len(t, keeper.ended, 1)
 }
 
 // run runs the runner until the answered stop, which returns once the runner has.

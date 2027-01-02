@@ -432,9 +432,9 @@ decided.
 **Messages to one person or bot**
 ([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
 The Inbox's new message offers whom the server says the person may write
-to, in every organization, and beside them the bots of this PC that are
-in no organization; a name typed is looked for on the server. Against a
-garam without the routes, and signed out, the PC's bots alone are
+to, in every organization, and beside them the bots of this PC whose
+seat it does not list; a name typed is looked for on the server. Against
+a garam without the routes, and signed out, the PC's bots alone are
 offered. A row of a conversation opens the messages of it, answered in a
 box of several lines, and one longer than what is read at once offers
 its older messages. A send carries a request ID that stays while the
@@ -1290,9 +1290,13 @@ for the PC, and draws no choice while one kind is all there is.
   what is there, and turns no bot's isolation off
   ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
   Codex is one engine of four files, with the program it runs tools in,
-  codex-acp and the Node that runs it. The unit in garam's Linux does not
-  name the folder yet, and the app has no screen for it. A Linux PC keeps the engines the
-  person installs.
+  codex-acp and the Node that runs it. The unit in the Linux of a Mac
+  names the folder, on its work disk, and the app offers an engine from
+  where one is lacked. The app draws the maker, license and terms the
+  daemon's list gives. Where the daemon does not answer, reading the
+  engines fails and the screen asks again, rather than counting them all
+  as lacked; where it is of an earlier release, the screen says to update
+  garam. A Linux PC keeps the engines the person installs.
 
 ## Where a bot lives
 

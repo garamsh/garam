@@ -1994,6 +1994,30 @@ cannot be taken back.
   and its lead is told. Garam is asked to begin a worker's run without
   holding back a stop.
 
+## GitHub
+
+**Decided, not built**, for a personal bot on a PC
+([ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)).
+
+- **garam has its own tools for GitHub,** on the repositories the owner
+  picked, by the owner's sign-in, which enters no turn: reading, writing,
+  and fetching and pushing branches.
+- **A text is given only where all who wrote or edited it may write to
+  the repository.** A CI log is given only for a run that such people
+  began, of the repository's own code. What was read so bears a narrow
+  mark, which is the mark of outside words beside anything else.
+- **Heavy writes** are merging, approving, starting a workflow and
+  releasing. Each repository has a switch for merging and approving, one
+  for workflows and one for releases, off at first. Off, the owner is
+  asked and a worker is refused.
+- **The shell of a turn the owner did not ask for reaches no GitHub,** a
+  worker's among them. The owner's own turn reaches it and bears the mark
+  from then on.
+- **The daemon's proxy holds this** and says which turn reached GitHub,
+  by interface 12 ([bot's security](../../bot/docs/architecture/security.md)).
+- **A bot whose shell is not held so** is given no wake by a review and no
+  tool that reads what people wrote.
+
 ## Products
 
 A product belongs to one organization and is kept by the platform, not
@@ -2957,6 +2981,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
+  — accepted, not built: a bot's GitHub tools, and the shell of a turn
+  its owner did not ask for
 - [ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
   — accepted, not built: a bot's chats and workers as works apart
 - [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)

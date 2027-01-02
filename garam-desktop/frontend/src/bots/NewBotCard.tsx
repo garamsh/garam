@@ -298,6 +298,7 @@ export function NewBotCard({
   const account = (
     <>
       <NewBotEngine
+        port={core}
         catalog={catalog}
         engine={engine}
         apart={inWorkspace}

@@ -76,6 +76,15 @@ const (
 	// NotEnded is a Linux that may hold what was revoked and did not end.
 	// Ending it is tried again meanwhile.
 	NotEnded Reason = "notEnded"
+	// What stands between a Windows PC and garam's Linux (ADR-0477
+	// decision 45).
+	VirtualizationOff Reason = "virtualizationOff"
+	Forbidden         Reason = "forbidden"
+	WSLMissing        Reason = "wslMissing"
+	WSLOld            Reason = "wslOld"
+	Restart           Reason = "restart"
+	// WSLFailed is anything else that WSL said of itself.
+	WSLFailed Reason = "wslFailed"
 )
 
 // Status is garam's Linux as it is now.
@@ -157,6 +166,9 @@ type Setup struct {
 	Files   Files
 	// OldMac says whether this macOS is below the oldest that is served.
 	OldMac func() bool
+	// Check says whether WSL lets a Windows PC set it up (Unready), and is
+	// nil on a Mac.
+	Check func(context.Context) error
 	// Free is the room that is free where the disks are.
 	Free func() (int64, error)
 	Log  *slog.Logger
@@ -237,6 +249,11 @@ var errOldMac = errors.New("this macOS is older than the oldest that is served")
 func (s *Setup) setUp(ctx context.Context) error {
 	if s.OldMac() {
 		return errOldMac
+	}
+	if s.Check != nil {
+		if err := s.Check(ctx); err != nil {
+			return err
+		}
 	}
 	_, looked := s.Systems.Look(ctx)
 	if looked == nil || errors.Is(looked, update.ErrPartly) {
@@ -399,7 +416,10 @@ func (s *Setup) notReady(ctx context.Context) Status {
 
 // reasonOf is the Reason of a set-up that ended with err.
 func reasonOf(err error) Reason {
+	var unready unready
 	switch {
+	case errors.As(err, &unready):
+		return unready.reason
 	case errors.Is(err, errOldMac):
 		return OldMac
 	case errors.Is(err, update.ErrSpace):

@@ -126,6 +126,21 @@ export enum Reason {
      * Ending it is tried again meanwhile.
      */
     NotEnded = "notEnded",
+
+    /**
+     * What stands between a Windows PC and garam's Linux (ADR-0477
+     * decision 45).
+     */
+    VirtualizationOff = "virtualizationOff",
+    Forbidden = "forbidden",
+    WSLMissing = "wslMissing",
+    WSLOld = "wslOld",
+    Restart = "restart",
+
+    /**
+     * WSLFailed is anything else that WSL said of itself.
+     */
+    WSLFailed = "wslFailed",
 };
 
 /**

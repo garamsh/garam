@@ -26,6 +26,17 @@ func holderPath() (string, error) {
 	return filepath.Join(filepath.Dir(self), holderName), nil
 }
 
+// HasHolder says whether the holder's program lies beside the app's, which
+// a release that has it not runs no bot by.
+func HasHolder() bool {
+	path, err := holderPath()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(path)
+	return err == nil
+}
+
 // OpenHolder starts the holder's program, which goes on after the app.
 func OpenHolder(ctx context.Context) error {
 	path, err := holderPath()

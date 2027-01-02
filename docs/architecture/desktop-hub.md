@@ -1987,8 +1987,14 @@ waits while any worker's secrets cannot be taken back.
   writes. An approval and the other heavy writes are not made at all.
 - **A CI run is run again** only where a pull request began it, or a push
   to a branch other than the default one. Any run is cancelled.
-- **A fetch marks its turn** with the mark of outside words, until the
-  narrow mark is built.
+- **A read or a fetch marks its turn** with the narrow mark of that
+  repository. A turn whose only outside words are of one repository makes
+  the ordinary writes to it: an issue, a comment, a review, a pull
+  request, a push to a branch of the bot's own and a CI run run again.
+  Such a turn may set a wait, and the wake it brings keeps the mark.
+  For a forced push, another repository and every send outside these
+  tools it is the mark of outside words
+  ([ADR-0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)).
 - **A push passes no protection.** To a branch that is there it goes only
   where GitHub shows no protection of the branch and no rule but one that
   keeps it from deletion or a forced push; a new branch only where no such
@@ -2962,6 +2968,8 @@ signs.
 - [ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
   — accepted, not built: a bot's GitHub tools, and the shell of a turn
   its owner did not ask for
+- [ADR-0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)
+  — accepted, not built: a turn marked by one repository's writers writes it
 - [ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
   — accepted, not built: a bot's chats and workers as works apart
 - [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)

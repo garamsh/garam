@@ -46,7 +46,7 @@ var writeRights = map[turnKind]string{
 
 const (
 	noSandboxWrite = "A bot with no sandbox does not write GitHub. Tell your owner what you would write."
-	markedWrite    = "This turn has read words from outside, so your owner has to confirm a GitHub write, " +
+	markedWrite    = "This turn has read words from outside, so your owner has to confirm this GitHub write, " +
 		"and garam cannot ask them that yet. Tell your owner what you would write."
 	unnamedWrite = "This automation does not name the tool among those it allows. Tell your owner what " +
 		"you would write."
@@ -58,40 +58,59 @@ func notWritten(why string) error {
 	return errorx.New(errorx.KindPermissionDenied, "Nothing was written. "+why)
 }
 
-// mayWriteGitHub is why c's write of GitHub is not made, nil for one that
-// is. What cannot be judged is not made.
-func (s *service) mayWriteGitHub(ctx context.Context, c Call) error {
+// mayWriteGitHub is why c's write of the repository is not made, nil for
+// one that is, and for one made on a narrow mark (ADR-0510) GitHub's
+// number of the repository, else zero. What cannot be judged is not made.
+func (s *service) mayWriteGitHub(ctx context.Context, c Call, repository string, forced bool) (int64, error) {
 	open, err := s.open(ctx, c)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if open {
-		return notWritten(noSandboxWrite)
+		return 0, notWritten(noSandboxWrite)
 	}
 	kind, err := s.turnKind(ctx, c)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if why := writeRights[kind]; why != "" {
-		return notWritten(why)
+		return 0, notWritten(why)
 	}
 	if kind == automationTurn {
 		// An automation that allows every tool chose none of these.
 		named, err := s.namedByAutomation(ctx, c)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if !named {
-			return notWritten(unnamedWrite)
+			return 0, notWritten(unnamedWrite)
 		}
 	}
-	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if err := s.mayUseGitHub(ctx, c); err != nil {
+		return 0, err
+	}
+	// The marks are read last, right before the write.
+	said, err := s.messages.TurnBearing(ctx, c.Bot, c.Task)
+	if err != nil || !said.Marks.Outside() {
+		return 0, err
+	}
+	if !said.Narrow() || forced {
+		return 0, notWritten(markedWrite)
+	}
+	// By GitHub's number, which stays with a repository where its name
+	// passes to another.
+	id, err := s.writes.Identify(ctx, c.Bot, repository)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if marks.Outside() {
-		return notWritten(markedWrite)
+	if id != said.Writers {
+		return 0, notWritten(markedWrite)
 	}
+	return id, nil
+}
+
+// mayUseGitHub is why c may not write by the connector, nil where it may.
+func (s *service) mayUseGitHub(ctx context.Context, c Call) error {
 	connector, err := s.writes.Connector(ctx, c.Bot)
 	if err != nil {
 		return err

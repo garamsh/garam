@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
-	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // The tools that write GitHub, and the fetch and push (ADR-0506).
@@ -67,13 +66,14 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
 	}
-	if err := s.mayWriteGitHub(ctx, c); err != nil {
+	narrow, err := s.mayWriteGitHub(ctx, c, a.Repository, a.Replaces != "")
+	if err != nil {
 		return failed(err.Error())
 	}
-	var (
-		made any
-		err  error
-	)
+	if narrow != 0 {
+		ctx = githubread.Of(ctx, narrow)
+	}
+	var made any
 	switch c.Name {
 	case WritePullRequest:
 		made, err = s.writes.WritePull(ctx, c.Bot, githubread.PullWrite{
@@ -101,14 +101,14 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 	case PushBranch:
 		made, err = s.writes.Push(ctx, c.Bot, githubread.Push{
 			Repository: a.Repository, Folder: a.Folder, Branch: a.Branch,
-			Commit: a.Commit, Replaces: a.Replaces,
+			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow != 0,
 		})
 	}
 	return githubAnswer(made, err)
 }
 
-// fetchBranches is a read: what comes was written outside, so the turn is
-// marked before the fetch.
+// fetchBranches is a read of the repository's writers, so the turn is
+// marked narrowly before the fetch.
 func (s *service) fetchBranches(ctx context.Context, c Call) Answer {
 	if s.writes == nil {
 		return failed(fmt.Sprintf("the hub does not serve %q", c.Name))
@@ -117,9 +117,14 @@ func (s *service) fetchBranches(ctx context.Context, c Call) Answer {
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
 	}
-	if err := s.tookMarked(ctx, c, message.MarkOutside, false); err != nil {
+	repository, err := s.writes.Identify(ctx, c.Bot, a.Repository)
+	if err != nil {
 		return failed(err.Error())
 	}
+	if err := s.tookWriters(ctx, c, repository); err != nil {
+		return failed(err.Error())
+	}
+	ctx = githubread.Of(ctx, repository)
 	return githubAnswer(s.writes.Fetch(ctx, c.Bot, githubread.Fetch{
 		Repository: a.Repository, Folder: a.Folder, Branches: a.Branches,
 	}))

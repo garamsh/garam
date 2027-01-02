@@ -81,6 +81,8 @@ type EndedWorker struct {
 	StartedBy string
 	Beginner  Beginner
 	Marks     Marks
+	// Writers narrows the mark of outside words among Marks.
+	Writers int64
 	// Isolation is how the lead's isolation stood as the worker started.
 	Isolation string
 	How       WorkerEnd
@@ -118,6 +120,8 @@ type endedOf struct {
 	EndedWorker
 	start Message
 	marks Marks
+	// writers narrows the mark of outside words among marks.
+	writers int64
 }
 
 // workerTells is the one rule of which worker reaches its lead (ADR-0505
@@ -162,14 +166,15 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner) {
 		return of, toldNothing, nil
 	}
-	took, err := s.repository.TurnMarks(ctx, e.Bot, of.StartedBy)
+	took, err := s.repository.TurnBearing(ctx, e.Bot, of.StartedBy)
 	if errors.Is(err, ErrNoTask) {
 		return of, toldNothing, nil
 	}
 	if err != nil {
 		return of, toldNothing, err
 	}
-	of.marks = of.Marks | took
+	said := Bearing{of.Marks, of.Writers}.And(took)
+	of.marks, of.writers = said.Marks, said.Writers
 	if of.marks.Away() && s.keptHere != nil {
 		// It would be given no such turn.
 		if kept, err := s.keptHere(ctx, e.Bot); err != nil || kept {
@@ -270,11 +275,11 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 	deepest := named[0]
 	by := &WokeWorkers{From: named[0].StartedBy}
 	said := make([]string, len(named))
-	marks := Marks(0)
+	var all Bearing
 	for i, of := range named {
 		by.Ended = append(by.Ended, WokeWorker{ID: of.event.Worker, Name: OneLine(of.Name), Turn: of.event.Ref, How: of.How})
 		said[i] = by.Ended[i].line()
-		marks |= of.marks
+		all = all.And(Bearing{of.marks, of.writers})
 		if of.start.Depth > deepest.start.Depth {
 			deepest = of
 		}
@@ -282,7 +287,8 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 	by.TheirMark = len(named) == 1 && named[0].Marks.Outside()
 	m := s.message(KindChat, participant.OwnerID, bot, "[From garam, not the owner] "+strings.Join(said, " "), "")
 	m.Chain, m.Depth = deepest.start.Chain, deepest.start.Depth
-	m.ByItself, m.Wake, m.Marks, m.Beginner = true, true, marks, named[0].Beginner
+	m.ByItself, m.Wake, m.Beginner = true, true, named[0].Beginner
+	m.Marks, m.Writers = all.Marks, all.Writers
 	m.Woke = &Woke{Names: []string{}, Workers: by}
 	switch m.Beginner.Kind {
 	case BeginnerAutomation:
@@ -331,7 +337,7 @@ func (s *service) stillByWorkers(ctx context.Context, task Task, events []WakeEv
 			return false, err
 		}
 		if told == toldNow {
-			holds = holds && of.marks&^task.Message.Marks == 0
+			holds = holds && Bearing{task.Message.Marks, task.Message.Writers}.Covers(Bearing{of.marks, of.writers})
 			continue
 		}
 		holds = false
@@ -363,7 +369,7 @@ func (s *service) workersContent(ctx context.Context, m Message, by *WokeWorkers
 			return "", errorx.Wrap(err, "read what a worker said")
 		}
 		// The wake is judged anew with the next pass.
-		if of.Marks&^m.Marks != 0 {
+		if !(Bearing{m.Marks, m.Writers}).Covers(Bearing{of.Marks, of.Writers}) {
 			return "", fmt.Errorf("%w: a worker was marked as its wake began", ErrUnreachable)
 		}
 		ended[i] = of

@@ -26,5 +26,8 @@ func TestTools_ReachNeitherTheAskersNorThePress(t *testing.T) {
 		"GivenWork", "AskersOf", "PressedFor",
 		// The message of the turn in hand, which a write of GitHub's is judged by.
 		"InHandOf",
+		// The mark of what a repository's writers wrote, which is put on
+		// and read by the reads and writes of GitHub.
+		"MarkWriters", "TurnBearing",
 	}, reached)
 }

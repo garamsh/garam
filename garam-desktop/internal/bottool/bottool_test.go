@@ -35,6 +35,8 @@ type messages struct {
 	work bool
 	// turns are the turns marked, by bot and task, and items what was.
 	turns, items map[string]message.Marks
+	// writers narrows the mark of outside words of a turn.
+	writers map[string]int64
 	// markFails is what keeping an item's mark answers.
 	markFails error
 	// turnFails is what keeping a turn's mark answers.
@@ -119,7 +121,36 @@ func (m *messages) MarkTurn(_ context.Context, bot, task string, marks message.M
 		m.turns = map[string]message.Marks{}
 	}
 	m.turns[bot+"/"+task] |= marks
+	if marks.Outside() {
+		delete(m.writers, bot+"/"+task)
+	}
 	return nil
+}
+
+func (m *messages) MarkWriters(_ context.Context, bot, task string, repository int64) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	if m.turnFails != nil {
+		return m.turnFails
+	}
+	if m.turns == nil {
+		m.turns = map[string]message.Marks{}
+	}
+	if m.writers == nil {
+		m.writers = map[string]int64{}
+	}
+	key := bot + "/" + task
+	if m.turns[key].Outside() && m.writers[key] != repository {
+		repository = 0
+	}
+	m.writers[key], m.turns[key] = repository, m.turns[key]|message.MarkOutside
+	return nil
+}
+
+func (m *messages) TurnBearing(_ context.Context, bot, task string) (message.Bearing, error) {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	return message.Bearing{Marks: m.turns[bot+"/"+task], Writers: m.writers[bot+"/"+task]}, nil
 }
 
 func (m *messages) TurnMarked(_ context.Context, bot, task string) (message.Marks, error) {

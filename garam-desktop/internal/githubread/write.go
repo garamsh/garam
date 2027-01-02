@@ -22,6 +22,9 @@ import (
 type Writes interface {
 	// Connector answers the GitHub connector bot may call now.
 	Connector(ctx context.Context, bot string) (string, error)
+	// Identify answers GitHub's number of the repository the owner
+	// picked by that name, for a bot given the connector.
+	Identify(ctx context.Context, bot, repository string) (int64, error)
 	// WritePull makes a pull request, or changes the one of w.Number.
 	WritePull(ctx context.Context, bot string, w PullWrite) (Written, error)
 	// WriteIssue makes an issue, or changes the one of w.Number.
@@ -36,6 +39,18 @@ type Writes interface {
 	Fetch(ctx context.Context, bot string, f Fetch) (Fetched, error)
 	// Push sends a branch of a folder of the bot's home.
 	Push(ctx context.Context, bot string, p Push) (Pushed, error)
+}
+
+type seenKey struct{}
+
+// Of has what is asked with the context reach only the repository of
+// GitHub's number id, the one Identify answered.
+func Of(ctx context.Context, id int64) context.Context { return context.WithValue(ctx, seenKey{}, id) }
+
+// Seen is the number Of held the context to, zero for none.
+func Seen(ctx context.Context) int64 {
+	id, _ := ctx.Value(seenKey{}).(int64)
+	return id
 }
 
 // PullWrite is a pull request to make, or with a Number what of one to
@@ -471,4 +486,13 @@ func (s *service) ControlRun(ctx context.Context, bot string, c RunControl) (Wri
 		return Written{}, err
 	}
 	return Written{URL: "https://github.com/" + j.pick.Repository + "/actions/runs/" + run}, nil
+}
+
+// Identify implements Writes.
+func (s *service) Identify(ctx context.Context, bot, repository string) (int64, error) {
+	j, err := s.open(ctx, bot, repository)
+	if err != nil {
+		return 0, err
+	}
+	return j.pick.ID, nil
 }

@@ -132,8 +132,10 @@ type markedTurn struct {
 	Sole string
 	// Isolation is how the lead's isolation stands (decision 19).
 	Isolation string
-	// Marks are all the turn bears now.
-	Marks message.Marks
+	// Marks are all the turn bears now, and Writers narrows their mark of
+	// outside words, as message.Bearing says.
+	Marks   message.Marks
+	Writers int64
 }
 
 const alone = "This task cannot use workers. Go on alone"
@@ -454,11 +456,11 @@ func (s *service) leadTurn(ctx context.Context, c Call) (markedTurn, error) {
 	case !stands.IsolationKnown:
 		t.Beginner, t.Refused = worker.Beginner{}, "how your isolation stands in this task is not known."
 	}
-	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	said, err := s.messages.TurnBearing(ctx, c.Bot, c.Task)
 	if err != nil {
 		return t, errorx.Wrap(err, "read the marks of this turn")
 	}
-	t.Marks = stands.Marks | marks
+	t.Marks, t.Writers = stands.Marks|said.Marks, said.Writers
 	return t, mayUse(t, nil, actSee)
 }
 
@@ -529,7 +531,8 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 	}
 	w, err := s.workers.Workers.Start(ctx, worker.Draft{
 		Bot: c.Bot, Chat: t.Chat, Name: a.Name, Work: a.Work, Model: a.Model, StartedBy: c.Task,
-		Beginner: t.Beginner, Marks: t.Marks, Isolation: t.Isolation, Given: given,
+		Beginner: t.Beginner, Marks: t.Marks, Writers: t.Writers, Isolation: t.Isolation,
+		Given: given,
 	})
 	if err != nil {
 		return nil, err
@@ -618,10 +621,20 @@ func (s *service) takeWords(ctx context.Context, c Call, t markedTurn, w worker.
 	}
 	// The wake by w alone bears its mark already: marked again, the mark
 	// would no longer read as w's alone.
-	if t.Sole == w.ID && w.Marks&^t.Marks == 0 {
+	if t.Sole == w.ID && (message.Bearing{Marks: t.Marks, Writers: t.Writers}).Covers(message.Bearing{Marks: w.Marks, Writers: w.Writers}) {
 		return nil
 	}
-	return s.mark(ctx, c, w.Marks)
+	if !w.Marks.Outside() || w.Writers == 0 {
+		return s.mark(ctx, c, w.Marks)
+	}
+	// A narrow mark stays narrow in the turn that reads the words.
+	if err := s.mark(ctx, c, w.Marks&^message.MarkOutside); err != nil {
+		return err
+	}
+	if err := s.messages.MarkWriters(ctx, c.Bot, c.Task, w.Writers); err != nil {
+		return fmt.Errorf("mark the turn: %w", err)
+	}
+	return nil
 }
 
 func (s *service) listWorkers(ctx context.Context, c Call, t markedTurn) (any, error) {
@@ -734,7 +747,7 @@ func (s *service) readWorker(ctx context.Context, c Call, t markedTurn, d worker
 	if err != nil {
 		return nil, err
 	}
-	if again.Marks != d.Marks {
+	if again.Marks != d.Marks || again.Writers != d.Writers {
 		if err := s.takeWords(ctx, c, t, again.Worker); err != nil {
 			return nil, err
 		}

@@ -65,6 +65,6 @@ func insertMessage(ctx context.Context, tx *sql.Tx, m message.Message, suffix st
 	if err != nil {
 		return fmt.Errorf("find the chat of the message: %w", err)
 	}
-	_, err = tx.ExecContext(ctx, insert+suffix, append(values(m), chat)...)
+	_, err = tx.ExecContext(ctx, insert+suffix, append(values(m), chat, m.Writers)...)
 	return err
 }

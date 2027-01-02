@@ -130,6 +130,11 @@ type held struct {
 // asked by.
 func (s *service) open(ctx context.Context, bot, repository string) (*judge, error) {
 	pick, err := s.picked(ctx, repository)
+	// The name may have been picked again for another repository since the
+	// caller judged it.
+	if seen := Seen(ctx); err == nil && seen != 0 && pick.ID != seen {
+		return nil, errMoved
+	}
 	if err != nil {
 		return nil, err
 	}

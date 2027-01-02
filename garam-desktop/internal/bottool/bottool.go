@@ -94,6 +94,8 @@ type Messages interface {
 	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
 	MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error
 	TurnMarked(ctx context.Context, bot, task string) (message.Marks, error)
+	MarkWriters(ctx context.Context, bot, task string, repository int64) error
+	TurnBearing(ctx context.Context, bot, task string) (message.Bearing, error)
 	MarkItems(ctx context.Context, items []string, marks message.Marks) error
 	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
 	// Origin, Happened and Seen are message.Service's: what a bot writes

@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
-	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // The GitHub tools of garam's own (ADR-0506).
@@ -20,6 +19,7 @@ const (
 
 // GitHubReads reads the picked repositories for a bot.
 type GitHubReads interface {
+	Identify(ctx context.Context, bot, repository string) (int64, error)
 	PullRequest(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 	Issue(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 	githubread.CI
@@ -27,7 +27,8 @@ type GitHubReads interface {
 }
 
 // readGitHub answers a read of a picked repository. What it gives was
-// written outside, so the turn is marked before GitHub is asked.
+// written by that repository's writers, so the turn is marked narrowly
+// before GitHub is asked.
 func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	if s.reads == nil {
 		return failed(fmt.Sprintf("the hub does not serve %q", c.Name))
@@ -50,13 +51,15 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
 	}
-	if err := s.tookMarked(ctx, c, message.MarkOutside, false); err != nil {
+	repository, err := s.reads.Identify(ctx, c.Bot, a.Repository)
+	if err != nil {
 		return failed(err.Error())
 	}
-	var (
-		answer any
-		err    error
-	)
+	if err := s.tookWriters(ctx, c, repository); err != nil {
+		return failed(err.Error())
+	}
+	ctx = githubread.Of(ctx, repository)
+	var answer any
 	q := githubread.Query{Repository: a.Repository, Number: a.Number, Part: a.Part, State: a.State, After: a.After}
 	switch c.Name {
 	case ReadPullRequest:

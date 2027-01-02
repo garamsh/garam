@@ -112,7 +112,7 @@ func (t *Teller) Ended(ctx context.Context, id, turn string) (message.EndedWorke
 	}
 	ended := message.EndedWorker{
 		Bot: w.Bot, Chat: w.Chat, Name: w.Name, Work: w.Work, StartedBy: w.StartedBy, Beginner: w.Beginner,
-		Marks: w.Marks, Isolation: w.Isolation, How: message.WorkerDone,
+		Marks: w.Marks, Writers: w.Writers, Isolation: w.Isolation, How: message.WorkerDone,
 		Stopped: w.State == StateStopped && w.Why == WhyByPerson,
 	}
 	ended.Over = w.State == StateDismissed || w.State == StateStopped && !ended.Stopped

@@ -215,6 +215,9 @@ type Message struct {
 	// Marks are the reasons the message is held back for. A send takes
 	// those of the task it is sent from, and no caller removes one.
 	Marks Marks `json:"-"`
+	// Writers narrows the mark of outside words, as Bearing says. Only a
+	// wake of garam's has it.
+	Writers int64 `json:"-"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -396,6 +399,8 @@ type Task struct {
 	// Marks are what the turn took from what hub tools gave it
 	// (ADR-0450 decision 13), beside those its message came with.
 	Marks Marks
+	// Writers narrows the mark of outside words among Marks.
+	Writers int64
 	// Under is how the bot's isolation stood when the turn was given,
 	// where UnderKept says the hub keeps it.
 	Under     string
@@ -408,6 +413,11 @@ type Task struct {
 
 // Sends are the marks of all the turn writes.
 func (t Task) Sends() Marks { return t.Message.Marks | t.Marks }
+
+// Bearing is Sends, and what narrows its mark of outside words.
+func (t Task) Bearing() Bearing {
+	return Bearing{t.Message.Marks, t.Message.Writers}.And(Bearing{t.Marks, t.Writers})
+}
 
 // Entry is one message of a conversation.
 type Entry struct {

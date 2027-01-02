@@ -41,6 +41,11 @@ type Service interface {
 	// such task.
 	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
 	TurnMarked(ctx context.Context, bot, task string) (Marks, error)
+	// MarkWriters adds to that turn the words of the writers of the
+	// repository of GitHub's number: a narrow mark where it bears no
+	// other outside words. TurnBearing answers its marks with that.
+	MarkWriters(ctx context.Context, bot, task string, repository int64) error
+	TurnBearing(ctx context.Context, bot, task string) (Bearing, error)
 	// MarkItems adds marks to what a turn wrote that is no message, by
 	// its ID, and ItemsMarked answers the marks of items together.
 	MarkItems(ctx context.Context, items []string, marks Marks) error

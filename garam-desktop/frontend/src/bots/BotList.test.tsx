@@ -129,3 +129,30 @@ test("offers a seat of the chosen organization on the opened bot's own page, and
   rerender(drawn());
   expect(screen.queryByRole("button", { name: /Acme/ })).toBeNull();
 });
+
+test("a bot that works in a further chat of its stands as working", async () => {
+  const ready = bot("mira", {
+    available: { status: "True", reason: "", since: "2026-12-05T14:02:00" },
+  } as never);
+  render(
+    <BotList
+      core={stubCore()}
+      bots={[ready]}
+      chatBots={{
+        c2: {
+          of: "mira",
+          state: bot("chat-1", { activity: { current: { id: "t" } } } as never),
+        },
+      }}
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />,
+  );
+
+  expect(
+    (await screen.findByRole("row", { name: /mira/ })).textContent,
+  ).toContain("Working");
+});

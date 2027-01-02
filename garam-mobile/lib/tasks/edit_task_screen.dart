@@ -208,7 +208,6 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
             icon: Line(
               LineIcon.close,
               size: NewTaskMeasures.closeIcon,
-              stroke: NewTaskMeasures.closeStroke,
               color: palette.mutedForeground,
             ),
           ),

@@ -40,16 +40,16 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.deletedTitle": "채팅을 삭제했습니다",
   "chat.deletedTitleMany": "채팅 {count}개를 삭제했습니다",
   "chat.deleteLine":
-    "글과 파일이 영구히 지워집니다. 봇의 기억과 문서는 남습니다.",
+    "글과 붙인 파일이 영구히 지워집니다. 봇이 작업하며 만든 파일, 기억, 문서는 남습니다.",
   "chat.deleteFailed": "다 지우지 못했습니다: {reason} 다시 시도하세요.",
   "chat.deleteSomeFailed":
     "채팅 {count}개를 지우지 못했습니다. 다시 시도하세요.",
   "chat.deleteKept":
-    "글과 파일은 지웠습니다. {engine}의 대화 기록은 남아 있습니다.",
+    "글과 붙인 파일은 지웠습니다. {engine}의 대화 기록은 남아 있습니다.",
   "chat.deleteKeptRetried":
-    "글과 파일은 지웠습니다. {engine}의 대화 기록은 남아 있습니다. 이 PC에서 지우기를 다시 시도합니다.",
+    "글과 붙인 파일은 지웠습니다. {engine}의 대화 기록은 남아 있습니다. 이 PC에서 지우기를 다시 시도합니다.",
   "chat.deleteKeptMissing":
-    "글과 파일은 지웠습니다. 이 컴퓨터에 {program} 프로그램이 없어 {engine}의 대화 기록은 남아 있습니다. 프로그램이 설치되면 다시 시도합니다.",
+    "글과 붙인 파일은 지웠습니다. 이 컴퓨터에 {program} 프로그램이 없어 {engine}의 대화 기록은 남아 있습니다. 프로그램이 설치되면 다시 시도합니다.",
   "chat.deleteKeptRemoved":
     "지운 봇의 엔진 대화 기록은 이 PC에 남을 수 있습니다.",
   "chat.ok": "확인",

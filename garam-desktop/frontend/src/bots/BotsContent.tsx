@@ -115,6 +115,7 @@ export function BotsContent({
       <BotList
         core={core}
         bots={read.bots}
+        chatBots={read.chatBots}
         selected={open}
         open={setOpen}
         newBot={newBot}

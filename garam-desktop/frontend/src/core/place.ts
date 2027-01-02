@@ -4,6 +4,7 @@ import type * as daemon from "../../bindings/github.com/garamsh/garam/bot/api/da
 import {
   CloudService,
   DaemonService,
+  EngineFetchService,
   EngineService,
   EngineAccountService,
   IsolationSwitchService,
@@ -73,6 +74,8 @@ export type LoginSession = daemon.LoginSession;
 // The place's Claude login, which the PC's bots use. It holds no
 // credential: the daemon keeps the token, and the app never sees it.
 export type Login = place.Login;
+// An engine garam fetches for the bots of a Mac, and how far that is.
+export type EngineFetch = app.EngineFetch;
 // An engine of the core's catalog: its name, whether this PC holds it
 // and how it signs in.
 export type Engine = engine.Engine;
@@ -356,6 +359,16 @@ const calls = {
     await PlaceService.UpdateBot(name, form),
   // Every engine garam supports, each with whether this PC can run it.
   engines: async () => (await EngineService.Engines()) ?? [],
+  // The engines garam fetches from their makers, and how far each is;
+  // none on a PC whose person installs them (ADR-0502).
+  engineFetches: async () => (await EngineFetchService.List()) ?? [],
+  // Fetches an engine. Only a press of the person asks for it.
+  fetchEngine: async (id: string) => {
+    await EngineFetchService.Fetch(id);
+  },
+  stopFetchingEngine: async (id: string) => {
+    await EngineFetchService.Stop(id);
+  },
   // Has the bot run on the engine after its task in hand, keeping its
   // instructions and memory, and records it with the hub too.
   setEngine: async (bot: string, engineId: string) => {

@@ -204,6 +204,8 @@ type Provider struct {
 	// before mu; a copy takes none of starts, and the worker's of copies
 	// before the lead's.
 	copies copies
+	// gitHub is where a fetch and a push reach, GitHub where unset.
+	gitHub gitHubRemote
 	// renewalWait is the constant of its name, but for a test's.
 	renewalWait time.Duration
 	renewals    renewals

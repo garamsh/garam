@@ -404,6 +404,8 @@ func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, 
 		return proc, runnerLaunch{}, true, nil
 	}
 	proc.runner, proc.made, proc.guest = runner, launch.runnerMade, newGuestClient(p.cfg.controlSocket(name))
+	// Whether it holds turns is the runner's to say, which it has not yet (begin).
+	proc.made.Turns = false
 
 	return proc, launch, true, nil
 }

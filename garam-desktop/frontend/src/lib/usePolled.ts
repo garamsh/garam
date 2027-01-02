@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useT } from "../i18n";
+
 import { message } from "./message";
 
 // How long after one answer the core is asked again, as often as it
@@ -10,9 +12,10 @@ const REFRESH_MS = 2_000;
 // read fails. read must keep its identity between renders; every is how
 // long after one answer it is asked again.
 export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
+  const t = useT();
   // Absent until the core answers.
   const [data, setData] = useState<T>();
-  const [failure, setFailure] = useState<string>();
+  const [failed, setFailed] = useState<{ error: unknown }>();
   // Counted up to read at once.
   const [asked, setAsked] = useState(0);
 
@@ -25,9 +28,9 @@ export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
           (answer) => {
             if (!current) return;
             setData(() => answer);
-            setFailure(undefined);
+            setFailed(undefined);
           },
-          (error) => current && setFailure(message(error)),
+          (error: unknown) => current && setFailed({ error }),
         )
         .finally(() => {
           if (current) next = setTimeout(again, every);
@@ -41,5 +44,5 @@ export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
   }, [read, every, asked]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
-  return { data, failure, refresh };
+  return { data, failure: failed && message(failed.error, t), refresh };
 }

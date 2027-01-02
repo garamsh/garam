@@ -1095,7 +1095,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many lines; 0 or absent mean 50, and anything above 100 means 100."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "at", "who.kind", "who.grn", "who.name", "owner.grn", "owner.name", "kind", "event", "item.grn", "item.name", "member.grn", "member.name", "result", "before.role", "before.state", "before.on", "before.version", "before.name", "before.value", "after.role", "after.state", "after.on", "after.version", "after.name", "after.value", "count", "lastAt", "openedAt", "turn.start", "turn.outsideContent", "signIn.kind", "signIn.method", "signIn.at", "device", "undoable", "undoneBy.id", "undoneBy.at", "undoes.id", "undoes.at", "undoes.event", "call.tool", "call.reads", "call.state"},
+		Columns: []string{"id", "at", "who.kind", "who.grn", "who.name", "owner.grn", "owner.name", "kind", "event", "item.grn", "item.name", "member.grn", "member.name", "result", "before.role", "before.state", "before.on", "before.version", "before.name", "before.value", "after.role", "after.state", "after.on", "after.version", "after.name", "after.value", "count", "lastAt", "openedAt", "turn.start", "turn.outsideContent", "signIn.kind", "signIn.method", "signIn.at", "device", "undoable", "undoneBy.id", "undoneBy.at", "undoes.id", "undoes.at", "undoes.event", "slack.state", "call.tool", "call.reads", "call.state"},
 		Rows:    "lines",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAccessLogRequest(server, path[0], nil)
@@ -2138,7 +2138,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "channel.private", "channel.name", "unnamed", "mayGive", "whyNot"},
+		Columns: []string{"id", "channel.private", "channel.name", "channel.shared", "unnamed", "mayGive", "whyNot"},
 		Rows:    "channels",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListSlackChannelsRequest(server, path[0], nil)
@@ -5402,6 +5402,7 @@ var apiOperations = []apiOperation{
 			{Name: "rows", In: "body", Kind: "strings", Required: false, Help: "The rows of the bot's Inbox it is for, which are of one thing."},
 			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The run of this bot that was `cut_off` and that this one goes on in place of, once."},
 			{Name: "splitFrom", In: "body", Kind: "string", Required: false, Help: "The run of given work that this one is split from, whose askers, mark, depth and conversation it takes."},
+			{Name: "forgets", In: "body", Kind: "boolean", Required: false, Help: "Of `rows` of the kind `slack`, and required of them: true where the desktop has every conversation forgotten that `listBotForgets` names."},
 			{Name: "outside", In: "body", Kind: "boolean", Required: false, Help: "True where the desktop knows of outside words in it."},
 			{Name: "byPerson", In: "body", Kind: "boolean", Required: false, Help: "Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat."},
 			{Name: "pages", In: "body", Kind: "strings", Required: false, Help: "Of rows of email alone: the IDs of the pages the owner picked by hand for this automation."},
@@ -5890,6 +5891,7 @@ var apiOperations = []apiOperation{
 			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that are not read."},
 			{Name: "link", In: "query", Kind: "string", Required: false, Help: "List the rows of this link alone; its locator is not compared."},
 			{Name: "started", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that started a run, or with false those that did not."},
+			{Name: "forgets", In: "query", Kind: "boolean", Required: false, Help: "Of a registered bot, whether the place that asks has every conversation forgotten that `listBotForgets` names."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},

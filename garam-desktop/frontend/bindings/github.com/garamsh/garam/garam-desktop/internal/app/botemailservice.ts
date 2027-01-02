@@ -16,6 +16,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 
 /**
+ * Answer presses on what org's bot asked to send.
+ */
+export function Answer(org: string, bot: string, send: string, answer: account$0.EmailAnswer): $CancellablePromise<void> {
+    return $Call.ByID(2099401492, org, bot, send, answer);
+}
+
+/**
  * AskForDomain asks org's administrators to connect a domain, and
  * answers false where the server does not know the request.
  */
@@ -38,8 +45,22 @@ export function Readers(org: string): $CancellablePromise<account$0.EmailParty[]
 }
 
 /**
+ * SaveAttachment saves an attachment where the person chooses.
+ */
+export function SaveAttachment(org: string, bot: string, file: account$0.EmailFile): $CancellablePromise<void> {
+    return $Call.ByID(297356938, org, bot, file);
+}
+
+/**
  * Set sets the email of org's bot, and answers it as it then is.
  */
 export function Set(org: string, bot: string, change: account$0.BotEmailChange): $CancellablePromise<account$0.BotEmail> {
     return $Call.ByID(435337074, org, bot, change);
+}
+
+/**
+ * Thread reads a thread of the email of org's bot.
+ */
+export function Thread(org: string, bot: string, thread: string): $CancellablePromise<account$0.EmailThread> {
+    return $Call.ByID(3318938614, org, bot, thread);
 }

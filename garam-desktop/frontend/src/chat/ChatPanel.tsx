@@ -10,7 +10,8 @@ import { stepText } from "@garam/design/chat/work";
 import { WorkCard } from "@garam/design/chat/work-card";
 import { WorkRecord } from "@garam/design/chat/work-rows";
 import { WorkStepView } from "@garam/design/chat/work-step";
-import { WorkerList } from "@garam/design/chat/workers/list";
+import type { Worker } from "@garam/design/chat/workers/model";
+import { WorkerList, WorkersLine } from "@garam/design/chat/workers/list";
 import { WorkerView } from "@garam/design/chat/workers/view";
 import { sizeOf } from "@garam/design/cowork/files/size";
 import { useEarlier, useMadeByBot } from "@garam/design/chat/use-panel-reads";
@@ -58,6 +59,7 @@ export function ChatPanel({
   openCowork,
   record,
   workers,
+  tell,
 }: {
   bot: { id: string; name: string };
   view: PanelView;
@@ -81,6 +83,8 @@ export function ChatPanel({
   record?: ChatWorkRecord;
   // Where the bot's workers are read; absent, none is shown.
   workers?: WorkersPort;
+  // Puts a worker over the box of the chat's next message.
+  tell?: (worker: { id: string; name: string }) => void;
 }) {
   const t = useT();
   const say = useSay();
@@ -127,6 +131,25 @@ export function ChatPanel({
     workerSay: t,
     time: (at: string) => sentWhen(at, new Date(), format),
   };
+  // What was asked of the workers and did not happen.
+  const [actFailure, setActFailure] = useState<string>();
+  const act = (asked: Promise<void>) => {
+    setActFailure(undefined);
+    asked.catch((error: unknown) => setActFailure(message(error, t)));
+  };
+  const acts = workers && {
+    stop: (id: string) => act(workers.stopWorker(id)),
+    // The first chat's ID is the bot's.
+    stopAll: () => act(workers.stopWorkers(bot.id, bot.id)),
+    // What changed since it was looked at is looked at again.
+    remove: (id: string, checked: string) =>
+      act(
+        workers.deleteWorkerFiles(id, checked).catch((error: unknown) => {
+          held.lookAgain();
+          throw error;
+        }),
+      ),
+  };
   const workersFailed =
     held.failure && t("conversation.readFailed", { reason: held.failure });
   if (view.view === "bot") {
@@ -152,6 +175,8 @@ export function ChatPanel({
             step={view.step}
             open={(step) => show({ view: "work", id: view.id, step })}
             close={close}
+            workers={held.of(view.id)}
+            openWorkers={() => show({ view: "chat" })}
           />
         </PanelBack.Provider>
       </Panel>
@@ -162,13 +187,37 @@ export function ChatPanel({
       <Panel close={close} view={view.id}>
         <PanelBack.Provider value={back}>
           {held.opened ? (
-            <WorkerView
-              {...words}
-              worker={held.opened}
-              size={sizeOf}
-              close={close}
-              closeLabel={t("chatPanel.close")}
-            />
+            <>
+              <WorkerView
+                {...words}
+                worker={
+                  held.left
+                    ? { ...held.opened, kept: held.left.bytes }
+                    : held.opened
+                }
+                unknown={held.left?.unknown}
+                size={sizeOf}
+                stop={acts && (() => acts.stop(view.id))}
+                removeFiles={
+                  acts &&
+                  held.left &&
+                  (() => acts.remove(view.id, held.left!.checked))
+                }
+                tell={
+                  tell && (() => tell({ id: view.id, name: held.opened!.name }))
+                }
+                close={close}
+                closeLabel={t("chatPanel.close")}
+              />
+              {actFailure && (
+                <p
+                  role="alert"
+                  className="shrink-0 px-5 py-2 text-xs text-danger"
+                >
+                  {actFailure}
+                </p>
+              )}
+            </>
           ) : (
             <>
               <PanelHead
@@ -205,6 +254,7 @@ export function ChatPanel({
     });
   const failed =
     failure ??
+    actFailure ??
     workersFailed ??
     (read.failed &&
       t("conversation.readFailed", {
@@ -244,6 +294,8 @@ export function ChatPanel({
                   workers={held.workers}
                   size={sizeOf}
                   open={(id) => show({ view: "worker", id })}
+                  stop={acts?.stop}
+                  stopAll={acts?.stopAll}
                 />
               )
             }
@@ -300,7 +352,12 @@ function WorkView({
   step,
   open,
   close,
+  workers,
+  openWorkers,
 }: {
+  // Those this work started.
+  workers: readonly Worker[];
+  openWorkers: () => void;
   viewed?: ViewedWork;
   step?: string;
   open: (step: string) => void;
@@ -338,6 +395,9 @@ function WorkView({
               say={say}
               open={open}
               all
+              after={
+                <WorkersLine workers={workers} say={t} open={openWorkers} />
+              }
             />
           ) : (
             !viewed?.failure && <RowsLoading rows={4} />

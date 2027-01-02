@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 // The harness's suggestion of what the person says next (SUGG-1, ADR 0118): a `prompt_suggestion`
@@ -44,6 +45,7 @@ func (s *suggestions) supported(ctx context.Context, command string, env []strin
 	}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
+	runleft.Starting()
 	cmd := exec.CommandContext(ctx, command, "--help")
 	cmd.Env = env
 	cmd.WaitDelay = time.Second

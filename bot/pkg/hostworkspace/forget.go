@@ -55,6 +55,9 @@ func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs, con
 	if err := p.forgetTaskEnd(name, runs); err != nil {
 		return err
 	}
+	if err := p.forgetReached(name, runs); err != nil {
+		return err
+	}
 
 	return forgetRuns(ctx, l.data, engines, runs, conversations)
 }

@@ -1266,8 +1266,11 @@ for the PC, and draws no choice while one kind is all there is.
   Codex is one engine of four files, with the program it runs tools in,
   codex-acp and the Node that runs it. The unit in the Linux of a Mac
   names the folder, on its work disk, and the app offers an engine from
-  where one is lacked. A Linux PC keeps the engines the
-  person installs.
+  where one is lacked. The app draws the maker, license and terms the
+  daemon's list gives. Where the daemon does not answer, reading the
+  engines fails and the screen asks again, rather than counting them all
+  as lacked; where it is of an earlier release, the screen says to update
+  garam. A Linux PC keeps the engines the person installs.
 
 ## Where a bot lives
 

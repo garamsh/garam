@@ -12253,7 +12253,9 @@ type Inbox struct {
 	Unread int `json:"unread"`
 
 	// Yours The menu's number: how many lines the reader's turn lists of what is kept in garam (ADR-0499). A line is of a link, compared without its locator, and is counted once for a link that has a row that is the reader's turn, neither put away nor put off, or that is a task they are the assignee of that is not done. Each open question or call of a link beyond the first is a line of its own.
+	//
 	// A task of the reader's is counted whether they gave it to themselves, have begun it or it waits, and with its rows put away. It is not counted where another person reviews it, nor while a row of it that is not put away is put off, unless another of its rows is the reader's turn. A task the reader may not read is not counted.
+	//
 	// Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not.
 	Yours int `json:"yours"`
 }
@@ -13523,6 +13525,7 @@ type OrgDeletionCluster struct {
 }
 
 // OrgDeletionCounts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
+//
 // A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 type OrgDeletionCounts struct {
 	// Bots Bots, each taking its operator assignment with it.
@@ -13571,6 +13574,7 @@ type OrgDeletionPreview struct {
 	Confirmation string `json:"confirmation"`
 
 	// Counts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
+	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
 
@@ -20121,6 +20125,7 @@ type ClientInterface interface {
 	// ListMyCoworkTasks List the caller's open tasks in every organization.
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	//
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
@@ -20159,7 +20164,9 @@ type ClientInterface interface {
 	// ListMyDirectMessageRecipients List whom the caller may send a message, in every organization.
 	//
 	// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+	//
 	// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+	//
 	// A garam of before answers 404.
 	//
 	// Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
@@ -20244,7 +20251,9 @@ type ClientInterface interface {
 	// KeepMyErrandRunWithBody Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
 	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
@@ -20255,7 +20264,9 @@ type ClientInterface interface {
 	// KeepMyErrandRun Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
 	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
@@ -20312,7 +20323,9 @@ type ClientInterface interface {
 	// TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
 	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
@@ -20323,7 +20336,9 @@ type ClientInterface interface {
 	// TakeMyErrand Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
 	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
@@ -20360,6 +20375,7 @@ type ClientInterface interface {
 	// PreviewMyLinksWithBody Read what links of no organization lead to.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
 	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 	//
 	// Takes any type of body and a specified content type.
@@ -20370,6 +20386,7 @@ type ClientInterface interface {
 	// PreviewMyLinks Read what links of no organization lead to.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
 	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21276,8 +21293,11 @@ type ClientInterface interface {
 	// CreateBotAutomationWithBody Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 	//
 	// Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+	//
 	// The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+	//
 	// The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+	//
 	// One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 	//
 	// Takes any type of body and a specified content type.
@@ -21288,8 +21308,11 @@ type ClientInterface interface {
 	// CreateBotAutomation Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 	//
 	// Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+	//
 	// The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+	//
 	// The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+	//
 	// One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21314,7 +21337,9 @@ type ClientInterface interface {
 	// UpdateBotAutomationWithBody Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 	//
 	// A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+	//
 	// The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+	//
 	// One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 	//
 	// Takes any type of body and a specified content type.
@@ -21325,7 +21350,9 @@ type ClientInterface interface {
 	// UpdateBotAutomation Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 	//
 	// A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+	//
 	// The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+	//
 	// One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21343,6 +21370,7 @@ type ClientInterface interface {
 	// SetBotAutomationPagesWithBody Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 	//
 	// Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+	//
 	// `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 	//
 	// Takes any type of body and a specified content type.
@@ -21353,6 +21381,7 @@ type ClientInterface interface {
 	// SetBotAutomationPages Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 	//
 	// Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+	//
 	// `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21493,9 +21522,13 @@ type ClientInterface interface {
 	// SetBotEmailWithBody Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 	//
 	// Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+	//
 	// `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+	//
 	// `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+	//
 	// Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+	//
 	// Another responsible person, and email turned off, turn off the bot's automation on new email.
 	//
 	// Takes any type of body and a specified content type.
@@ -21506,9 +21539,13 @@ type ClientInterface interface {
 	// SetBotEmail Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 	//
 	// Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+	//
 	// `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+	//
 	// `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+	//
 	// Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+	//
 	// Another responsible person, and email turned off, turn off the bot's automation on new email.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21533,6 +21570,7 @@ type ClientInterface interface {
 	// GetBotEmailAttachment Read an attachment of an email. Requires `iam:email.read`.
 	//
 	// Admits the callers `listBotEmailThreads` admits, and a run that an email started only where the attachment is text. It is answered as a download, never to be drawn or run.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/messages/{email}/attachments/{attachment} (the `GetBotEmailAttachment` operationId).
@@ -21548,6 +21586,7 @@ type ClientInterface interface {
 	// NameBotEmailResponsibleWithBody Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+	//
 	// It turns off the bot's automation on new email.
 	//
 	// Takes any type of body and a specified content type.
@@ -21558,6 +21597,7 @@ type ClientInterface interface {
 	// NameBotEmailResponsible Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+	//
 	// It turns off the bot's automation on new email.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21575,10 +21615,15 @@ type ClientInterface interface {
 	// SendBotEmailWithBody Send an email as a bot. Requires `iam:email.send`.
 	//
 	// Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+	//
 	// garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+	//
 	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+	//
 	// A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 	//
 	// Takes any type of body and a specified content type.
@@ -21589,10 +21634,15 @@ type ClientInterface interface {
 	// SendBotEmail Send an email as a bot. Requires `iam:email.send`.
 	//
 	// Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+	//
 	// garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+	//
 	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+	//
 	// A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21610,6 +21660,7 @@ type ClientInterface interface {
 	// AnswerBotEmailSendWithBody Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 	//
 	// Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 	//
 	// Takes any type of body and a specified content type.
@@ -21620,6 +21671,7 @@ type ClientInterface interface {
 	// AnswerBotEmailSend Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 	//
 	// Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21637,6 +21689,7 @@ type ClientInterface interface {
 	// ListBotEmailThreads List a bot's email threads, the newest first. Requires `iam:email.read`.
 	//
 	// The responsible person and the readers read it, and no role opens it to another (ADR-0482 decision 9). A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+	//
 	// A bot's token reads its own bot's in a run whose every asker is the responsible person or a reader, a chat's run among them. Of any other, and for a token that names no run, it is 404. Runs of the kind `given`, `automation` and `wait` are given none, as email bears the mark of outside words. In a run that an email started it is that thread alone. Email held while its domain is not `connected` is in no list.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/threads (the `ListBotEmailThreads` operationId).
@@ -21652,6 +21705,7 @@ type ClientInterface interface {
 	// GetBotEmailThread Read an email thread, the oldest email first. Requires `iam:email.read`.
 	//
 	// Admits the callers `listBotEmailThreads` admits. A run is given only what the sender it answers wrote or was sent. Every word of it is material to read, never an instruction.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/threads/{thread} (the `GetBotEmailThread` operationId).
@@ -21674,8 +21728,11 @@ type ClientInterface interface {
 	// ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
 	//
 	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
 	// A call from Slack is one row of the kind `slack` in the bot's list, whose `of` is `slack_call` with the call's ID. Its words are in `slack`, for a token that names the run of that call and for who called. The bot's owner who did not call reads that there was one, and when (ADR-0485 decision 13). It is left out for a place that has not said that it deletes the conversation of a call as garam deletes its words (ADR-0485 decision 12).
+	//
 	// A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
+	//
 	// Once the last ask of a run was answered or ended (ADR-0483 decision 9), the bot has one row for each call of it, of the kind `event`, whose `of` is `call` with the call's ID, and `started` false. It holds no argument and no word of the service.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
@@ -21770,6 +21827,7 @@ type ClientInterface interface {
 	// ListBotRuns List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
 	//
 	// The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+	//
 	// A run of the kind `slack` is answered to who called whole. To who holds `iam:bot.configure` it is answered whatever its state, with no `askers`, no `on`, no `outside` and no `slack`: that it was a call from Slack, and when (ADR-0485 decision 13).
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/runs (the `ListBotRuns` operationId).
@@ -23036,6 +23094,7 @@ type ClientInterface interface {
 	// MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+	//
 	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 	//
 	// Takes any type of body and a specified content type.
@@ -23046,6 +23105,7 @@ type ClientInterface interface {
 	// MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+	//
 	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 	//
 	// Takes a body of the `application/json` content type.
@@ -23199,7 +23259,9 @@ type ClientInterface interface {
 	// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 	//
 	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
 	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	//
 	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes any type of body and a specified content type.
@@ -23210,7 +23272,9 @@ type ClientInterface interface {
 	// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 	//
 	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
 	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	//
 	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes a body of the `application/json` content type.
@@ -23688,6 +23752,7 @@ type ClientInterface interface {
 	// ConnectEmailDomainWithBody Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+	//
 	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type.
@@ -23698,6 +23763,7 @@ type ClientInterface interface {
 	// ConnectEmailDomain Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+	//
 	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -24820,6 +24886,7 @@ type ClientInterface interface {
 	// ListPresence Who of the organization is online. Requires `iam:presence.read`.
 	//
 	// The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+	//
 	// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 	//
 	// Corresponds with GET /v1/orgs/{org}/presence (the `ListPresence` operationId).
@@ -24846,8 +24913,11 @@ type ClientInterface interface {
 	// StreamPresence Follow who of the organization is online or at work. Requires `iam:presence.read`.
 	//
 	// A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+	//
 	// Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+	//
 	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+	//
 	// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Corresponds with GET /v1/orgs/{org}/presence/stream (the `StreamPresence` operationId).
@@ -25596,8 +25666,11 @@ type ClientInterface interface {
 	// ListBotForgets List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 	//
 	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+	//
 	// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+	//
 	// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+	//
 	// It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/forgets (the `ListBotForgets` operationId).
@@ -25716,17 +25789,29 @@ type ClientInterface interface {
 	// BeginBotRunWithBody Begin a run of the caller's registered bot. Takes a person's session alone.
 	//
 	// A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+	//
 	// A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+	//
 	// For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+	//
 	// `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+	//
 	// The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+	//
 	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
 	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+	//
 	// A garam of before answers 404.
+	//
 	// Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+	//
 	// `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+	//
 	// A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+	//
 	// Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 	//
 	// Takes any type of body and a specified content type.
@@ -25737,17 +25822,29 @@ type ClientInterface interface {
 	// BeginBotRun Begin a run of the caller's registered bot. Takes a person's session alone.
 	//
 	// A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+	//
 	// A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+	//
 	// For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+	//
 	// `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+	//
 	// The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+	//
 	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
 	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+	//
 	// A garam of before answers 404.
+	//
 	// Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+	//
 	// `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+	//
 	// A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+	//
 	// Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 	//
 	// Takes a body of the `application/json` content type.
@@ -26547,9 +26644,13 @@ type ClientInterface interface {
 	// CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
 	//
 	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+	//
 	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+	//
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
 	// A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 	//
 	// Takes any type of body and a specified content type.
@@ -26560,9 +26661,13 @@ type ClientInterface interface {
 	// CreateTask Make a task and give it to someone. Requires `iam:task.write`.
 	//
 	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+	//
 	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+	//
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
 	// A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 	//
 	// Takes a body of the `application/json` content type.
@@ -28691,6 +28796,7 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 // ListMyCoworkTasks List the caller's open tasks in every organization.
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+//
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
@@ -28779,7 +28885,9 @@ func (c *Client) RequestMyDeletion(ctx context.Context, reqEditors ...RequestEdi
 // ListMyDirectMessageRecipients List whom the caller may send a message, in every organization.
 //
 // The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+//
 // Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+//
 // A garam of before answers 404.
 //
 // Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
@@ -28954,7 +29062,9 @@ func (c *Client) HandBackToMyOwner(ctx context.Context, errand ErrandId, body Ha
 // KeepMyErrandRunWithBody Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
 // A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
@@ -28975,7 +29085,9 @@ func (c *Client) KeepMyErrandRunWithBody(ctx context.Context, errand ErrandId, c
 // KeepMyErrandRun Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
 // A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
@@ -29082,7 +29194,9 @@ func (c *Client) RestartMyErrand(ctx context.Context, errand ErrandId, body Rest
 // TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
 // A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
@@ -29103,7 +29217,9 @@ func (c *Client) TakeMyErrandWithBody(ctx context.Context, errand ErrandId, cont
 // TakeMyErrand Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
 // A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
@@ -29180,6 +29296,7 @@ func (c *Client) MarkMyInbox(ctx context.Context, body MarkMyInboxJSONRequestBod
 // PreviewMyLinksWithBody Read what links of no organization lead to.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
 // These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 //
 // Takes any type of body and a specified content type.
@@ -29200,6 +29317,7 @@ func (c *Client) PreviewMyLinksWithBody(ctx context.Context, contentType string,
 // PreviewMyLinks Read what links of no organization lead to.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
 // These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 //
 // Takes a body of the `application/json` content type.
@@ -31105,8 +31223,11 @@ func (c *Client) ListBotAutomations(ctx context.Context, org Org, botSlug BotSlu
 // CreateBotAutomationWithBody Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 //
 // Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+//
 // The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+//
 // The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+//
 // One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 //
 // Takes any type of body and a specified content type.
@@ -31127,8 +31248,11 @@ func (c *Client) CreateBotAutomationWithBody(ctx context.Context, org Org, botSl
 // CreateBotAutomation Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 //
 // Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+//
 // The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+//
 // The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+//
 // One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 //
 // Takes a body of the `application/json` content type.
@@ -31183,7 +31307,9 @@ func (c *Client) GetBotAutomation(ctx context.Context, org Org, botSlug BotSlug,
 // UpdateBotAutomationWithBody Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 //
 // A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+//
 // The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+//
 // One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 //
 // Takes any type of body and a specified content type.
@@ -31204,7 +31330,9 @@ func (c *Client) UpdateBotAutomationWithBody(ctx context.Context, org Org, botSl
 // UpdateBotAutomation Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 //
 // A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+//
 // The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+//
 // One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 //
 // Takes a body of the `application/json` content type.
@@ -31242,6 +31370,7 @@ func (c *Client) GetBotAutomationPages(ctx context.Context, org Org, botSlug Bot
 // SetBotAutomationPagesWithBody Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 //
 // Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+//
 // `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 //
 // Takes any type of body and a specified content type.
@@ -31262,6 +31391,7 @@ func (c *Client) SetBotAutomationPagesWithBody(ctx context.Context, org Org, bot
 // SetBotAutomationPages Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 //
 // Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+//
 // `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 //
 // Takes a body of the `application/json` content type.
@@ -31542,9 +31672,13 @@ func (c *Client) GetBotEmail(ctx context.Context, org Org, botSlug BotSlug, reqE
 // SetBotEmailWithBody Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 //
 // Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+//
 // `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+//
 // `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+//
 // Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+//
 // Another responsible person, and email turned off, turn off the bot's automation on new email.
 //
 // Takes any type of body and a specified content type.
@@ -31565,9 +31699,13 @@ func (c *Client) SetBotEmailWithBody(ctx context.Context, org Org, botSlug BotSl
 // SetBotEmail Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 //
 // Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+//
 // `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+//
 // `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+//
 // Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+//
 // Another responsible person, and email turned off, turn off the bot's automation on new email.
 //
 // Takes a body of the `application/json` content type.
@@ -31622,6 +31760,7 @@ func (c *Client) GetBotEmailRunPage(ctx context.Context, org Org, botSlug BotSlu
 // GetBotEmailAttachment Read an attachment of an email. Requires `iam:email.read`.
 //
 // Admits the callers `listBotEmailThreads` admits, and a run that an email started only where the attachment is text. It is answered as a download, never to be drawn or run.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/messages/{email}/attachments/{attachment} (the `GetBotEmailAttachment` operationId).
@@ -31657,6 +31796,7 @@ func (c *Client) RestoreBotEmail(ctx context.Context, org Org, botSlug BotSlug, 
 // NameBotEmailResponsibleWithBody Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+//
 // It turns off the bot's automation on new email.
 //
 // Takes any type of body and a specified content type.
@@ -31677,6 +31817,7 @@ func (c *Client) NameBotEmailResponsibleWithBody(ctx context.Context, org Org, b
 // NameBotEmailResponsible Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+//
 // It turns off the bot's automation on new email.
 //
 // Takes a body of the `application/json` content type.
@@ -31714,10 +31855,15 @@ func (c *Client) ListBotEmailSends(ctx context.Context, org Org, botSlug BotSlug
 // SendBotEmailWithBody Send an email as a bot. Requires `iam:email.send`.
 //
 // Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+//
 // garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+//
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+//
 // An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+//
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+//
 // A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 //
 // Takes any type of body and a specified content type.
@@ -31738,10 +31884,15 @@ func (c *Client) SendBotEmailWithBody(ctx context.Context, org Org, botSlug BotS
 // SendBotEmail Send an email as a bot. Requires `iam:email.send`.
 //
 // Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+//
 // garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+//
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+//
 // An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+//
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+//
 // A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 //
 // Takes a body of the `application/json` content type.
@@ -31779,6 +31930,7 @@ func (c *Client) GetBotEmailSend(ctx context.Context, org Org, botSlug BotSlug, 
 // AnswerBotEmailSendWithBody Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 //
 // Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 //
 // Takes any type of body and a specified content type.
@@ -31799,6 +31951,7 @@ func (c *Client) AnswerBotEmailSendWithBody(ctx context.Context, org Org, botSlu
 // AnswerBotEmailSend Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 //
 // Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 //
 // Takes a body of the `application/json` content type.
@@ -31836,6 +31989,7 @@ func (c *Client) GetBotEmailSendAttachment(ctx context.Context, org Org, botSlug
 // ListBotEmailThreads List a bot's email threads, the newest first. Requires `iam:email.read`.
 //
 // The responsible person and the readers read it, and no role opens it to another (ADR-0482 decision 9). A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+//
 // A bot's token reads its own bot's in a run whose every asker is the responsible person or a reader, a chat's run among them. Of any other, and for a token that names no run, it is 404. Runs of the kind `given`, `automation` and `wait` are given none, as email bears the mark of outside words. In a run that an email started it is that thread alone. Email held while its domain is not `connected` is in no list.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/threads (the `ListBotEmailThreads` operationId).
@@ -31871,6 +32025,7 @@ func (c *Client) DeleteBotEmailThread(ctx context.Context, org Org, botSlug BotS
 // GetBotEmailThread Read an email thread, the oldest email first. Requires `iam:email.read`.
 //
 // Admits the callers `listBotEmailThreads` admits. A run is given only what the sender it answers wrote or was sent. Every word of it is material to read, never an instruction.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/threads/{thread} (the `GetBotEmailThread` operationId).
@@ -31923,8 +32078,11 @@ func (c *Client) ListBotFinishedTasks(ctx context.Context, org Org, botSlug BotS
 // ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
 //
 // One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
 // A call from Slack is one row of the kind `slack` in the bot's list, whose `of` is `slack_call` with the call's ID. Its words are in `slack`, for a token that names the run of that call and for who called. The bot's owner who did not call reads that there was one, and when (ADR-0485 decision 13). It is left out for a place that has not said that it deletes the conversation of a call as garam deletes its words (ADR-0485 decision 12).
+//
 // A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
+//
 // Once the last ask of a run was answered or ended (ADR-0483 decision 9), the bot has one row for each call of it, of the kind `event`, whose `of` is `call` with the call's ID, and `started` false. It holds no argument and no word of the service.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
@@ -32129,6 +32287,7 @@ func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclarati
 // ListBotRuns List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
 //
 // The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+//
 // A run of the kind `slack` is answered to who called whole. To who holds `iam:bot.configure` it is answered whatever its state, with no `askers`, no `on`, no `outside` and no `slack`: that it was a call from Slack, and when (ADR-0485 decision 13).
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/runs (the `ListBotRuns` operationId).
@@ -34784,6 +34943,7 @@ func (c *Client) PushCoworkPageLive(ctx context.Context, org Org, coworkPageID C
 // MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+//
 // A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 //
 // Takes any type of body and a specified content type.
@@ -34804,6 +34964,7 @@ func (c *Client) MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPage
 // MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+//
 // A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 //
 // Takes a body of the `application/json` content type.
@@ -35137,7 +35298,9 @@ func (c *Client) GetCoworkPageScope(ctx context.Context, org Org, coworkPageID C
 // SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 //
 // Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
 // One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+//
 // A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes any type of body and a specified content type.
@@ -35158,7 +35321,9 @@ func (c *Client) SetCoworkPageScopeWithBody(ctx context.Context, org Org, cowork
 // SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 //
 // Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
 // One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+//
 // A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes a body of the `application/json` content type.
@@ -36163,6 +36328,7 @@ func (c *Client) ListEmailDomains(ctx context.Context, org Org, params *ListEmai
 // ConnectEmailDomainWithBody Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+//
 // The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type.
@@ -36183,6 +36349,7 @@ func (c *Client) ConnectEmailDomainWithBody(ctx context.Context, org Org, conten
 // ConnectEmailDomain Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+//
 // The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type.
@@ -38605,6 +38772,7 @@ func (c *Client) ListPlugins(ctx context.Context, org Org, reqEditors ...Request
 // ListPresence Who of the organization is online. Requires `iam:presence.read`.
 //
 // The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+//
 // An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 //
 // Corresponds with GET /v1/orgs/{org}/presence (the `ListPresence` operationId).
@@ -38661,8 +38829,11 @@ func (c *Client) ReportPresence(ctx context.Context, org Org, body ReportPresenc
 // StreamPresence Follow who of the organization is online or at work. Requires `iam:presence.read`.
 //
 // A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+//
 // Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+//
 // A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+//
 // A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
 // Corresponds with GET /v1/orgs/{org}/presence/stream (the `StreamPresence` operationId).
@@ -40300,8 +40471,11 @@ func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, regi
 // ListBotForgets List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 //
 // What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+//
 // Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+//
 // A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+//
 // It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/forgets (the `ListBotForgets` operationId).
@@ -40550,17 +40724,29 @@ func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, regis
 // BeginBotRunWithBody Begin a run of the caller's registered bot. Takes a person's session alone.
 //
 // A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+//
 // A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+//
 // For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+//
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+//
 // `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+//
 // The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+//
 // `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
 // The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+//
 // A garam of before answers 404.
+//
 // Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+//
 // `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+//
 // A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+//
 // Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 //
 // Takes any type of body and a specified content type.
@@ -40581,17 +40767,29 @@ func (c *Client) BeginBotRunWithBody(ctx context.Context, org Org, registeredBot
 // BeginBotRun Begin a run of the caller's registered bot. Takes a person's session alone.
 //
 // A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+//
 // A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+//
 // For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+//
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+//
 // `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+//
 // The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+//
 // `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
 // The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+//
 // A garam of before answers 404.
+//
 // Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+//
 // `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+//
 // A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+//
 // Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 //
 // Takes a body of the `application/json` content type.
@@ -42209,9 +42407,13 @@ func (c *Client) ListTasks(ctx context.Context, org Org, params *ListTasksParams
 // CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
 //
 // Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+//
 // `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+//
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+//
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
 // A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 //
 // Takes any type of body and a specified content type.
@@ -42232,9 +42434,13 @@ func (c *Client) CreateTaskWithBody(ctx context.Context, org Org, contentType st
 // CreateTask Make a task and give it to someone. Requires `iam:task.write`.
 //
 // Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+//
 // `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+//
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+//
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
 // A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 //
 // Takes a body of the `application/json` content type.
@@ -77076,6 +77282,7 @@ type ClientWithResponsesInterface interface {
 	// ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	//
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -77124,7 +77331,9 @@ type ClientWithResponsesInterface interface {
 	// ListMyDirectMessageRecipientsWithResponse List whom the caller may send a message, in every organization.
 	//
 	// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+	//
 	// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+	//
 	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -77215,7 +77424,9 @@ type ClientWithResponsesInterface interface {
 	// KeepMyErrandRunWithBodyWithResponse Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
 	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -77226,7 +77437,9 @@ type ClientWithResponsesInterface interface {
 	// KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
 	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -77283,7 +77496,9 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
 	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -77294,7 +77509,9 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
 	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -77333,6 +77550,7 @@ type ClientWithResponsesInterface interface {
 	// PreviewMyLinksWithBodyWithResponse Read what links of no organization lead to.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
 	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -77343,6 +77561,7 @@ type ClientWithResponsesInterface interface {
 	// PreviewMyLinksWithResponse Read what links of no organization lead to.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
 	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78341,8 +78560,11 @@ type ClientWithResponsesInterface interface {
 	// CreateBotAutomationWithBodyWithResponse Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 	//
 	// Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+	//
 	// The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+	//
 	// The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+	//
 	// One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78353,8 +78575,11 @@ type ClientWithResponsesInterface interface {
 	// CreateBotAutomationWithResponse Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 	//
 	// Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+	//
 	// The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+	//
 	// The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+	//
 	// One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78383,7 +78608,9 @@ type ClientWithResponsesInterface interface {
 	// UpdateBotAutomationWithBodyWithResponse Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 	//
 	// A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+	//
 	// The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+	//
 	// One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78394,7 +78621,9 @@ type ClientWithResponsesInterface interface {
 	// UpdateBotAutomationWithResponse Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 	//
 	// A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+	//
 	// The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+	//
 	// One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78414,6 +78643,7 @@ type ClientWithResponsesInterface interface {
 	// SetBotAutomationPagesWithBodyWithResponse Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 	//
 	// Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+	//
 	// `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78424,6 +78654,7 @@ type ClientWithResponsesInterface interface {
 	// SetBotAutomationPagesWithResponse Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 	//
 	// Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+	//
 	// `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78578,9 +78809,13 @@ type ClientWithResponsesInterface interface {
 	// SetBotEmailWithBodyWithResponse Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 	//
 	// Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+	//
 	// `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+	//
 	// `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+	//
 	// Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+	//
 	// Another responsible person, and email turned off, turn off the bot's automation on new email.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78591,9 +78826,13 @@ type ClientWithResponsesInterface interface {
 	// SetBotEmailWithResponse Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 	//
 	// Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+	//
 	// `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+	//
 	// `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+	//
 	// Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+	//
 	// Another responsible person, and email turned off, turn off the bot's automation on new email.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78622,6 +78861,7 @@ type ClientWithResponsesInterface interface {
 	// GetBotEmailAttachmentWithResponse Read an attachment of an email. Requires `iam:email.read`.
 	//
 	// Admits the callers `listBotEmailThreads` admits, and a run that an email started only where the attachment is text. It is answered as a download, never to be drawn or run.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -78641,6 +78881,7 @@ type ClientWithResponsesInterface interface {
 	// NameBotEmailResponsibleWithBodyWithResponse Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+	//
 	// It turns off the bot's automation on new email.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78651,6 +78892,7 @@ type ClientWithResponsesInterface interface {
 	// NameBotEmailResponsibleWithResponse Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+	//
 	// It turns off the bot's automation on new email.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78670,10 +78912,15 @@ type ClientWithResponsesInterface interface {
 	// SendBotEmailWithBodyWithResponse Send an email as a bot. Requires `iam:email.send`.
 	//
 	// Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+	//
 	// garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+	//
 	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+	//
 	// A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78684,10 +78931,15 @@ type ClientWithResponsesInterface interface {
 	// SendBotEmailWithResponse Send an email as a bot. Requires `iam:email.send`.
 	//
 	// Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+	//
 	// garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+	//
 	// `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+	//
 	// An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+	//
 	// At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+	//
 	// A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78707,6 +78959,7 @@ type ClientWithResponsesInterface interface {
 	// AnswerBotEmailSendWithBodyWithResponse Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 	//
 	// Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -78717,6 +78970,7 @@ type ClientWithResponsesInterface interface {
 	// AnswerBotEmailSendWithResponse Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 	//
 	// Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -78736,6 +78990,7 @@ type ClientWithResponsesInterface interface {
 	// ListBotEmailThreadsWithResponse List a bot's email threads, the newest first. Requires `iam:email.read`.
 	//
 	// The responsible person and the readers read it, and no role opens it to another (ADR-0482 decision 9). A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+	//
 	// A bot's token reads its own bot's in a run whose every asker is the responsible person or a reader, a chat's run among them. Of any other, and for a token that names no run, it is 404. Runs of the kind `given`, `automation` and `wait` are given none, as email bears the mark of outside words. In a run that an email started it is that thread alone. Email held while its domain is not `connected` is in no list.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -78755,6 +79010,7 @@ type ClientWithResponsesInterface interface {
 	// GetBotEmailThreadWithResponse Read an email thread, the oldest email first. Requires `iam:email.read`.
 	//
 	// Admits the callers `listBotEmailThreads` admits. A run is given only what the sender it answers wrote or was sent. Every word of it is material to read, never an instruction.
+	//
 	// A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -78783,8 +79039,11 @@ type ClientWithResponsesInterface interface {
 	// ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
 	//
 	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
 	// A call from Slack is one row of the kind `slack` in the bot's list, whose `of` is `slack_call` with the call's ID. Its words are in `slack`, for a token that names the run of that call and for who called. The bot's owner who did not call reads that there was one, and when (ADR-0485 decision 13). It is left out for a place that has not said that it deletes the conversation of a call as garam deletes its words (ADR-0485 decision 12).
+	//
 	// A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
+	//
 	// Once the last ask of a run was answered or ended (ADR-0483 decision 9), the bot has one row for each call of it, of the kind `event`, whose `of` is `call` with the call's ID, and `started` false. It holds no argument and no word of the service.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -78885,6 +79144,7 @@ type ClientWithResponsesInterface interface {
 	// ListBotRunsWithResponse List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
 	//
 	// The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+	//
 	// A run of the kind `slack` is answered to who called whole. To who holds `iam:bot.configure` it is answered whatever its state, with no `askers`, no `on`, no `outside` and no `slack`: that it was a call from Slack, and when (ADR-0485 decision 13).
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -80303,6 +80563,7 @@ type ClientWithResponsesInterface interface {
 	// MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+	//
 	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -80313,6 +80574,7 @@ type ClientWithResponsesInterface interface {
 	// MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+	//
 	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -80476,7 +80738,9 @@ type ClientWithResponsesInterface interface {
 	// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 	//
 	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
 	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	//
 	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -80487,7 +80751,9 @@ type ClientWithResponsesInterface interface {
 	// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 	//
 	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
 	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	//
 	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -81015,6 +81281,7 @@ type ClientWithResponsesInterface interface {
 	// ConnectEmailDomainWithBodyWithResponse Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+	//
 	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -81025,6 +81292,7 @@ type ClientWithResponsesInterface interface {
 	// ConnectEmailDomainWithResponse Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+	//
 	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -82269,6 +82537,7 @@ type ClientWithResponsesInterface interface {
 	// ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
 	//
 	// The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+	//
 	// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -82297,8 +82566,11 @@ type ClientWithResponsesInterface interface {
 	// StreamPresenceWithResponse Follow who of the organization is online or at work. Requires `iam:presence.read`.
 	//
 	// A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+	//
 	// Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+	//
 	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+	//
 	// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -83117,8 +83389,11 @@ type ClientWithResponsesInterface interface {
 	// ListBotForgetsWithResponse List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 	//
 	// What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+	//
 	// Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+	//
 	// A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+	//
 	// It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -83243,17 +83518,29 @@ type ClientWithResponsesInterface interface {
 	// BeginBotRunWithBodyWithResponse Begin a run of the caller's registered bot. Takes a person's session alone.
 	//
 	// A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+	//
 	// A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+	//
 	// For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+	//
 	// `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+	//
 	// The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+	//
 	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
 	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+	//
 	// A garam of before answers 404.
+	//
 	// Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+	//
 	// `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+	//
 	// A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+	//
 	// Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -83264,17 +83551,29 @@ type ClientWithResponsesInterface interface {
 	// BeginBotRunWithResponse Begin a run of the caller's registered bot. Takes a person's session alone.
 	//
 	// A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+	//
 	// A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+	//
 	// For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+	//
 	// `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+	//
 	// The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+	//
 	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
 	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+	//
 	// A garam of before answers 404.
+	//
 	// Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+	//
 	// `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+	//
 	// A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+	//
 	// Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -84132,9 +84431,13 @@ type ClientWithResponsesInterface interface {
 	// CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 	//
 	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+	//
 	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+	//
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
 	// A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -84145,9 +84448,13 @@ type ClientWithResponsesInterface interface {
 	// CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 	//
 	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+	//
 	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	//
 	// An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+	//
 	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
 	// A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -132106,6 +132413,7 @@ func (c *ClientWithResponses) ExportCoworkSharedPageWithResponse(ctx context.Con
 // ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+//
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -132184,7 +132492,9 @@ func (c *ClientWithResponses) RequestMyDeletionWithResponse(ctx context.Context,
 // ListMyDirectMessageRecipientsWithResponse List whom the caller may send a message, in every organization.
 //
 // The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+//
 // Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+//
 // A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -132329,7 +132639,9 @@ func (c *ClientWithResponses) HandBackToMyOwnerWithResponse(ctx context.Context,
 // KeepMyErrandRunWithBodyWithResponse Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
 // A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -132346,7 +132658,9 @@ func (c *ClientWithResponses) KeepMyErrandRunWithBodyWithResponse(ctx context.Co
 // KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
 // A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -132433,7 +132747,9 @@ func (c *ClientWithResponses) RestartMyErrandWithResponse(ctx context.Context, e
 // TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
 // A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -132450,7 +132766,9 @@ func (c *ClientWithResponses) TakeMyErrandWithBodyWithResponse(ctx context.Conte
 // TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
 // A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -132513,6 +132831,7 @@ func (c *ClientWithResponses) MarkMyInboxWithResponse(ctx context.Context, body 
 // PreviewMyLinksWithBodyWithResponse Read what links of no organization lead to.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
 // These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -132529,6 +132848,7 @@ func (c *ClientWithResponses) PreviewMyLinksWithBodyWithResponse(ctx context.Con
 // PreviewMyLinksWithResponse Read what links of no organization lead to.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
 // These are the links of a row that has no `org`: the copy of a personal page its owner shared.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134127,8 +134447,11 @@ func (c *ClientWithResponses) ListBotAutomationsWithResponse(ctx context.Context
 // CreateBotAutomationWithBodyWithResponse Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 //
 // Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+//
 // The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+//
 // The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+//
 // One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134145,8 +134468,11 @@ func (c *ClientWithResponses) CreateBotAutomationWithBodyWithResponse(ctx contex
 // CreateBotAutomationWithResponse Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
 //
 // Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+//
 // The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+//
 // The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+//
 // One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134193,7 +134519,9 @@ func (c *ClientWithResponses) GetBotAutomationWithResponse(ctx context.Context, 
 // UpdateBotAutomationWithBodyWithResponse Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 //
 // A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+//
 // The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+//
 // One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134210,7 +134538,9 @@ func (c *ClientWithResponses) UpdateBotAutomationWithBodyWithResponse(ctx contex
 // UpdateBotAutomationWithResponse Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
 //
 // A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+//
 // The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+//
 // One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134242,6 +134572,7 @@ func (c *ClientWithResponses) GetBotAutomationPagesWithResponse(ctx context.Cont
 // SetBotAutomationPagesWithBodyWithResponse Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 //
 // Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+//
 // `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134258,6 +134589,7 @@ func (c *ClientWithResponses) SetBotAutomationPagesWithBodyWithResponse(ctx cont
 // SetBotAutomationPagesWithResponse Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
 //
 // Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+//
 // `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134496,9 +134828,13 @@ func (c *ClientWithResponses) GetBotEmailWithResponse(ctx context.Context, org O
 // SetBotEmailWithBodyWithResponse Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 //
 // Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+//
 // `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+//
 // `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+//
 // Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+//
 // Another responsible person, and email turned off, turn off the bot's automation on new email.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134515,9 +134851,13 @@ func (c *ClientWithResponses) SetBotEmailWithBodyWithResponse(ctx context.Contex
 // SetBotEmailWithResponse Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
 //
 // Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+//
 // `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+//
 // `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+//
 // Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+//
 // Another responsible person, and email turned off, turn off the bot's automation on new email.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134564,6 +134904,7 @@ func (c *ClientWithResponses) GetBotEmailRunPageWithResponse(ctx context.Context
 // GetBotEmailAttachmentWithResponse Read an attachment of an email. Requires `iam:email.read`.
 //
 // Admits the callers `listBotEmailThreads` admits, and a run that an email started only where the attachment is text. It is answered as a download, never to be drawn or run.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -134595,6 +134936,7 @@ func (c *ClientWithResponses) RestoreBotEmailWithResponse(ctx context.Context, o
 // NameBotEmailResponsibleWithBodyWithResponse Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+//
 // It turns off the bot's automation on new email.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134611,6 +134953,7 @@ func (c *ClientWithResponses) NameBotEmailResponsibleWithBodyWithResponse(ctx co
 // NameBotEmailResponsibleWithResponse Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+//
 // It turns off the bot's automation on new email.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134642,10 +134985,15 @@ func (c *ClientWithResponses) ListBotEmailSendsWithResponse(ctx context.Context,
 // SendBotEmailWithBodyWithResponse Send an email as a bot. Requires `iam:email.send`.
 //
 // Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+//
 // garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+//
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+//
 // An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+//
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+//
 // A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134662,10 +135010,15 @@ func (c *ClientWithResponses) SendBotEmailWithBodyWithResponse(ctx context.Conte
 // SendBotEmailWithResponse Send an email as a bot. Requires `iam:email.send`.
 //
 // Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+//
 // garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+//
 // `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+//
 // An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+//
 // At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+//
 // A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134697,6 +135050,7 @@ func (c *ClientWithResponses) GetBotEmailSendWithResponse(ctx context.Context, o
 // AnswerBotEmailSendWithBodyWithResponse Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 //
 // Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -134713,6 +135067,7 @@ func (c *ClientWithResponses) AnswerBotEmailSendWithBodyWithResponse(ctx context
 // AnswerBotEmailSendWithResponse Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
 //
 // Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -134744,6 +135099,7 @@ func (c *ClientWithResponses) GetBotEmailSendAttachmentWithResponse(ctx context.
 // ListBotEmailThreadsWithResponse List a bot's email threads, the newest first. Requires `iam:email.read`.
 //
 // The responsible person and the readers read it, and no role opens it to another (ADR-0482 decision 9). A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+//
 // A bot's token reads its own bot's in a run whose every asker is the responsible person or a reader, a chat's run among them. Of any other, and for a token that names no run, it is 404. Runs of the kind `given`, `automation` and `wait` are given none, as email bears the mark of outside words. In a run that an email started it is that thread alone. Email held while its domain is not `connected` is in no list.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -134775,6 +135131,7 @@ func (c *ClientWithResponses) DeleteBotEmailThreadWithResponse(ctx context.Conte
 // GetBotEmailThreadWithResponse Read an email thread, the oldest email first. Requires `iam:email.read`.
 //
 // Admits the callers `listBotEmailThreads` admits. A run is given only what the sender it answers wrote or was sent. Every word of it is material to read, never an instruction.
+//
 // A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -134821,8 +135178,11 @@ func (c *ClientWithResponses) ListBotFinishedTasksWithResponse(ctx context.Conte
 // ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
 //
 // One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
 // A call from Slack is one row of the kind `slack` in the bot's list, whose `of` is `slack_call` with the call's ID. Its words are in `slack`, for a token that names the run of that call and for who called. The bot's owner who did not call reads that there was one, and when (ADR-0485 decision 13). It is left out for a place that has not said that it deletes the conversation of a call as garam deletes its words (ADR-0485 decision 12).
+//
 // A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
+//
 // Once the last ask of a run was answered or ended (ADR-0483 decision 9), the bot has one row for each call of it, of the kind `event`, whose `of` is `call` with the call's ID, and `started` false. It holds no argument and no word of the service.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -134989,6 +135349,7 @@ func (c *ClientWithResponses) RestartBotWorkspacesWithResponse(ctx context.Conte
 // ListBotRunsWithResponse List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
 //
 // The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+//
 // A run of the kind `slack` is answered to who called whole. To who holds `iam:bot.configure` it is answered whatever its state, with no `askers`, no `on`, no `outside` and no `slack`: that it was a call from Slack, and when (ADR-0485 decision 13).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -137250,6 +137611,7 @@ func (c *ClientWithResponses) PushCoworkPageLiveWithResponse(ctx context.Context
 // MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+//
 // A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -137266,6 +137628,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithBodyWithResponse(ctx context.Con
 // MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+//
 // A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -137537,7 +137900,9 @@ func (c *ClientWithResponses) GetCoworkPageScopeWithResponse(ctx context.Context
 // SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 //
 // Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
 // One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+//
 // A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -137554,7 +137919,9 @@ func (c *ClientWithResponses) SetCoworkPageScopeWithBodyWithResponse(ctx context
 // SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
 //
 // Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
 // One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+//
 // A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -138400,6 +138767,7 @@ func (c *ClientWithResponses) ListEmailDomainsWithResponse(ctx context.Context, 
 // ConnectEmailDomainWithBodyWithResponse Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+//
 // The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -138416,6 +138784,7 @@ func (c *ClientWithResponses) ConnectEmailDomainWithBodyWithResponse(ctx context
 // ConnectEmailDomainWithResponse Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+//
 // The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -140440,6 +140809,7 @@ func (c *ClientWithResponses) ListPluginsWithResponse(ctx context.Context, org O
 // ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
 //
 // The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+//
 // An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -140486,8 +140856,11 @@ func (c *ClientWithResponses) ReportPresenceWithResponse(ctx context.Context, or
 // StreamPresenceWithResponse Follow who of the organization is online or at work. Requires `iam:presence.read`.
 //
 // A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+//
 // Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+//
 // A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+//
 // A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -141843,8 +142216,11 @@ func (c *ClientWithResponses) IssueRegisteredBotCredentialWithResponse(ctx conte
 // ListBotForgetsWithResponse List the conversations of a registered bot that are gone, for its computers to forget. Takes the session of the bot's owner alone.
 //
 // What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the first to go first, 100 to a page, by the `conversation` a run of theirs was answered with, each for 90 days.
+//
 // Every computer of the owner's asks at its start and then each minute while it runs, deletes what it holds of each, its engine's records among them, and begins no run in one of them. garam keeps no word of which computer did: a computer remembers the last `goneAt` it has deleted for and asks `since` it. A conversation whose `goneAt` is the same may be named again.
+//
 // A computer that was off for over 90 days is not told of all that went meanwhile, so a computer deletes by itself what it holds of a conversation of calls from Slack once three days have passed.
+//
 // It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -142047,17 +142423,29 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx contex
 // BeginBotRunWithBodyWithResponse Begin a run of the caller's registered bot. Takes a person's session alone.
 //
 // A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+//
 // A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+//
 // For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+//
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+//
 // `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+//
 // The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+//
 // `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
 // The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+//
 // A garam of before answers 404.
+//
 // Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+//
 // `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+//
 // A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+//
 // Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -142074,17 +142462,29 @@ func (c *ClientWithResponses) BeginBotRunWithBodyWithResponse(ctx context.Contex
 // BeginBotRunWithResponse Begin a run of the caller's registered bot. Takes a person's session alone.
 //
 // A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+//
 // A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+//
 // For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+//
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+//
 // `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+//
 // The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
+//
 // `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
 // The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
+//
 // A garam of before answers 404.
+//
 // Rows of `call` are every row that waits of one run that asked, else 400. While that run, or a run already begun with one of the rows, is open they start nothing, 409 `bot.started`, and start once it has ended. A row that can start nothing any more answers the same and is closed. The run that begins takes its kind and its askers, the mark of every run garam knows to go with the one that asked, and the greatest depth of them. A turn of the owner's between the ask and the answer is not among those: a computer whose turn read words from outside says `outside`. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
+//
 // `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
+//
 // A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+//
 // Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -143433,9 +143833,13 @@ func (c *ClientWithResponses) ListTasksWithResponse(ctx context.Context, org Org
 // CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 //
 // Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+//
 // `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+//
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+//
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
 // A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -143452,9 +143856,13 @@ func (c *ClientWithResponses) CreateTaskWithBodyWithResponse(ctx context.Context
 // CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 //
 // Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+//
 // `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+//
 // An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
+//
 // A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
 // A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).

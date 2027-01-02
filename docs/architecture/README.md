@@ -2782,7 +2782,7 @@ ADRs:
   desktop share; a page is written where it is read and shared by
   four roles over IAM, and every edit lands at once with versions to
   take it back; accepted (garam-server ADR 0356, bundle 1); superseded
-  in part by 0379 and 0388
+  in part by 0379, 0388 and 0527
 - [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — the desktop's empty panes say one line under one icon; an
   organization's home lists the person's to-do, next meeting and the
@@ -3222,8 +3222,8 @@ ADRs:
 - [0436](./adr/0436-a-cowork-template-is-a-page-whose-sealed-sheet-says-so-saved-from-any-page-a-person-reads-and-listed-only-where-a-page-is-started.md)
   — a Cowork template is a page whose sealed sheet says so, saved by a
   person from any page they read, narrowed to its maker, and left out of
-  the tree, lists, search and live notices by the server; accepted, not
-  built
+  the tree, lists, search and live notices by the server; superseded in
+  part by 0527; accepted, not built
 - [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
   — a Cowork page's columns, note and collection place are marked lines
   of its one Markdown body; a mark that is part of no group is an
@@ -3234,7 +3234,7 @@ ADRs:
   answered and kept in the sealed sheet; a folder is one at any depth,
   the top folders are sections of the left menu in an order of each
   person's own, and a move that changes who can see is confirmed first;
-  supersedes 0388 in part; accepted, the names built
+  supersedes 0388 in part; extended by 0527; accepted, the names built
 - [0440](./adr/0440-a-folder-opens-as-cards-that-draw-what-is-in-them-on-the-screen-that-shows-them.md)
   — a folder opens as cards, or the list each person picks, narrowed by
   kind; a card reads what it draws when it comes on the screen, six at
@@ -3633,3 +3633,10 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0527](./adr/0527-a-cowork-page-is-open-as-the-page-above-it-is-unless-it-has-a-scope-of-its-own-and-only-who-manages-a-narrowed-folder-opens-a-page-past-it.md)
+  — a Cowork page is open as the page above it is unless it has a scope of
+  its own, and the nearest scope decides alone; who made a page changes
+  its scope, only who manages a narrowed folder opens a page past it, by
+  scope, move, link or template, and a change that opens a page is shown
+  and confirmed first; supersedes 0363 and 0436 in part; accepted, not
+  built

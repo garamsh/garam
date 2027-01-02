@@ -85,6 +85,69 @@ export interface BotAI {
 }
 
 /**
+ * BotEmail is a bot's email at an organization, as far as the
+ * signed-in person may see it.
+ */
+export interface BotEmail {
+    /**
+     * Known is whether the server runs email. One that does not answers
+     * nothing else.
+     */
+    "known": boolean;
+    "on": boolean;
+
+    /**
+     * Available is whether a domain is connected to have an address on.
+     */
+    "available": boolean;
+
+    /**
+     * Value is allow or ask.
+     */
+    "value": string;
+
+    /**
+     * Addresses are the bot's, without those a company's own address
+     * forwards to.
+     */
+    "addresses": string[] | null;
+
+    /**
+     * Responsible answers what waits, nil where nobody is named or the
+     * person may not see who.
+     */
+    "responsible": EmailParty | null;
+    "readers": EmailParty[] | null;
+
+    /**
+     * MayConfigure is whether the person may set it, and Version what
+     * they then name.
+     */
+    "mayConfigure": boolean;
+    "version": number;
+    "domains": EmailDomain[] | null;
+
+    /**
+     * SendingStopped is whether garam stopped the organization from
+     * sending.
+     */
+    "sendingStopped": boolean;
+}
+
+/**
+ * BotEmailChange is the whole of a bot's email settings. Name and
+ * Domain choose an address, and are empty where the bot keeps its own.
+ */
+export interface BotEmailChange {
+    "on": boolean;
+    "value": string;
+    "version": number;
+    "name": string;
+    "domain": string;
+    "readers": string[] | null;
+}
+
+/**
  * ChainLink is a process of how a product is made, with those that may
  * follow it.
  */
@@ -119,6 +182,28 @@ export interface ChatBot {
      * AI is what the bot runs on, nil where garam does not say.
      */
     "ai"?: BotAI | null;
+}
+
+/**
+ * EmailDomain is a connected domain that receives.
+ */
+export interface EmailDomain {
+    "id": string;
+    "name": string;
+}
+
+/**
+ * EmailParty is a person or a team of the organization. Name is empty
+ * where garam gives none.
+ */
+export interface EmailParty {
+    "grn": string;
+    "name": string;
+
+    /**
+     * You says it is the signed-in person.
+     */
+    "you": boolean;
 }
 
 /**

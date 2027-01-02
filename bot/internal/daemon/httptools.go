@@ -75,6 +75,11 @@ func (h *handler) takeToolCalls(w http.ResponseWriter, r *http.Request) {
 		h.svc.ReturnToolCalls(calls)
 		return
 	}
+	if h.turns != nil {
+		for i := range calls {
+			calls[i].GitHubReached = h.turns.Reached(h.svc, calls[i].Bot, calls[i].Task)
+		}
+	}
 	answer(w, http.StatusOK, v1alpha1.ToolCalls{Calls: calls})
 }
 

@@ -60,6 +60,9 @@ func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs, con
 	if err := p.forgetTaskEnd(name, runs); err != nil {
 		return err
 	}
+	if err := p.forgetReached(name, runs); err != nil {
+		return err
+	}
 
 	return forgetRuns(ctx, l.data, engines, runs, conversations)
 }
@@ -175,20 +178,14 @@ func lockPacked(ctx context.Context, root *os.Root, at string, mode fs.FileMode)
 	}
 }
 
-// dropPacked takes the branches out of the refs git packed into one file.
+// dropPacked takes the branches out of the refs git packed into one file. It takes git's lock only
+// where the file names one of them, so that a lock a killed git left fails no other removal.
 func dropPacked(ctx context.Context, root *os.Root, at string, branches map[string]bool) (err error) {
-	info, err := root.Lstat(at)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+	_, mode, found, err := withoutRefs(root, at, branches)
+	if err != nil || !found {
 		return err
 	}
-	if !info.Mode().IsRegular() || info.Size() > maxPackedRefs {
-		return fmt.Errorf("%s is no file of refs", at)
-	}
-	// Taken before the read, so that no writer's change is lost under this one.
-	lock, err := lockPacked(ctx, root, at, info.Mode().Perm())
+	lock, err := lockPacked(ctx, root, at, mode)
 	if err != nil {
 		return err
 	}
@@ -199,9 +196,38 @@ func dropPacked(ctx context.Context, root *os.Root, at string, branches map[stri
 			err = errors.Join(err, closed, root.Remove(at+".lock"))
 		}
 	}()
+	// Read again under the lock, so that no writer's change is lost under this one.
+	kept, _, found, err := withoutRefs(root, at, branches)
+	if err != nil || !found {
+		return err
+	}
+	if _, err := lock.Write(kept); err != nil {
+		return err
+	}
+	if err := root.Rename(at+".lock", at); err != nil {
+		return err
+	}
+	renamed = true
+
+	return nil
+}
+
+// withoutRefs reads the file of refs at and answers it without the branches, with the file's mode,
+// and whether it named any of them.
+func withoutRefs(root *os.Root, at string, branches map[string]bool) ([]byte, fs.FileMode, bool, error) {
+	info, err := root.Lstat(at)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, false, nil
+	}
+	if err != nil {
+		return nil, 0, false, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxPackedRefs {
+		return nil, 0, false, fmt.Errorf("%s is no file of refs", at)
+	}
 	raw, err := root.ReadFile(at)
 	if err != nil {
-		return err
+		return nil, 0, false, err
 	}
 	var kept bytes.Buffer
 	dropped := false
@@ -219,18 +245,8 @@ func dropPacked(ctx context.Context, root *os.Root, at string, branches map[stri
 		}
 		kept.Write(line)
 	}
-	if !dropped {
-		return nil
-	}
-	if _, err := lock.Write(kept.Bytes()); err != nil {
-		return err
-	}
-	if err := root.Rename(at+".lock", at); err != nil {
-		return err
-	}
-	renamed = true
 
-	return nil
+	return kept.Bytes(), info.Mode().Perm(), dropped, nil
 }
 
 // forgetRecords removes what Claude Code and Codex keep in the engine folder root of what ran in the

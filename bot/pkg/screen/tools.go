@@ -147,6 +147,12 @@ func (m *Manager) register(s *mcp.Server) {
 		}
 		defer release()
 		tabs, err := r.target.Tabs(ctx)
+		// A tab whose page the task may not be shown is listed with neither its address nor its title.
+		for i, t := range tabs {
+			if m.shows(r, hostname(t.URL)) != nil {
+				tabs[i] = Tab{ID: t.ID}
+			}
+		}
 
 		return nil, Tabs{Tabs: tabs}, err
 	})
@@ -181,8 +187,18 @@ func (m *Manager) register(s *mcp.Server) {
 			return nil, Read{}, err
 		}
 		defer release()
+		// Asked before and after, so that a page that moves on while it is read is asked about too.
+		if err := m.showsTab(ctx, r, tab); err != nil {
+			return nil, Read{}, err
+		}
 		got, err := r.target.Read(ctx, tab)
 		if err != nil {
+			return nil, Read{}, err
+		}
+		if err := m.shows(r, got.Host); err != nil {
+			return nil, Read{}, err
+		}
+		if err := m.showsTab(ctx, r, tab); err != nil {
 			return nil, Read{}, err
 		}
 

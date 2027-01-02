@@ -3612,3 +3612,9 @@ ADRs:
   registration there alone, a seat is asked for from a bot's own page,
   and the Teams head leads to the table; supersedes 0365 in part;
   accepted, built
+- [0511](./adr/0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)
+  — garam's Linux is made from Debian 13's `main` with its cloud kernel,
+  from one time of `snapshot.debian.org` under keys held by fingerprint,
+  states the settings Ubuntu's packages gave, and says it is made from
+  Debian without taking its name; supersedes 0477 and 0493 in part;
+  accepted, not built

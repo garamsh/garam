@@ -7,7 +7,9 @@
 > Linux superseded, on macOS, by
 > [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md);
 > decisions 5 and 9 superseded in part, on Windows, by
-> [ADR-0507](./0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
+> [ADR-0507](./0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md);
+> decisions 5, 7 and 11 superseded in part, as to the base, by
+> [ADR-0511](./0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)
 > Date: 2026-12-28
 
 Drafted for #3008. It answers the sandbox on macOS and on Windows that

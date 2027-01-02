@@ -54,6 +54,8 @@ type Email struct {
 	// it was not kept.
 	Truncated bool `json:"truncated"`
 	Virus     bool `json:"virus"`
+	// Spam says it is in the spam folder.
+	Spam bool `json:"spam"`
 	// Send is the ID of the send of one that went.
 	Send string `json:"send"`
 }
@@ -246,7 +248,7 @@ func emailOf(e platformsdk.Email) Email {
 		ID: e.Id, At: e.At, Out: held(e.Direction) == platformsdk.EmailOut, From: mailbox(held(e.From)),
 		To: mailboxes(e.To), Cc: mailboxes(e.Cc), Subject: text(e.Subject), Text: text(e.Text),
 		Attachments: attachments(e.Attachments), SenderKnown: held(e.SenderKnown), Truncated: held(e.Truncated),
-		Virus: held(e.Virus), Send: text(e.Send),
+		Virus: held(e.Virus), Spam: held(e.Spam), Send: text(e.Send),
 	}
 	if e.ReplyTo != nil {
 		to := mailbox(*e.ReplyTo)

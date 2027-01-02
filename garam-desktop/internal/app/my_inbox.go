@@ -189,8 +189,23 @@ func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error
 			out.Unread++
 		}
 	}
+	nameOrgs(out.Rows, out.Orgs)
 	together(out.Rows)
 	return out, nil
+}
+
+// nameOrgs names the organization of each row that holds its identifier
+// alone, as what this PC makes of an organization's does.
+func nameOrgs(rows []inbox.Row, orgs []worktask.OrgRead) {
+	names := map[string]string{}
+	for _, o := range orgs {
+		names[o.Org] = o.Name
+	}
+	for i := range rows {
+		if rows[i].OrgName == "" {
+			rows[i].OrgName = names[rows[i].Org]
+		}
+	}
 }
 
 // together puts rows newest first with the rows of one link side by

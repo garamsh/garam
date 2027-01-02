@@ -21386,7 +21386,7 @@ type ClientInterface interface {
 
 	// CreateBotWaitWithBody Have a cluster's bot start again at a time. Is that bot.
 	//
-	// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+	// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21395,7 +21395,7 @@ type ClientInterface interface {
 
 	// CreateBotWait Have a cluster's bot start again at a time. Is that bot.
 	//
-	// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+	// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -31748,7 +31748,7 @@ func (c *Client) ListBotWaits(ctx context.Context, org Org, botSlug BotSlug, par
 
 // CreateBotWaitWithBody Have a cluster's bot start again at a time. Is that bot.
 //
-// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -31767,7 +31767,7 @@ func (c *Client) CreateBotWaitWithBody(ctx context.Context, org Org, botSlug Bot
 
 // CreateBotWait Have a cluster's bot start again at a time. Is that bot.
 //
-// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -77797,7 +77797,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBotWaitWithBodyWithResponse Have a cluster's bot start again at a time. Is that bot.
 	//
-	// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+	// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -77806,7 +77806,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBotWaitWithResponse Have a cluster's bot start again at a time. Is that bot.
 	//
-	// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+	// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -133119,7 +133119,7 @@ func (c *ClientWithResponses) ListBotWaitsWithResponse(ctx context.Context, org 
 
 // CreateBotWaitWithBodyWithResponse Have a cluster's bot start again at a time. Is that bot.
 //
-// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -133134,7 +133134,7 @@ func (c *ClientWithResponses) CreateBotWaitWithBodyWithResponse(ctx context.Cont
 
 // CreateBotWaitWithResponse Have a cluster's bot start again at a time. Is that bot.
 //
-// At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+// At its time the bot goes on once with who asked in the run that made it, its mark, and one step deeper (ADR-0481 decision 14). It goes on in that run's conversation, or, where decision 6 lets given work not go on there, in a new one on the same work. It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

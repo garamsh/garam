@@ -39,7 +39,9 @@ const taken = '+'
 // linux is a Machine whose Linux is the other end of a bridge in this
 // process, with a daemon that answers each line in kind.
 type linux struct {
-	t *testing.T
+	// noDisk is a machine on a PC that has no disk of the logins.
+	noDisk bool
+	t      *testing.T
 	// refuses is how many calls it does not answer yet.
 	refuses     atomic.Int32
 	start       error
@@ -98,7 +100,9 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 		return pc, ctx.Err()
 	}
 	assert.Equal(l.t, uint32(bridge.Port), port)
-	assert.Len(l.t, l.keys, 1, "the disk is open before the bridge")
+	if !l.noDisk {
+		assert.Len(l.t, l.keys, 1, "the disk is open before the bridge")
+	}
 	go func() {
 		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
 			bridge.Daemon: func(_ context.Context, c net.Conn) error {
@@ -638,4 +642,22 @@ func TestRun_LeavesTheLinuxOffWhereItDoesNotStart(t *testing.T) {
 	require.ErrorIs(t, <-over, m.start)
 	assert.Equal(t, []string{"start", "stop"}, m.seen())
 	assert.True(t, h.Folder.Off())
+}
+
+// The logins of a holder that was made without a key would lie in the open.
+func TestRun_StartsNothingWithoutAKeyButWhereThePCHasNoDiskOfLogins(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	h.Key = nil
+	_, over := run(t, h, m)
+	require.ErrorIs(t, <-over, ErrNotStarted)
+	assert.Empty(t, m.seen(), "no machine was started")
+
+	h, m = holds(t), newLinux(t)
+	h.Key, h.keyless = nil, true
+	m.noDisk = true
+	end, over := run(t, h, m)
+	answers(t, h)
+	end()
+	require.NoError(t, <-over)
+	assert.Empty(t, m.keys)
 }

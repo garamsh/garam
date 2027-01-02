@@ -13,9 +13,11 @@ const (
 	together = syscall.LOCK_SH
 )
 
-// itself has an open take the file and not what a link of its name is to, and
-// not wait at a pipe.
-const itself = syscall.O_NOFOLLOW | syscall.O_NONBLOCK
+// openItself opens the file at path and not what a link of its name is to,
+// and does not wait at a pipe.
+func openItself(path string, how int) (*os.File, error) {
+	return os.OpenFile(path, how|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600) //nolint:gosec // a lock in the holder's folder
+}
 
 // tryLock locks file until it is closed, and is false where another has
 // it.

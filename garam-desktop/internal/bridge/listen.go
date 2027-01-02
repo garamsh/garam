@@ -11,21 +11,9 @@ import (
 	"strconv"
 )
 
-// Ours is why folder is not one of root's or this account's own that
+// Ours is why folder is not one of the system's or this account's own that
 // gives others none of the rights in closed.
-func Ours(folder string, closed fs.FileMode) error {
-	info, err := os.Stat(folder)
-	if err != nil {
-		return err
-	}
-	if by, ok := owner(info); !ok || by != 0 && by != os.Geteuid() {
-		return fmt.Errorf("%s belongs to an account that is neither root nor this one", folder)
-	}
-	if mode := info.Mode().Perm(); mode&closed != 0 {
-		return fmt.Errorf("%s is open to other accounts: its mode is %#o", folder, mode)
-	}
-	return nil
-}
+func Ours(folder string, closed fs.FileMode) error { return ours(folder, closed) }
 
 // Listen serves a Unix socket at path, in a folder that this account
 // alone opens, in the place of one of an earlier bridge. It is renamed over

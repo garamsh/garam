@@ -43,8 +43,9 @@ func (s *service) chatOf(ctx context.Context, d Draft, bot string) (string, erro
 	if d.Chat != "" || d.RepliedTo == "" {
 		return cmp.Or(d.Chat, bot), nil
 	}
+	// The bot's own words are of a chat as the owner's are.
 	answered, err := s.repository.Message(ctx, d.RepliedTo)
-	if errors.Is(err, ErrUnknown) || err == nil && !OfOwnersChat(answered, bot) {
+	if errors.Is(err, ErrUnknown) || err == nil && answered.Sender != bot && answered.Recipient != bot {
 		return bot, nil
 	}
 	return cmp.Or(answered.Chat, bot), err

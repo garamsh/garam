@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -138,4 +139,115 @@ func TestMayBeginGiven_LooksAtTheFirstChatAlone(t *testing.T) {
 	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.False(t, may, "while the first works")
+}
+
+// into sends body to the chat of m.
+func (h *hub) into(t *testing.T, m message.Message, body string, byItself bool) message.Message {
+	t.Helper()
+	sent, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Chat: m.Chat, Body: body,
+		Own: !byItself, ByItself: byItself,
+	})
+	require.NoError(t, err)
+	return sent
+}
+
+// A head that waits lets a later task of its own lane go, and of no
+// other, whose turn is in hand.
+func TestDeliver_AWaitingHeadGivesOfItsOwnLaneAlone(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	behind := h.into(t, side, "more", false)
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "by an automation",
+		ByItself: true, Automation: "payments",
+	})
+	require.NoError(t, err)
+	h.onKey, h.givenKey = false, true
+
+	h.deliver(t)
+
+	assert.Equal(t, []bool{false}, h.givenIDs(behind))
+}
+
+// Given work of one lane goes before what that lane began by itself, and
+// before nothing of another.
+func TestDeliver_GivenWorkHoldsItsOwnLaneAlone(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t) // the side lane works
+	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true, AskedIn: side.ID})
+	first := h.into(t, message.Message{Chat: "mira"}, "look", true)
+
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true}, h.givenIDs(first), "the first chat waits on no other lane")
+}
+
+func TestDeliver_GivenWorkOfTheFirstLaneHoldsNoSideLane(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.send(t, "one")
+	h.deliver(t) // the first lane works
+	h.startGiven(t, "g1", aTask)
+	beside := h.into(t, side, "by itself", true)
+
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true}, h.givenIDs(beside))
+}
+
+// [safety] A task being given as the isolation switch begins is given
+// before HoldTurns returns.
+func TestHoldTurns_WaitsForATaskBeingGiven(t *testing.T) {
+	h := twoLanes(t)
+	m := h.send(t, "one")
+	entered, leave := make(chan struct{}), make(chan struct{})
+	h.giving = func() {
+		close(entered)
+		<-leave
+	}
+	delivered := make(chan error, 1)
+	go func() {
+		_, err := h.Deliver(context.Background())
+		delivered <- err
+	}()
+	<-entered
+
+	held := make(chan struct{})
+	go func() {
+		h.HoldTurns([]string{"mira"})
+		close(held)
+	}()
+
+	select {
+	case <-held:
+		require.Fail(t, "held while a task was being given")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(leave)
+	require.NoError(t, <-delivered)
+	<-held
+	_, given := h.given(m.ID)
+	assert.True(t, given)
+}
+
+func TestUnbegunGiven_AnswersThatOfEveryLane(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true, AskedIn: side.ID})
+	h.deliver(t)
+
+	unbegun, err := h.UnbegunGiven(t.Context(), "mira")
+
+	require.NoError(t, err)
+	require.Len(t, unbegun, 1)
+	assert.Equal(t, "answered", unbegun[0].Turn)
 }

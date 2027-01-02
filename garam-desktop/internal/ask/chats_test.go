@@ -71,3 +71,26 @@ func TestAnswer_TellsNothingOfAnotherChatsCalls(t *testing.T) {
 	assert.Equal(t, further.Chat, answer.Chat)
 	assert.NotContains(t, h.input(answer.ID), "denied as not answered")
 }
+
+func TestUntold_GoesByTheChatOfTheReply(t *testing.T) {
+	h, turn, _ := asking(t)
+	h.end(t, turn)
+	require.NoError(t, h.Stopped(t.Context(), h.onlyTask(t)))
+	further := h.turnIn(t, "", "another")
+	h.end(t, further)
+	said, err := h.messages.Conversation(t.Context(), participant.OwnerID, further.Chat)
+	require.NoError(t, err)
+	last := said[len(said)-1]
+	require.Equal(t, "mira", last.Sender)
+
+	m, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "And?", Own: true, RepliedTo: last.ID,
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+
+	kept, err := h.messages.Turn(t.Context(), m.ID)
+	require.NoError(t, err)
+	assert.Equal(t, further.Chat, kept.Chat)
+	assert.NotContains(t, h.input(m.ID), "denied as not answered")
+}

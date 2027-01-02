@@ -321,7 +321,7 @@ type service struct {
 	answering sync.Mutex
 	// delivering holds, for each bot, from a task's read to what was
 	// done with it, so that a chat is not deleted while a task of it is
-	// being given: a bot's id to its *sync.Mutex.
+	// being given: a bot's id to its *sync.RWMutex.
 	delivering sync.Map
 	// lanes holds the same for each lane.
 	lanes sync.Map
@@ -332,7 +332,7 @@ type service struct {
 	// page is told of it while the work runs, so it is not stored.
 	refused sync.Map
 	// suggested holds, for each chat, the suggestion after its last
-	// answer to the owner: a bot's id to its suggestion. It is kept in
+	// answer to the owner: a chat's id to its suggestion. It is kept in
 	// memory alone.
 	suggested sync.Map
 

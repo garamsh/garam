@@ -2723,7 +2723,9 @@ bot's Inbox at its organization and asks garam for a run of them
   opened again; a comment on a task of its, and one on a page that
   mentions it; the answer to a call of a tool of the organization. A row
   with outside words starts nothing, and neither does a message, an
-  automation's or a wait's.
+  automation's or a wait's. The answer to a question of a task is asked
+  of garam for all that, which refuses it where the task itself holds
+  outside words, and the run and the turn it starts bear the mark.
 - It is off until the bot's owner turns it on in the bot's settings,
   under Access, for everybody who may write to the bot or for the
   people, teams and bots they choose (`given_work`). Of a bot's work the

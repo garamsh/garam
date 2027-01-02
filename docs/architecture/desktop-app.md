@@ -1801,6 +1801,14 @@ developer-mode on|off` under a polkit action of its own, which asks
   nothing is mounted but what garam's Linux has under WSL 2. A
   distribution that does not read so, or is not read, is not started.
   Not built: the start that asks.
+- **On Windows the bridge is held to the account** (ADR-0477). The
+  bridge's folder is refused where another account owns it or, for a
+  folder that is to be closed, may open it; the system and its
+  administrators stand where root does. A connection is taken from a
+  process of this account alone. A Windows PC's Linux is one disk, so its
+  holder is made without a disk of the logins, and no other system's
+  build can make one so. Not built: the Windows machine that the holder
+  runs.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

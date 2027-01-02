@@ -424,3 +424,24 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	assert.False(t, works[0].InHand())
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
 }
+
+// A bot that works in two of its chats has a work of each.
+func TestRemoteHub_TellsTheWorkOfEachChat(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)")
+	require.NoError(t, err)
+	for i, one := range []struct{ id, chat, lane, state string }{
+		{"A", "mira", "mira", "given"}, {"B", "second", "mira-2", "given"}, {"C", "second", "mira-2", "pending"},
+	} {
+		_, err := h.db.ExecContext(t.Context(), "INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES (?, 'chat', 'owner', 'mira', 'x', ?, 'sent', ?)",
+			one.id, i+1, one.chat)
+		require.NoError(t, err)
+		_, err = h.db.ExecContext(t.Context(), "INSERT INTO tasks (message, bot, state, lane) VALUES (?, 'mira', ?, ?)", one.id, one.state, one.lane)
+		require.NoError(t, err)
+	}
+
+	shown, err := h.Shown(t.Context())
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []remote.ChatMessage{{Chat: "mira", Message: "A"}, {Chat: "second", Message: "B"}}, shown.Bots[0].Works)
+}

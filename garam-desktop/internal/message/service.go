@@ -72,6 +72,9 @@ type Service interface {
 	// InHandOf answers the message of bot's task in hand, and whether
 	// it has one.
 	InHandOf(ctx context.Context, bot string) (Message, bool, error)
+	// AllInHandOf answers the messages of all of bot's tasks in hand,
+	// of which it has one in each lane.
+	AllInHandOf(ctx context.Context, bot string) ([]Message, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -668,6 +671,19 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
 	running, ok, err := s.repository.Running(ctx, bot)
 	return running.Message, ok, err
+}
+
+// AllInHandOf implements Service.
+func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error) {
+	running, err := s.repository.AllRunning(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Message, len(running))
+	for i, one := range running {
+		all[i] = one.Message
+	}
+	return all, nil
 }
 
 // OwnersChat implements Service.

@@ -113,6 +113,9 @@ type Repository interface {
 	// oldest pending one, which a tool call can come from before it is
 	// recorded as given. It reports false for a bot with none.
 	Running(ctx context.Context, bot string) (Task, bool, error)
+	// AllRunning answers every task of bot's that is given, one to a
+	// lane, and what Running answers.
+	AllRunning(ctx context.Context, bot string) ([]Task, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
 	// MarkTurn adds marks to the turn of bot that is task. TurnMarks

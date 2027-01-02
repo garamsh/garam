@@ -69,7 +69,7 @@ func TestServer_AConfinedBotUsesNoWorkers(t *testing.T) {
 	held := &confined{bot: "ada", owner: "noor"}
 	h.opts = []daemon.Option{daemon.WithOutside(held)}
 	// Only for the tools to be listed: the refusal comes before them.
-	h.served = []bottool.Option{bottool.WithWorkers(bottool.WorkerParts{})}
+	h.made = []bottool.Option{bottool.WithWorkers(bottool.WorkerParts{})}
 	h.run(t, 0)
 	h.ask(t, "ada", "hello")
 

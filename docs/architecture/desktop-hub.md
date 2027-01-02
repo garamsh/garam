@@ -1040,7 +1040,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `answer_task`, `return_task`, `finish_task` and
   `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
-  from and the task the daemon names, never an argument, and each send
+  from and the task the daemon names, never an argument. A call from a
+  Bot that is no errand's, no confined Bot and no bot of the hub's is
+  served no tool, and neither is it while the participants cannot be
+  read. Each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
   creates or changes, suggests to or writes a copy of names that Bot,

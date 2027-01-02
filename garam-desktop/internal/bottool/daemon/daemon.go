@@ -496,7 +496,6 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return s.workers.Call(ctx, call.Bot, call.Task, call.Name, call.Arguments)
 		}
 	}
-	bot := call.Bot
 	if s.outside != nil {
 		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
 		if err != nil {
@@ -507,10 +506,30 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			if bottool.IsWorkerTool(call.Name) {
 				return bottool.Answer{Text: "This task cannot use workers. Go on alone: it has no tool for them.", Failed: true}
 			}
-			bot = owner
+			return s.tools.Call(ctx, bottool.Call{Bot: owner, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 		}
 	}
-	return s.tools.Call(ctx, bottool.Call{Bot: bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+	// The hub's tools treat a caller they do not know as a bot of the
+	// owner's, so one that is no bot of the hub's gets none of them.
+	if err := s.participant(ctx, call.Bot); err != nil {
+		return bottool.Answer{Text: err.Error(), Failed: true}
+	}
+	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+}
+
+// participant says why bot's call is not made as a bot of the hub's: it
+// is none, or which are cannot be read.
+func (s *Server) participant(ctx context.Context, bot string) error {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return errors.New("the call cannot be answered now: try again in a while")
+	}
+	if !slices.ContainsFunc(all, func(p participant.Participant) bool {
+		return p.ID == bot && p.Kind == participant.KindBot
+	}) {
+		return errors.New("the hub does not know who is calling, so it serves no tool")
+	}
+	return nil
 }
 
 // toolAnswer is a as MCP's CallToolResult. An answer too large for the

@@ -162,7 +162,7 @@ func (c *Client) unisolated(ctx context.Context) ([]string, error) {
 	return c.botsThat(ctx, func(e v1alpha1.Entry) bool { return e.Unisolated })
 }
 
-// botsThat are the names of the Bots whose entry is so, in order.
+// botsThat are the names of the owner's Bots whose entry is so, in order.
 func (c *Client) botsThat(ctx context.Context, so func(v1alpha1.Entry) bool) ([]string, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
@@ -170,7 +170,7 @@ func (c *Client) botsThat(ctx context.Context, so func(v1alpha1.Entry) bool) ([]
 	}
 	var bots []string
 	for key, e := range objects {
-		if so(e) {
+		if _, side := sideOf(e); !side && so(e) {
 			bots = append(bots, strings.TrimPrefix(key, v1alpha1.KindBot+"/"))
 		}
 	}
@@ -178,7 +178,8 @@ func (c *Client) botsThat(ctx context.Context, so func(v1alpha1.Entry) bool) ([]
 	return bots, nil
 }
 
-// behind are the Bots that a version other than version still runs.
+// behind are the owner's Bots that a version other than version still
+// runs, or a side Bot of theirs.
 func (c *Client) behind(ctx context.Context, version string) ([]string, error) {
 	var held struct {
 		Items []v1alpha1.Workspace `json:"items"`
@@ -186,11 +187,20 @@ func (c *Client) behind(ctx context.Context, version string) ([]string, error) {
 	if err := c.read(ctx, v1alpha1.Prefix+"/workspaces", &held); err != nil {
 		return nil, err
 	}
+	objects, err := c.list(ctx, v1alpha1.KindBot)
+	if err != nil {
+		return nil, err
+	}
 	bots := []string{}
 	for _, w := range held.Items {
-		if w.Version != "" && w.Version != version && w.For.Kind == v1alpha1.KindBot {
-			bots = append(bots, w.For.Name)
+		if w.Version == "" || w.Version == version || w.For.Kind != v1alpha1.KindBot {
+			continue
 		}
+		name := w.For.Name
+		if side, ok := sideOf(objects[v1alpha1.KindBot+"/"+name]); ok {
+			name = side.Of
+		}
+		bots = append(bots, name)
 	}
 	slices.Sort(bots)
 	return slices.Compact(bots), nil

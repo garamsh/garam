@@ -60,10 +60,9 @@ func TestAdamsCoreTakesTheSpecOfABodysPod(t *testing.T) {
 	}
 }
 
-// TestAdamsCoreTakesASayOfTheAdapterAndNoForget has the adapter configure Adam's real core and give it a
-// turn, with the brain alone: no part joins. The core of this contract does not forget
-// yet, and the adapter says so.
-func TestAdamsCoreTakesASayOfTheAdapterAndNoForget(t *testing.T) {
+// TestAdamsCoreTakesASayAndAForgetOfTheAdapter has the adapter configure Adam's real core, give it a
+// turn and have it forget the conversation, with the brain alone: no part joins.
+func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
 	core := realCore(t)
 	c := newCluster(t, bodyworkspace.Route{
 		Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "api.anthropic.com:443",
@@ -113,7 +112,8 @@ func TestAdamsCoreTakesASayOfTheAdapterAndNoForget(t *testing.T) {
 		t.Fatal("the turn did not end")
 	}
 	assert.Equal(t, []string{"hello"}, heard(t, body))
-	assert.ErrorContains(t, session.Forget(t.Context(), "conversation-of-the-tester"), "does not serve Forget")
+	require.NoError(t, session.Forget(t.Context(), "conversation-of-the-tester"))
+	assert.Empty(t, heard(t, body))
 }
 
 // TestAdamsCoreRefusesTheVolumeOfAnOldBody starts the core on a volume that holds a body of the v0.1

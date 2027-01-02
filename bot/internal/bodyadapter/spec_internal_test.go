@@ -9,7 +9,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
-// No fake core of Adam's present contract is published, so the spec is read before one is configured.
+// The spec is read and filled before a body is configured, so this needs no core.
 func TestAdapter_PutsTheBotsInstructionsAndModelInThePartThatRemembers(t *testing.T) {
 	spec, err := ReadSpec(`{"name":"b","plugins":[
 		{"name":"brain","remembers":true,"settings":{"base_url":"https://model.example",

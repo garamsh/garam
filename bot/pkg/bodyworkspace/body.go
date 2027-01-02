@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
+
+	"github.com/garamsh/adam/contract/kinds"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -71,6 +74,15 @@ type Tool struct {
 	Name, URL string
 }
 
+// The kinds of the devices of a body's parts: the text of the host, the commands and files of the computer,
+// and the tools of a tool server. Adam's core knows none, so the spec brings them.
+var bodyKinds = []string{"text.v1beta2", "command.v1beta2", "files.v1beta2"}
+
+const toolKind = "tools.v1alpha2"
+
+// toolRetryMostMillis is the longest a tool server's part waits between two tries to reach its server.
+const toolRetryMostMillis = 2000
+
 // maxTools is how many tool servers a body has at most: the policy's two digits, within Adam's limit of 64
 // plugins.
 const maxTools = 60
@@ -126,13 +138,17 @@ func hostOf(raw string) (string, error) {
 }
 
 // The parts of Adam's adam.body.v1beta1.Spec that a body sets, in its JSON form (garamsh/adam at
-// ce1ed45214bb1feda0dc9d01548bf935250b9357). The settings are what each program reads, by the names it
+// 577d455ef817ee2b64227b5dda99d539b6e38f94). The settings are what each program reads, by the names it
 // takes: a brain refuses one it does not know, and reads its numbers as numbers.
 type (
 	adamSpec struct {
 		Name    string       `json:"name"`
 		Host    adamHost     `json:"host"`
 		Plugins []adamPlugin `json:"plugins"`
+		Kinds   []adamKind   `json:"kinds"`
+	}
+	adamKind struct {
+		Package []byte `json:"package"`
 	}
 	adamHost struct {
 		To             string   `json:"to"`
@@ -241,9 +257,21 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 		}
 		spec.Plugins = append(spec.Plugins, adamPlugin{
 			Name: container, Program: adamProgram{Path: programs + "adam-tools"}, Image: p.cfg.AdamImage,
-			Box:      box,
-			Settings: map[string]any{"url": tool.URL, "key": map[string]any{"secret": toolConnection}},
+			Box: box,
+			Settings: map[string]any{"url": tool.URL, "key": map[string]any{"secret": toolConnection},
+				"retry_most_ms": toolRetryMostMillis},
 		})
+	}
+	names := bodyKinds
+	if len(body.Tools) > 0 {
+		names = append(slices.Clone(names), toolKind)
+	}
+	for _, kind := range names {
+		data, ok := kinds.Package(kind)
+		if !ok {
+			return nil, fmt.Errorf("adam has no package of the kind %s", kind)
+		}
+		spec.Kinds = append(spec.Kinds, adamKind{Package: data})
 	}
 	raw, err := json.Marshal(spec)
 	if err != nil {

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/adam/contract/kinds"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -40,17 +40,20 @@ const (
 
 // The program runs as its container runs it in a body's Pod: the command the provider gives it, the
 // user 65532, a read-only root that has no /tmp, and beside it only the body's volume, 4 MiB of
-// memory for the tokens and the gateway's socket. The core and its plugins are Adam's fakes.
+// memory for the tokens and the gateway's socket. The body beside it has no box: Adam's core, computer and
+// host with the fake brain.
 func TestProgram_RunsATaskOnAReadOnlyRootWithoutTmp(t *testing.T) {
-	adam := os.Getenv("ADAM_CONFORMANCE")
-	if adam == "" {
-		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
-			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CONFORMANCE names no program")
+	found := map[string]string{}
+	for _, variable := range []string{"ADAM_CONFORMANCE", "ADAM_CORE", "ADAM_HOST", "ADAM_SANDBOX"} {
+		if found[variable] = os.Getenv(variable); found[variable] == "" {
+			if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
+				t.Fatalf("GARAM_BOT_REQUIRE_ADAM is set and %s names no program", variable)
+			}
+			t.Skipf("%s names no program of Adam's", variable)
 		}
-		t.Skip("ADAM_CONFORMANCE names no adam-conformance program")
 	}
 	if os.Getenv(inSystem) != "" {
-		runTask(t, adam, os.Getenv(builtIn))
+		runTask(t, found, os.Getenv(builtIn))
 		return
 	}
 	built := t.TempDir()
@@ -92,7 +95,7 @@ func inRoot(root, path string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-func runTask(t *testing.T, adam, built string) {
+func runTask(t *testing.T, adam map[string]string, built string) {
 	// A socket's path is at most 107 bytes.
 	dir, err := os.MkdirTemp("", "ba-")
 	require.NoError(t, err)
@@ -134,20 +137,22 @@ func runTask(t *testing.T, adam, built string) {
 	gateway.Start()
 	t.Cleanup(gateway.Close)
 
-	core := exec.Command(adam, "fake", "body", "--dir", body)
-	core.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	core := exec.Command(adam["ADAM_CONFORMANCE"], "body", "--core", adam["ADAM_CORE"], "--dir", body)
 	var coreSaid bytes.Buffer
 	core.Stderr = &coreSaid
 	core.WaitDelay = time.Second
 	require.NoError(t, core.Start())
 	t.Cleanup(func() {
-		_ = syscall.Kill(-core.Process.Pid, syscall.SIGKILL)
+		_ = core.Process.Kill()
 		_ = core.Wait()
 	})
 	require.Eventually(t, func() bool {
-		_, err := os.Stat(filepath.Join(body, "body.sock"))
+		conn, err := net.Dial("unix", filepath.Join(body, "body.sock"))
+		if err == nil {
+			_ = conn.Close()
+		}
 		return err == nil
-	}, 10*time.Second, 10*time.Millisecond, "the fake body does not listen: %s", &coreSaid)
+	}, 10*time.Second, 10*time.Millisecond, "the body does not listen: %s", &coreSaid)
 
 	// The token of interface 2, written as the provider writes it.
 	write := inRoot(root, "/.garam-bot/bin/workspacefile", "write", v1alpha1.TokenPath)
@@ -233,34 +238,31 @@ func runTask(t *testing.T, adam, built string) {
 	assert.FileExists(t, filepath.Join(body, "adapter.json"))
 }
 
-// placedSpec is a spec in the form pkg/bodyworkspace writes, with Adam's fakes as the programs and
-// no key of a model, which the fake body has none to give.
-func placedSpec(t *testing.T, adam, work string) string {
+// placedSpec is a spec in the form pkg/bodyworkspace writes, with the programs of a body with no box and
+// no key of a model, which that body has none to give.
+func placedSpec(t *testing.T, adam map[string]string, work string) string {
 	t.Helper()
-	content, err := os.ReadFile(adam)
-	require.NoError(t, err)
-	digest := sha256.Sum256(content)
-	program := func(role string) string {
-		return fmt.Sprintf(`{"path": %q, "digest": %q, "arguments": ["fake", "plugin", %q]}`,
-			adam, base64.StdEncoding.EncodeToString(digest[:]), role)
+	kind := func(name string) string {
+		data, ok := kinds.Package(name)
+		require.True(t, ok, name)
+		return fmt.Sprintf(`{"package": %q}`, base64.StdEncoding.EncodeToString(data))
 	}
 
 	return fmt.Sprintf(`{
   "name": "bot-1",
+  "kinds": [%s, %s, %s],
+  "host": {"to": "brain", "from": "answers", "trustedSources": ["person"]},
   "plugins": [
-    {"name": "brain", "program": %s,
-     "brain": {"settings": {
-       "models": [{"provider": "anthropic", "name": "a-model", "windowTokens": 1000, "maxAnswerTokens": 100}]}}},
-    {"name": "computer", "program": %s,
+    {"name": "brain", "program": {"path": %q, "arguments": ["fake", "brain"]}, "remembers": true,
+     "settings": {"models": [{"provider": "anthropic", "name": "a-model", "window_tokens": 1000, "max_answer_tokens": 100}]}},
+    {"name": "computer", "program": {"path": %q},
+     "commandBox": {"folders": [{"source": %q, "target": %q, "writable": true}]},
      "box": {"hosts": ["node.example:443"], "privateHosts": ["node.example:443"], "secrets": [
        {"name": "node-api", "hosts": ["node.example:443"], "placeholder": "{sandbox-route:node-api}"}]},
      "settings": {"url": "https://node.example", "namespace": "computers", "sandbox": "bot-1",
-       "secret": "node-api", "folder": %q},
-     "connection": {}}
-  ],
-  "routes": [
-    {"connection": "host", "brain": "brain", "trustedSources": ["person"]},
-    {"connection": "computer", "brain": "brain"}
+       "secret": "node-api", "folder": %q}},
+    {"name": "answers", "program": {"path": %q}}
   ]
-}`, program("brain"), program("computer"), work)
+}`, kind("text.v1beta2"), kind("command.v1beta2"), kind("files.v1beta2"), adam["ADAM_CONFORMANCE"],
+		adam["ADAM_SANDBOX"], work, work, work, adam["ADAM_HOST"])
 }

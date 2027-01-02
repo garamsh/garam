@@ -3,7 +3,6 @@ package bodyadapter_test
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"net"
@@ -14,10 +13,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/garamsh/adam/contract/kinds"
 	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	corev1 "github.com/garamsh/adam/sdk/go/contract/adam/core/v1beta1"
 	"github.com/stretchr/testify/assert"
@@ -35,23 +34,30 @@ import (
 	"github.com/garamsh/garam/bot/internal/bodyadapter"
 )
 
-// program is the path of adam-conformance, which holds Adam's fake core and plugins. It is built from
-// github.com/garamsh/adam at the release go.mod names (`cargo build -p adam-conformance`). A test
-// that needs it is skipped without it, unless GARAM_BOT_REQUIRE_ADAM says that it must run.
 // chat names the conversation the tests talk in.
 const chat = "conversation-chat-1"
 
-func program(t *testing.T) string {
+// programs are Adam's programs that a body with no box is made of, all built from github.com/garamsh/adam
+// at the release go.mod names. conformance is adam-conformance, which is the body and its fake brain.
+type programs struct{ conformance, core, host, sandbox string }
+
+// adamPrograms are named by the environment. A test that needs them is skipped without them, unless
+// GARAM_BOT_REQUIRE_ADAM says that it must run.
+func adamPrograms(t *testing.T) programs {
 	t.Helper()
-	path := os.Getenv("ADAM_CONFORMANCE")
-	if path == "" {
-		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
-			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CONFORMANCE names no program")
+	var p programs
+	for variable, path := range map[string]*string{
+		"ADAM_CONFORMANCE": &p.conformance, "ADAM_CORE": &p.core, "ADAM_HOST": &p.host, "ADAM_SANDBOX": &p.sandbox,
+	} {
+		if *path = os.Getenv(variable); *path == "" {
+			if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
+				t.Fatalf("GARAM_BOT_REQUIRE_ADAM is set and %s names no program", variable)
+			}
+			t.Skipf("%s names no program of Adam's", variable)
 		}
-		t.Skip("ADAM_CONFORMANCE names no adam-conformance program")
 	}
 
-	return path
+	return p
 }
 
 // computer records the calls that end the computer's processes, beside the halts of the body.
@@ -104,6 +110,8 @@ type watched struct {
 	said []string
 	// hidden changes the state of the unit of a name, as the core says it.
 	hidden map[string]func(*bodyv1.UnitState)
+	// joined is the units the body says are registered besides its own.
+	joined []string
 	// left is the units the body says a forget has left, and keys those it was asked to forget under.
 	left, keys []string
 }
@@ -140,15 +148,19 @@ func (h *watched) GetStatus(ctx context.Context, in *bodyv1.GetStatusRequest, op
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, unit := range answer.GetStatus().GetUnits() {
-		if change := h.hidden[unit.GetUnit()]; change != nil {
+		part, _, _ := strings.Cut(unit.GetUnit(), "/")
+		if change := h.hidden[part]; change != nil {
 			change(unit)
 		}
+	}
+	for _, unit := range h.joined {
+		answer.GetStatus().Units = append(answer.GetStatus().Units, &bodyv1.UnitState{Unit: unit, Registered: true})
 	}
 
 	return answer, err
 }
 
-// hide has the body say change of the unit of name, and of it nothing else where change is nil.
+// hide has the body say change of the units of the part name, and of them nothing else where change is nil.
 func (h *watched) hide(name string, change func(*bodyv1.UnitState)) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -156,6 +168,13 @@ func (h *watched) hide(name string, change func(*bodyv1.UnitState)) {
 		h.hidden = map[string]func(*bodyv1.UnitState){}
 	}
 	h.hidden[name] = change
+}
+
+// join has the body say from now on that the unit of a part it could not start is there.
+func (h *watched) join(unit string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.joined = append(h.joined, unit)
 }
 
 // told is what the body was told, in order.
@@ -183,10 +202,10 @@ func (h *watched) Say(ctx context.Context, in *bodyv1.SayRequest, opts ...grpc.C
 	return h.BodyServiceClient.Say(ctx, in, opts...)
 }
 
-// rig is an adapter over Adam's fake body, served over HTTP.
+// rig is an adapter over Adam's body with no box, served over HTTP.
 type rig struct {
 	t        *testing.T
-	program  string
+	programs programs
 	folder   string
 	work     string
 	stop     func()
@@ -200,15 +219,15 @@ type rig struct {
 
 const token = "adapter-token"
 
-// newRig starts a fake body and an adapter of it. change edits the adapter's config.
+// newRig starts a body and an adapter of it. change edits the adapter's config.
 func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	t.Helper()
-	path := program(t)
+	found := adamPrograms(t)
 	// A socket's path is at most 107 bytes.
 	root, err := os.MkdirTemp("", "adam-")
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(root)) })
-	r := &rig{t: t, program: path, folder: filepath.Join(root, "bodies", "b"), work: filepath.Join(root, "work"), hung: make(chan struct{})}
+	r := &rig{t: t, programs: found, folder: filepath.Join(root, "bodies", "b"), work: filepath.Join(root, "work"), hung: make(chan struct{})}
 	require.NoError(t, os.MkdirAll(r.folder, 0o700))
 	require.NoError(t, os.Mkdir(r.work, 0o700))
 	r.startBody()
@@ -256,27 +275,31 @@ func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	return r
 }
 
-// bodySpec is the spec a place would write: a fake brain and a fake computer on the work folder.
+// bodySpec is the spec a place would write: the fake brain, a computer on the work folder and the host.
 func (r *rig) bodySpec() []byte {
 	r.t.Helper()
-	settings, err := structpb.NewStruct(map[string]any{"folder": r.work})
-	require.NoError(r.t, err)
-	content, err := os.ReadFile(r.program)
-	require.NoError(r.t, err)
-	digest := sha256.Sum256(content)
-	plugin := func(role string) *corev1.Program {
-		return &corev1.Program{Path: r.program, Digest: digest[:], Arguments: []string{"fake", "plugin", role}}
-	}
 	brain, err := structpb.NewStruct(map[string]any{"models": []any{
 		map[string]any{"provider": "anthropic", "name": "another-model", "window_tokens": 1000, "max_answer_tokens": 100},
 		map[string]any{"provider": "anthropic", "name": "the-model", "window_tokens": 1000, "max_answer_tokens": 100},
 	}})
 	require.NoError(r.t, err)
+	var brought []*bodyv1.KindPackage
+	for _, name := range []string{"text.v1beta2", "command.v1beta2", "files.v1beta2"} {
+		data, ok := kinds.Package(name)
+		require.True(r.t, ok, name)
+		brought = append(brought, &bodyv1.KindPackage{Package: data})
+	}
+	folder := &corev1.Folder{Source: r.work, Target: r.work, Writable: true}
 	raw, err := protojson.Marshal(&bodyv1.Spec{
-		Name: "example",
+		Name:  "example",
+		Kinds: brought,
+		Host:  &bodyv1.Host{To: "mind", From: "answers", TrustedSources: []string{"person"}},
 		Plugins: []*bodyv1.Plugin{
-			{Name: "mind", Program: plugin("brain"), Remembers: true, Settings: brain},
-			{Name: "computer", Program: plugin("computer"), Settings: settings},
+			{Name: "mind", Program: &corev1.Program{Path: r.programs.conformance, Arguments: []string{"fake", "brain"}},
+				Remembers: true, Settings: brain},
+			{Name: "computer", Program: &corev1.Program{Path: r.programs.sandbox},
+				CommandBox: &corev1.Box{Folders: []*corev1.Folder{folder}}},
+			{Name: "answers", Program: &corev1.Program{Path: r.programs.host}},
 		},
 	})
 	require.NoError(r.t, err)
@@ -284,11 +307,10 @@ func (r *rig) bodySpec() []byte {
 	return raw
 }
 
-// startBody starts the fake core on the body's folder; r.stop ends it and all it started.
+// startBody starts a body on the body's folder; r.stop ends it, and with it all that it started.
 func (r *rig) startBody() {
 	r.t.Helper()
-	command := exec.Command(r.program, "fake", "body", "--dir", r.folder)
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command := exec.Command(r.programs.conformance, "body", "--core", r.programs.core, "--dir", r.folder)
 	var said bytes.Buffer
 	command.Stderr = &said
 	command.WaitDelay = time.Second
@@ -301,7 +323,7 @@ func (r *rig) startBody() {
 	var once sync.Once
 	r.stop = func() {
 		once.Do(func() {
-			_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+			_ = command.Process.Kill()
 			<-ended
 		})
 	}
@@ -313,7 +335,7 @@ func (r *rig) startBody() {
 		}
 
 		return err == nil
-	}, 10*time.Second, 10*time.Millisecond, "the fake body does not listen: %s", &said)
+	}, 10*time.Second, 10*time.Millisecond, "the body does not listen: %s", &said)
 }
 
 func (r *rig) adapter() *bodyadapter.Adapter { return bodyadapter.New(r.config) }

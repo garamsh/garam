@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/adam/contract/kinds"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -123,6 +124,7 @@ func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
 			TrustedSources []string
 			From           string
 		}
+		Kinds []struct{ Package []byte }
 	}
 	require.NoError(t, json.Unmarshal([]byte(raw), &spec))
 	require.Len(t, spec.Plugins, 5)
@@ -146,6 +148,19 @@ func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
 	}, spec.Plugins[1].Settings)
 	assert.Equal(t, "{sandbox-route:node-api}", spec.Plugins[1].Box.Secrets[0].Placeholder)
 	assert.Equal(t, toolProxy+"docs", spec.Plugins[4].Settings["url"])
+	assert.EqualValues(t, 2000, spec.Plugins[4].Settings["retry_most_ms"])
+	// The core knows no kind, so the spec brings the package of each one a part of the body gives.
+	var brought [][]byte
+	for _, kind := range spec.Kinds {
+		brought = append(brought, kind.Package)
+	}
+	var wanted [][]byte
+	for _, name := range []string{"text.v1beta2", "command.v1beta2", "files.v1beta2", "tools.v1alpha2"} {
+		data, ok := kinds.Package(name)
+		require.True(t, ok, name)
+		wanted = append(wanted, data)
+	}
+	assert.ElementsMatch(t, wanted, brought)
 	assert.Equal(t, brain.Name, spec.Host.To)
 	assert.Equal(t, []string{"person"}, spec.Host.TrustedSources)
 }

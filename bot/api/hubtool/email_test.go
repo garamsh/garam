@@ -136,6 +136,7 @@ func TestEmailTools_NameTheAddressesThatMaySendByTheirID(t *testing.T) {
 		assert.Contains(t, schema.Properties.From.Description, "ad1 is desk@mail.acme.example; ad2 is help@acme.example")
 		assert.Contains(t, schema.Required, "from")
 	}
+	assert.Len(t, hubtool.EmailTools(hubtool.EmailBox{On: true}), 3, "the reads alone, where no address may send")
 	assert.Empty(t, hubtool.EmailTools(hubtool.EmailBox{Addresses: []hubtool.EmailAddress{{ID: "ad1", Kind: "own"}}}))
 }
 

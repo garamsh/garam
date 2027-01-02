@@ -144,11 +144,8 @@ func (s *Service) CallControllerTool(
 	switch {
 	case own, name == hubtool.ReadConnectionCall && run != "":
 	case hubtool.IsEmail(name):
-		had := s.email(ctx, bot, held)
-		switch {
-		case had.unread:
-			return answer(hubtool.Answer{Text: hubtool.ErrEmailUnread.Error()}, true)
-		case !slices.ContainsFunc(hubtool.EmailTools(had.has), func(t hubtool.Tool) bool { return t.Name == name }):
+		served := hubtool.EmailTools(s.email(ctx, bot, held).has)
+		if !slices.ContainsFunc(served, func(t hubtool.Tool) bool { return t.Name == name }) {
 			return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 		}
 	default:

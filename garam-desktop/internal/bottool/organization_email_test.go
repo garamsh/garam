@@ -100,6 +100,16 @@ func TestReady_ListsTheToolsForEmailOfABotWhoseEmailIsOnInTheRun(t *testing.T) {
 	assert.Len(t, p.asked, asked, "garam is asked nothing of a turn of no run, nor of a personal bot")
 }
 
+func TestReady_ListsTheToolsForEmailWhereNoConnectionIsReached(t *testing.T) {
+	p := &posts{on: map[string]bool{"r1": true}}
+
+	ready, listed, err := organizations(nil, &messages{}, bottool.WithOrganizationEmail(p)).Ready(botrun.WithID(t.Context(), "r1"), "mira")
+
+	require.NoError(t, err)
+	require.True(t, listed)
+	assert.Contains(t, names(ready.For("mira")), hubtool.SendEmail)
+}
+
 func TestLists_ABotInARunAsTheAppBeginsHasItsToolsForEmail(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := &posts{on: map[string]bool{"r1": true}}

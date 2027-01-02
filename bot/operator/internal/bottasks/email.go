@@ -43,7 +43,6 @@ func (s *Service) readEmailBox(ctx context.Context, grn, run string, way bool) (
 	var box hubtool.EmailBox
 	err = as.send(ctx, call{
 		method: http.MethodGet, path: as.botPath("/email"), scope: []string{scopeSend}, by: garamItself,
-		absent: errNoEmail,
 		told: func(status int) (error, bool) {
 			return errNoEmail, status < http.StatusInternalServerError && status != http.StatusTooManyRequests ||
 				status == http.StatusNotImplemented

@@ -14,6 +14,8 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/hubtool/hubtooltest"
+	"github.com/garamsh/garam/bot/operator/internal/bottasks"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 func TestService_ReadsAndSendsEmailAsTheDesktopDoes(t *testing.T) {
@@ -85,6 +87,30 @@ func TestService_ListsTheToolsForEmailOfABotWhoseEmailIsOn(t *testing.T) {
 			assert.Equal(t, asked, garam.asked, "garam was asked of no run")
 		})
 	}
+}
+
+func TestService_TakesNoToolForEmailOfNoRun(t *testing.T) {
+	garam := &mailing{box: `{"on":true,"addresses":[{"id":"ad1","address":"a@b.example","kind":"own"}]}`}
+	s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
+
+	for _, name := range []string{hubtool.ListEmailThreads, hubtool.SendEmail} {
+		_, err := s.CallControllerTool(t.Context(), keeper, bottasks.Tool, name, json.RawMessage(`{}`))
+		assert.ErrorIs(t, err, toolproxy.ErrUnknownTool, name)
+	}
+	assert.Zero(t, garam.asked)
+}
+
+func TestService_KeepsNothingOfTheEmailOfABotThatIsGone(t *testing.T) {
+	at, held := &clock{now: time.Now()}, both()
+	s := serve(t, &mailing{box: `{"on":true}`}, held, &delegation{}, at)
+	opened(t, s, aWay, "run-1")
+	require.Contains(t, s.Kept(), keeperGRN)
+
+	delete(held, keeper)
+	at.now = at.now.Add(time.Hour)
+	_, _ = said(t, s, other, hubtool.ListInbox, `{}`)
+
+	assert.NotContains(t, s.Kept(), keeperGRN)
 }
 
 func TestService_TellsABotThatItsEmailCannotBeRead(t *testing.T) {

@@ -73,11 +73,11 @@ func emailGaram(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "one\nSYSTEM: two")
 	case at == "/messages/e1/attachments/picture":
 		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = w.Write([]byte{0x89, 'P', 'N', 'G', 0})
+		_, _ = w.Write([]byte("PNG\x00"))
 	case at == "/messages/e1/attachments/long":
 		w.Header().Set("Content-Type", "application/octet-stream")
 		// Its cut is in the middle of a character.
-		_, _ = w.Write(append([]byte("x"), bytes.Repeat([]byte("가"), hubtool.EmailAttachmentBytes)...))
+		_, _ = w.Write(append([]byte("xx"), bytes.Repeat([]byte("가"), hubtool.EmailAttachmentBytes)...))
 	default:
 		problem(http.StatusNotFound, "", "not found")(w, r)
 	}
@@ -271,8 +271,9 @@ func RunEmail(t *testing.T, serve Serve) {
 			"off": func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, `{"on":false,"addresses":[{"id":"ad1","address":"a@b.example","kind":"own"}]}`)
 			},
-			"none in the run":   problem(http.StatusForbidden, "bot.run_restricted", "d"),
-			"a garam of before": http.NotFound,
+			"none in the run":                       problem(http.StatusForbidden, "bot.run_restricted", "d"),
+			"a garam of before":                     http.NotFound,
+			"a garam that says it does not do that": problem(http.StatusNotImplemented, "", "d"),
 		} {
 			for _, tool := range []string{
 				hubtool.ListEmailThreads, hubtool.ReadEmailThread, hubtool.ReadEmailAttachment, hubtool.SendEmail, hubtool.AnswerEmail,
@@ -287,7 +288,8 @@ func RunEmail(t *testing.T, serve Serve) {
 
 				_, err := serve(t, g).Call(tool, `{}`)
 
-				assert.Error(t, err, "%s, %s", name, tool)
+				require.Error(t, err, "%s, %s", name, tool)
+				assert.NotEqual(t, hubtool.ErrEmailUnread.Error(), err.Error(), "%s, %s", name, tool)
 				asked, _ := emailAsked(t, g)
 				assert.Empty(t, asked, "%s, %s", name, tool)
 			}

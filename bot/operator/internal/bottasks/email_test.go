@@ -39,6 +39,9 @@ func TestService_ReadsAndSendsEmailAsTheDesktopDoes(t *testing.T) {
 	})
 }
 
+// emailOn is the email of a bot whose addresses are none that send.
+const emailOn = `{"on":true}`
+
 // mailing is garam with the email box of keeper, or a refusal of status.
 type mailing struct {
 	box    string
@@ -89,6 +92,16 @@ func TestService_ListsTheToolsForEmailOfABotWhoseEmailIsOn(t *testing.T) {
 	}
 }
 
+func TestService_TellsOfAGaramThatKnowsNoActionForEmail(t *testing.T) {
+	garam := &mailing{box: emailOn}
+	s := serve(t, garam, both(), &delegation{refused: "iam:email.read"}, &clock{now: time.Now()})
+
+	text, failed := calledBy(t, s, aWay, "run-1", hubtool.ListEmailThreads, map[string]any{})
+
+	assert.True(t, failed)
+	assert.Equal(t, hubtool.ErrEmailNotAnswered.Error(), text)
+}
+
 func TestService_TakesNoToolForEmailOfNoRun(t *testing.T) {
 	garam := &mailing{box: `{"on":true,"addresses":[{"id":"ad1","address":"a@b.example","kind":"own"}]}`}
 	s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
@@ -102,7 +115,7 @@ func TestService_TakesNoToolForEmailOfNoRun(t *testing.T) {
 
 func TestService_KeepsNothingOfTheEmailOfABotThatIsGone(t *testing.T) {
 	at, held := &clock{now: time.Now()}, both()
-	s := serve(t, &mailing{box: `{"on":true}`}, held, &delegation{}, at)
+	s := serve(t, &mailing{box: emailOn}, held, &delegation{}, at)
 	opened(t, s, aWay, "run-1")
 	require.Contains(t, s.Kept(), keeperGRN)
 
@@ -123,7 +136,7 @@ func TestService_TellsABotThatItsEmailCannotBeRead(t *testing.T) {
 	assert.Contains(t, session.InitializeResult().Instructions, "Whether you have email with people outside your organization cannot be read now")
 	assert.Equal(t, 1, garam.asked, "one that fails is not asked for at each request")
 
-	garam.status, garam.box = 0, `{"on":true}`
+	garam.status, garam.box = 0, emailOn
 	at.now = at.now.Add(10 * time.Second)
 	session = opened(t, s, aWay, "run-1")
 	assert.Contains(t, toolsOf(t, session), hubtool.ReadEmailThread)

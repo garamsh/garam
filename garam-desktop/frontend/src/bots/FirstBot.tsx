@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   useCallback,
+  useEffect,
 } from "react";
 
 import { unready } from "../auth/accounts";
@@ -20,6 +21,7 @@ import type { Participant } from "../core/hub";
 import { useT } from "../i18n";
 import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { message } from "../lib/message";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import {
   type Core,
   type Engine,
@@ -68,30 +70,34 @@ export function FirstBot({
   const [apart, setApart] = useState(false);
   const readCatalog = useCallback(
     () =>
-      core.engines().then(
-        (all) => {
-          setCatalog(all);
-          return all;
-        },
-        () => [] as Engine[],
-      ),
+      core.engines().then((all) => {
+        setCatalog(all);
+        return all;
+      }),
     [core],
   );
-  // What the bot is made on and where it works by default, read once
-  // and waited for when Enter is pressed.
+  // Read again once the daemon answers, where it did not.
+  useDaemonRead(
+    useCallback(
+      (current: () => boolean) =>
+        core.engines().then((all) => {
+          if (current()) setCatalog(all);
+        }),
+      [core],
+    ),
+  );
+  // Where the bot works by default, read once and waited for when Enter
+  // is pressed.
   const setup = useMemo(
     () =>
-      Promise.all([
-        readCatalog(),
-        core.workspaceDefault().then(
-          (kind) => {
-            setApart(worksApart(kind));
-            return kind;
-          },
-          () => undefined,
-        ),
-      ]),
-    [core, readCatalog],
+      core.workspaceDefault().then(
+        (kind) => {
+          setApart(worksApart(kind));
+          return kind;
+        },
+        () => undefined,
+      ),
+    [core],
   );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -104,6 +110,18 @@ export function FirstBot({
   // Whether the Claude sign-in was seen to be needed, so its end is
   // told apart from its first, unread answer.
   const needed = useRef(false);
+  // Enter was pressed with every engine still to fetch: the bot is made
+  // once one is there (ADR-0502).
+  const [wanted, setWanted] = useHanded("firstBot.wanted", false);
+  const [fetching, setFetching] = useState<string[]>([]);
+  const onFetching = useCallback(
+    (id: string, is: boolean) =>
+      setFetching((all) => [
+        ...all.filter((one) => one !== id),
+        ...(is ? [id] : []),
+      ]),
+    [],
+  );
 
   // The bot, made once the service answers; a service just started is
   // given a little while to.
@@ -173,6 +191,12 @@ export function FirstBot({
       return;
     }
     if (!name.trim() || busy) return;
+    // Nothing is disabled or moved: the cursor stays in the name, so
+    // that a second Enter fetches nothing.
+    if (!apart && noEngine(catalog) && catalog.some((one) => one.fetched)) {
+      setWanted(true);
+      return;
+    }
     setBusy(true);
     setFailure(undefined);
     setServiceDown(false);
@@ -186,9 +210,10 @@ export function FirstBot({
         }
         started = true;
       }
-      const [first, workspace] = await setup;
-      // The catalog as of the last "Check again".
-      const all = catalog.length ? catalog : first;
+      const workspace = await setup;
+      // The catalog as of the last "Check again", asked for where none
+      // came: no bot is made without one.
+      const all = catalog.length ? catalog : await readCatalog();
       // The card shows what to install.
       if (noEngine(all) && !worksApart(workspace)) return;
       const engine = offered(all);
@@ -199,6 +224,16 @@ export function FirstBot({
       )
       .finally(() => setBusy(false));
   };
+
+  // Made only as an engine comes: a name typed later waits for Enter.
+  const ready = catalog.length > 0 && !noEngine(catalog);
+  const go = useRef(submit);
+  go.current = submit;
+  useEffect(() => {
+    if (!wanted || !ready) return;
+    setWanted(false);
+    go.current();
+  }, [wanted, ready, setWanted]);
 
   if (made && step === "workspace")
     return (
@@ -256,6 +291,11 @@ export function FirstBot({
           </form>
           <div className="flex w-full max-w-md flex-col items-center gap-3 text-left">
             <NewBotEngine
+              port={core}
+              kept={
+                wanted ? (fetching.length ? "fetching" : "kept") : undefined
+              }
+              onFetching={onFetching}
               catalog={catalog}
               engine={offered(catalog)}
               apart={apart}

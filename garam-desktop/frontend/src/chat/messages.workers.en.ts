@@ -25,6 +25,8 @@ export const workersEn: Record<WorkerWord, string> = {
   "worker.delete.title": "Delete the work left in {name}?",
   "worker.delete.line":
     "{size} of unsaved work will be deleted. This can’t be undone.",
+  "worker.delete.unknown":
+    "Not everything that was left could be checked. Deleting it can’t be undone.",
   "worker.state.working": "Working",
   "worker.state.waiting": "Waiting",
   "worker.state.asking": "Asking {bot}",

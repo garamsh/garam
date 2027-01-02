@@ -37,6 +37,12 @@ func folders(name string, in io.Reader, out io.Writer) error {
 		return reply(name, in, out, pack)
 	case "place":
 		return reply(name, in, out, place)
+	case "github-download":
+		return reply(name, in, out, githubDownload)
+	case "github-apply":
+		return reply(name, in, out, githubApply)
+	case "github-upload":
+		return reply(name, in, out, githubUpload)
 	case "unsaved":
 		return reply(name, in, out, unsaved)
 	default:

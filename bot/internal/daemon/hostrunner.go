@@ -120,6 +120,10 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 	hosting := HostingOptions{Places: HostChild(svc), Origin: origin, Logger: opts.Logger}
 	if len(opts.Workspaces) > 0 {
 		hosting.Attachments = NewAttachments(svc, opts.Workspaces)
+		hosting.Turns = NewTurns(opts.Workspaces)
+		if err := hosting.Turns.Close(context.Background(), svc); err != nil {
+			opts.Logger.Warn("the turns of ended tasks are not all closed", "error", err)
+		}
 	}
 	r.handler, err = NewHostingHandler(hosting)
 	if err == nil && len(opts.Workspaces) > 0 {

@@ -30,6 +30,7 @@ import {
 
 import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
 import { EngineInstall, MissingEngine } from "./EngineInstall";
+import { GetEngine } from "../engines/GetEngine";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useFormat, useT } from "../i18n";
 import { accountsRow } from "../lib/accountsOpener";
@@ -56,7 +57,8 @@ import {
   useAccounts,
   type Switches,
 } from "./accounts";
-import { SIGN_IN, SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
+import { SIGN_IN } from "../components/signIn";
+import { SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
@@ -79,7 +81,7 @@ interface LoginRead {
 export function AiAccounts({ core }: { core: Core }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
-  const { engines, signing, refresh, cancel } = useAccounts();
+  const { engines, signing, refresh, cancel, signIn } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
   const { switches, setAuto, failed: autoFailed } = useAuto(core);
@@ -117,6 +119,9 @@ export function AiAccounts({ core }: { core: Core }) {
     [readCatalog],
   );
   useDaemonRead(readShown);
+  // The engines fetched on this screen and not yet signed in to, whose
+  // row says so.
+  const [got, setGot] = useState<string[]>([]);
   // An engine installed since is signed in afresh: what a sign-in said
   // before is dropped.
   const check = async (harness: string) => {
@@ -170,9 +175,46 @@ export function AiAccounts({ core }: { core: Core }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      {alone && <ClaudeLogin core={core} always checked={readLogin} />}
+      {alone &&
+        !catalog.some(
+          (one) => one.id === ADDS && one.fetched && !one.installed,
+        ) && <ClaudeLogin core={core} always checked={readLogin} />}
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
+        const listed = catalog.find((one) => one.id === engine.harness);
+        const fetched = got.includes(engine.harness);
+        if (listed?.fetched && (!listed.installed || fetched)) {
+          return (
+            <GetEngine
+              key={engine.harness}
+              port={core}
+              engine={listed}
+              onInstalled={() => {
+                setGot((all) => [...all, engine.harness]);
+                void readCatalog();
+                refresh();
+              }}
+              after={{
+                word: "getEngine.done",
+                label: t("aiAccounts.signIn"),
+                press: () => {
+                  setGot((all) => all.filter((id) => id !== engine.harness));
+                  signIn(engine.harness, shown?.accounts[0]?.id ?? NEW_ACCOUNT);
+                },
+              }}
+              frame={(row) => (
+                <section
+                  aria-label={engine.name}
+                  data-setting={accountsRow(engine.harness)}
+                  tabIndex={-1}
+                  className="flex flex-col rounded-2xl border bg-card"
+                >
+                  {row}
+                </section>
+              )}
+            />
+          );
+        }
         if (shown) {
           const entry = catalog.find((one) => one.id === engine.harness);
           return (

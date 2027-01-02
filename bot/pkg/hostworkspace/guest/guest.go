@@ -29,7 +29,7 @@
 // an account's folder (SetAsideRequest), and find and copy the records an engine kept of its runs
 // (RecordsRequest, CopyRequest), say what of a home is nowhere else (UnsavedRequest), and carry a
 // repository from one home to another (BundleRequest,
-// CloneRequest).
+// CloneRequest), and between a home and GitHub (GitHubDownloadRequest, GitHubUploadRequest).
 package guest
 
 import (
@@ -74,7 +74,8 @@ func Main(args []string, stderr io.Writer) int {
 		err = serve(args[1:])
 	case "run":
 		err = run(args[1:])
-	case "prepare", "set-aside", "records", "copy-records", "bundle", "clone", "fetch-branch", "pack", "place", "unsaved":
+	case "prepare", "set-aside", "records", "copy-records", "bundle", "clone", "fetch-branch", "pack", "place", "unsaved",
+		"github-download", "github-apply", "github-upload":
 		err = folders(args[0], os.Stdin, os.Stdout)
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])

@@ -521,6 +521,9 @@ type NewMessage struct {
 	// ScreenConfirmed says that the Bot's owner gave the message themselves at this computer, which
 	// confirms the screen's use for its task (MSG-19). Since 0.66.0.
 	ScreenConfirmed bool `json:"screenConfirmed,omitempty"`
+	// GitHubRefused has every connection to GitHub refused while the message's task runs (MSG-20).
+	// Since 0.71.0.
+	GitHubRefused bool `json:"githubRefused,omitempty"`
 }
 
 // MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.
@@ -561,6 +564,9 @@ type Message struct {
 	// Restarted says that the task ran again from its start, for what it was running in is gone (MSG-15).
 	// Since 0.43.0.
 	Restarted bool `json:"restarted,omitempty"`
+	// GitHubReached says that a connection to GitHub was opened for the message's task (MSG-20). Since
+	// 0.71.0.
+	GitHubReached bool `json:"githubReached,omitempty"`
 	// ConversationStarted says that the message's conversation began with it: the Bot held nothing of
 	// the conversation, or could not continue it (MSG-16). Since 0.46.0.
 	ConversationStarted bool `json:"conversationStarted,omitempty"`
@@ -614,6 +620,8 @@ type ToolCall struct {
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
 	Deadline  time.Time       `json:"deadline"`
+	// GitHubReached says that the task had reached GitHub when the call arrived (CALL-12). Since 0.71.0.
+	GitHubReached bool `json:"githubReached,omitempty"`
 }
 
 // ToolCalls is a poll's answer (CALL-3).
@@ -782,6 +790,7 @@ type EngineDownload struct {
 // Why the fetch of an engine failed.
 const (
 	EngineFailureNetwork    = "network"
+	EngineFailureRefused    = "refused"
 	EngineFailureNoSpace    = "noSpace"
 	EngineFailureUnverified = "unverified"
 	EngineFailureFailed     = "failed"

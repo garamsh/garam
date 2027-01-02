@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 func (s *session) conversation(name string) agenthome.Conversation {
@@ -121,6 +122,8 @@ const saysNothingKept = "No Claude Code project data found"
 // its worktree, by its own command, then the worktree and the record.
 func (s *session) Forget(ctx context.Context, name string) error {
 	kept := s.conversation(name)
+	// git and the harness are both started to forget one.
+	runleft.Starting()
 	ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.cfg.Command, "project", "purge", "--yes", kept.Dir())

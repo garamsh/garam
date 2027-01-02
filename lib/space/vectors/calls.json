@@ -1,0 +1,97 @@
+[
+  {
+    "name": "done on this PC",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-1/jin",
+      "here": true
+    },
+    "pc": "pc-1",
+    "leased": false,
+    "told": false,
+    "want": "start"
+  },
+  {
+    "name": "another PC's bot",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-2/mina",
+      "here": true
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": false,
+    "want": "none"
+  },
+  {
+    "name": "another PC's bot of the same ID",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-2/jin",
+      "sealed": true
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": false,
+    "want": "none"
+  },
+  {
+    "name": "the owner",
+    "act": {
+      "id": "1",
+      "for": "owner",
+      "here": true
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": false,
+    "want": "none"
+  },
+  {
+    "name": "told before",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-1/jin",
+      "sealed": true
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": true,
+    "want": "none"
+  },
+  {
+    "name": "sealed by a listed device",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-1/jin",
+      "sealed": true
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": false,
+    "want": "start"
+  },
+  {
+    "name": "sealed, while another copy of this PC holds the lease",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-1/jin",
+      "sealed": true
+    },
+    "pc": "pc-1",
+    "leased": false,
+    "told": false,
+    "want": "later"
+  },
+  {
+    "name": "read from garam alone",
+    "act": {
+      "id": "1",
+      "for": "bot:pc-1/jin"
+    },
+    "pc": "pc-1",
+    "leased": true,
+    "told": false,
+    "want": "ask"
+  }
+]

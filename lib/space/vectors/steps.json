@@ -1,0 +1,236 @@
+[
+  {
+    "name": "never sent",
+    "local": {
+      "changed": true
+    },
+    "want": "send"
+  },
+  {
+    "name": "lost by garam with a backup brought back",
+    "local": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "send"
+  },
+  {
+    "name": "deleted here and unknown there",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "deleted": true
+    },
+    "want": "drop"
+  },
+  {
+    "name": "new to this device",
+    "local": {},
+    "remote": {
+      "epoch": "e1",
+      "version": 1
+    },
+    "want": "take"
+  },
+  {
+    "name": "a tombstone new to this device",
+    "local": {},
+    "remote": {
+      "epoch": "e1",
+      "version": 2,
+      "gone": "deleted"
+    },
+    "want": "drop"
+  },
+  {
+    "name": "agreed",
+    "local": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "none"
+  },
+  {
+    "name": "changed here",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "changed": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "send"
+  },
+  {
+    "name": "changed there",
+    "local": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 5
+    },
+    "want": "take"
+  },
+  {
+    "name": "changed at both",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "changed": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 5
+    },
+    "want": "merge"
+  },
+  {
+    "name": "deleted here",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "deleted": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "delete"
+  },
+  {
+    "name": "deleted here and changed there",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "deleted": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 4
+    },
+    "want": "take"
+  },
+  {
+    "name": "deleted there",
+    "local": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 4,
+      "gone": "deleted"
+    },
+    "want": "drop"
+  },
+  {
+    "name": "changed here and deleted there",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "changed": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 4,
+      "gone": "deleted"
+    },
+    "want": "send"
+  },
+  {
+    "name": "deleted at both",
+    "local": {
+      "epoch": "e1",
+      "version": 3,
+      "deleted": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 4,
+      "gone": "deleted"
+    },
+    "want": "drop"
+  },
+  {
+    "name": "no longer garam's to keep",
+    "local": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 4,
+      "gone": "withdrawn"
+    },
+    "want": "forget"
+  },
+  {
+    "name": "garam went back to an earlier version",
+    "local": {
+      "epoch": "e1",
+      "version": 5
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "send"
+  },
+  {
+    "name": "deleted here before garam went back",
+    "local": {
+      "epoch": "e1",
+      "version": 5,
+      "deleted": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 3
+    },
+    "want": "delete"
+  },
+  {
+    "name": "deleted here and written after garam went back",
+    "local": {
+      "epoch": "e1",
+      "version": 5,
+      "deleted": true
+    },
+    "remote": {
+      "epoch": "e2",
+      "version": 4
+    },
+    "want": "take"
+  },
+  {
+    "name": "written after garam went back",
+    "local": {
+      "epoch": "e1",
+      "version": 5
+    },
+    "remote": {
+      "epoch": "e2",
+      "version": 4
+    },
+    "want": "compare"
+  },
+  {
+    "name": "the same ID made at two devices",
+    "local": {
+      "changed": true
+    },
+    "remote": {
+      "epoch": "e1",
+      "version": 1
+    },
+    "want": "compare"
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "nothing",
+    "held": [],
+    "want": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "in any order",
+    "held": [
+      {
+        "id": "b",
+        "version": 2
+      },
+      {
+        "id": "a",
+        "version": 10,
+        "file": "f1"
+      }
+    ],
+    "want": "e5d17072a2b61b7b5c0bf8127237b9b1c03e53b00511e03aaca71a5ecc927f5e"
+  }
+]

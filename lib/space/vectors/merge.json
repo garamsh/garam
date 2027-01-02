@@ -1,0 +1,4140 @@
+[
+  {
+    "name": "only this device changed it",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Mine",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "only the other changed it",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Theirs",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "two fields",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Mine",
+        "body": "one\ntwo\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "one title in two ways is asked",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Theirs",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "title",
+          "mine": "Mine",
+          "theirs": "Theirs"
+        }
+      ]
+    }
+  },
+  {
+    "name": "this device's title is chosen",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "choices": [
+      {
+        "path": "title",
+        "mine": "Mine",
+        "theirs": "Theirs",
+        "takeMine": true
+      }
+    ],
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Mine",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a choice over other words is asked again",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Later",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "choices": [
+      {
+        "path": "title",
+        "mine": "Mine",
+        "theirs": "Theirs",
+        "takeMine": true
+      }
+    ],
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Later",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "title",
+          "mine": "Mine",
+          "theirs": "Later"
+        }
+      ]
+    }
+  },
+  {
+    "name": "the same change twice",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Same",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Same",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Same",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "two lines of a body",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "ONE\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nTHREE\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "ONE\ntwo\nTHREE\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "one line of a body in two ways is asked",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\nmine\nthree\nfour\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntheirs\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntheirs\nthree\nfour\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/0",
+          "mine": "mine",
+          "theirs": "theirs"
+        }
+      ]
+    }
+  },
+  {
+    "name": "the second place alone is this device's",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "1m\ntwo\n3m\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "1t\ntwo\n3t\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "choices": [
+      {
+        "path": "body/0",
+        "mine": "1m",
+        "theirs": "1t",
+        "takeMine": false
+      },
+      {
+        "path": "body/1",
+        "mine": "3m",
+        "theirs": "3t",
+        "takeMine": true
+      }
+    ],
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "1t\ntwo\n3m\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a line taken away and changed is asked",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo!\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo!\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/0",
+          "theirs": "two!"
+        }
+      ]
+    }
+  },
+  {
+    "name": "an empty line is not a line taken away",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a\nb\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a\n\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "choices": [
+      {
+        "path": "body/0",
+        "theirs": "",
+        "takeMine": true
+      }
+    ],
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "a\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a table is one place",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "| a | b |\n|---|---|\n| 1 | 2 |\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "| a | b |\n|---|---|\n| 1m | 2 |\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "| a | b |\n|---|---|\n| 1 | 2t |\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "| a | b |\n|---|---|\n| 1 | 2t |\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/0",
+          "mine": "| a | b |\n|---|---|\n| 1m | 2 |",
+          "theirs": "| a | b |\n|---|---|\n| 1 | 2t |"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a fenced code is one place",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "```\na\nb\n```\nend",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "```\nA\nb\n```\nend",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "```\na\nB\n```\nend",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "```\na\nB\n```\nend",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/0",
+          "mine": "```\nA\nb\n```",
+          "theirs": "```\na\nB\n```"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a line that goes on is one place",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a  \nb\nc\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "A  \nb\nc\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a  \nB\nc\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "a  \nB\nc\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/0",
+          "mine": "A  \nb",
+          "theirs": "a  \nB"
+        }
+      ]
+    }
+  },
+  {
+    "name": "the line breaks of the body stay",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a\r\nb\r\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "A\r\nb\r\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "a\r\nb\r\nc\r\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "A\r\nb\r\nc\r\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "the place garam took first stands",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "p-2",
+        "at": "c"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "p-3",
+        "at": "x"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "p-3",
+          "at": "x"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a place and words",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "p-2",
+        "at": "c"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "p-2",
+          "at": "c"
+        },
+        "title": "Theirs",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "words changed here outlive the trash there",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree!\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "trashedAt": "2027-01-02T02:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree!\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "untrashed": true
+    }
+  },
+  {
+    "name": "words changed there outlive the trash here",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "trashedAt": "2027-01-02T02:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Theirs",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "untrashed": true
+    }
+  },
+  {
+    "name": "a page moved and trashed is in the trash",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "p-2",
+        "at": "c"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "trashedAt": "2027-01-02T02:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "p-2",
+          "at": "c"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "trashedAt": "2027-01-02T02:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "values of two properties",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": "a",
+        "p-2": 1
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": "b",
+        "p-2": 1
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": "a",
+        "p-2": 2
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "properties": {
+          "p-1": "b",
+          "p-2": 2
+        }
+      }
+    }
+  },
+  {
+    "name": "a date is one value",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": {
+          "start": "2027-01-02"
+        }
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": {
+          "start": "2027-01-03"
+        }
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": {
+          "start": "2027-01-02",
+          "end": "2027-01-09"
+        }
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "properties": {
+          "p-1": {
+            "start": "2027-01-02",
+            "end": "2027-01-09"
+          }
+        }
+      },
+      "clashes": [
+        {
+          "path": "properties/p-1",
+          "mine": {
+            "start": "2027-01-03"
+          },
+          "theirs": {
+            "start": "2027-01-02",
+            "end": "2027-01-09"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a list of values takes what each added and took",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": [
+          "b",
+          "m"
+        ]
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "properties": {
+        "p-1": [
+          "a",
+          "b",
+          "t"
+        ]
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "properties": {
+          "p-1": [
+            "b",
+            "t",
+            "m"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "what two added to a folder's properties",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "sheet": {
+        "properties": [
+          {
+            "id": "a",
+            "name": "A"
+          }
+        ]
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "sheet": {
+        "properties": [
+          {
+            "id": "a",
+            "name": "A"
+          },
+          {
+            "id": "m",
+            "name": "M"
+          }
+        ]
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "sheet": {
+        "properties": [
+          {
+            "id": "a",
+            "name": "AA"
+          },
+          {
+            "id": "t",
+            "name": "T"
+          }
+        ]
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "sheet": {
+          "properties": [
+            {
+              "id": "a",
+              "name": "AA"
+            },
+            {
+              "id": "t",
+              "name": "T"
+            },
+            {
+              "id": "m",
+              "name": "M"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "a file replaced twice is asked",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "file": {
+        "id": "f1"
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "file": {
+        "id": "f2"
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "file": {
+        "id": "f3"
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "file": {
+          "id": "f3"
+        }
+      },
+      "clashes": [
+        {
+          "path": "file",
+          "mine": {
+            "id": "f2"
+          },
+          "theirs": {
+            "id": "f3"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a field this release does not know stays",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "future": {
+        "x": 1
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Mine",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "future": {
+          "x": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "no side takes the mark of outside words away",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "outside": [
+        "title"
+      ]
+    },
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "T",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "outside": [
+        "body"
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "T",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "outside": [
+          "title",
+          "body"
+        ]
+      }
+    }
+  },
+  {
+    "name": "with nothing in common every difference is asked",
+    "kind": "page",
+    "mine": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Mine",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "page",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Theirs",
+      "body": "one\ntwo\nthree\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "page",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Theirs",
+        "body": "one\ntwo\nthree\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "title",
+          "mine": "Mine",
+          "theirs": "Theirs"
+        }
+      ]
+    }
+  },
+  {
+    "name": "two elements of a canvas",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":1}\n{\"id\":\"b\",\"x\":0}\n{\"id\":\"m\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n{\"id\":\"b\",\"x\":2}\n{\"id\":\"t\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "canvas",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":1}\n{\"id\":\"b\",\"x\":2}\n{\"id\":\"t\",\"x\":0}\n{\"id\":\"m\",\"x\":0}\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "one element in two ways is asked",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":1}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":2}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "canvas",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":2}\n{\"id\":\"b\",\"x\":0}\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      },
+      "clashes": [
+        {
+          "path": "body/p/a",
+          "mine": "{\"id\":\"a\",\"x\":1}",
+          "theirs": "{\"id\":\"a\",\"x\":2}"
+        }
+      ]
+    }
+  },
+  {
+    "name": "an element moved here and changed there stands once",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"b\",\"x\":0}\n{\"id\":\"a\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":5}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "canvas",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"b\",\"x\":0}\n{\"id\":\"a\",\"x\":5}\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "an element changed there outlives its deletion here",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":5}\n{\"id\":\"b\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "canvas",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":5}\n{\"id\":\"b\",\"x\":0}\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a canvas page drawn on there outlives its deletion here",
+    "kind": "page",
+    "base": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n# {\"id\":\"q\",\"name\":\"P\"}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "canvas",
+      "place": {
+        "parent": "",
+        "at": "i"
+      },
+      "title": "Plan",
+      "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n# {\"id\":\"q\",\"name\":\"P\"}\n{\"id\":\"t\",\"x\":0}\n",
+      "author": "owner",
+      "editor": "owner",
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "canvas",
+        "place": {
+          "parent": "",
+          "at": "i"
+        },
+        "title": "Plan",
+        "body": "garam-canvas 1\n# {\"id\":\"p\",\"name\":\"P\"}\n{\"id\":\"a\",\"x\":0}\n# {\"id\":\"q\",\"name\":\"P\"}\n{\"id\":\"t\",\"x\":0}\n",
+        "author": "owner",
+        "editor": "owner",
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "words here and a move there",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Mine",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "doing",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "s",
+          "move": "start",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "doing"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Mine",
+        "status": "doing",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "s",
+            "move": "start",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "doing"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a move here is made again over one there",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "done",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "f",
+          "move": "finish",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "done"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "doneAt": "2027-01-02T03:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "doing",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "s",
+          "move": "start",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "doing"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "done",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "s",
+            "move": "start",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "doing"
+          },
+          {
+            "id": "f",
+            "move": "finish",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "done"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "doneAt": "2027-01-02T03:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a move that can no longer be made is refused",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "doing",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "s",
+          "move": "start",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "doing"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "done",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "f",
+          "move": "finish",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "done"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "doneAt": "2027-01-02T03:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "done",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "f",
+            "move": "finish",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "done"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "doneAt": "2027-01-02T03:00:00Z"
+      },
+      "refused": [
+        {
+          "move": {
+            "id": "s",
+            "move": "start",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "doing"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a task given to two bots is the first one's then the second's",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-2/mina",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "m",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-2/mina"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "doing",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "s",
+          "move": "start",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "doing"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "planned",
+        "assignee": "bot:pc-2/mina",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "s",
+            "move": "start",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "doing"
+          },
+          {
+            "id": "m",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-2/mina"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "the first of two answers stands",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        },
+        {
+          "id": "a1",
+          "move": "answer",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "planned",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "answer": {
+            "words": "Mine",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z"
+          }
+        }
+      ]
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        },
+        {
+          "id": "a2",
+          "move": "answer",
+          "by": "owner",
+          "at": "2027-01-02T04:00:00Z",
+          "status": "planned",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "answer": {
+            "words": "Theirs",
+            "by": "owner",
+            "at": "2027-01-02T04:00:00Z"
+          }
+        }
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "planned",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "2",
+            "move": "ask",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "review",
+            "to": "owner",
+            "question": "q1"
+          },
+          {
+            "id": "a2",
+            "move": "answer",
+            "by": "owner",
+            "at": "2027-01-02T04:00:00Z",
+            "status": "planned",
+            "question": "q1"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "questions": [
+          {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "answer": {
+              "words": "Theirs",
+              "by": "owner",
+              "at": "2027-01-02T04:00:00Z"
+            }
+          }
+        ]
+      },
+      "refused": [
+        {
+          "move": {
+            "id": "a1",
+            "move": "answer",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "planned",
+            "question": "q1"
+          },
+          "question": {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "answer": {
+              "words": "Mine",
+              "by": "owner",
+              "at": "2027-01-02T03:00:00Z"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "an answer here over a reader's change there",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        },
+        {
+          "id": "a1",
+          "move": "answer",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "planned",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "answer": {
+            "words": "Mine",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z"
+          }
+        }
+      ]
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "links": [
+        "page/1"
+      ],
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "planned",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "2",
+            "move": "ask",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "review",
+            "to": "owner",
+            "question": "q1"
+          },
+          {
+            "id": "a1",
+            "move": "answer",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "planned",
+            "question": "q1"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "questions": [
+          {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "answer": {
+              "words": "Mine",
+              "by": "owner",
+              "at": "2027-01-02T03:00:00Z"
+            }
+          }
+        ],
+        "links": [
+          "page/1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "a question here is asked over a start there",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "doing",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "s",
+          "move": "start",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "doing"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "review",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "s",
+            "move": "start",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "doing"
+          },
+          {
+            "id": "2",
+            "move": "ask",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "review",
+            "to": "owner",
+            "question": "q1"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "next": "owner",
+        "questions": [
+          {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "giving the task on takes back the question asked there",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-2/mina",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "m",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-2/mina"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "planned",
+        "assignee": "bot:pc-2/mina",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "2",
+            "move": "ask",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "review",
+            "to": "owner",
+            "question": "q1"
+          },
+          {
+            "id": "m",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-2/mina"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "questions": [
+          {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "withdrawnAt": "2027-01-02T03:00:00Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "one of two questions answered at both",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        },
+        {
+          "id": "q2",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        },
+        {
+          "id": "a1",
+          "move": "answer",
+          "by": "owner",
+          "at": "2027-01-02T03:00:00Z",
+          "status": "review",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "answer": {
+            "words": "Mine",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z"
+          }
+        },
+        {
+          "id": "q2",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "review",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        },
+        {
+          "id": "2",
+          "move": "ask",
+          "by": "bot:pc-1/jin",
+          "at": "2027-01-02T02:00:00Z",
+          "status": "review",
+          "to": "owner",
+          "question": "q1"
+        },
+        {
+          "id": "a2",
+          "move": "answer",
+          "by": "owner",
+          "at": "2027-01-02T04:00:00Z",
+          "status": "review",
+          "question": "q1"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "next": "owner",
+      "questions": [
+        {
+          "id": "q1",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z",
+          "answer": {
+            "words": "Theirs",
+            "by": "owner",
+            "at": "2027-01-02T04:00:00Z"
+          }
+        },
+        {
+          "id": "q2",
+          "question": {
+            "text": "Which?"
+          },
+          "by": "bot:pc-1/jin",
+          "to": "owner",
+          "at": "2027-01-02T02:00:00Z"
+        }
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "review",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          },
+          {
+            "id": "2",
+            "move": "ask",
+            "by": "bot:pc-1/jin",
+            "at": "2027-01-02T02:00:00Z",
+            "status": "review",
+            "to": "owner",
+            "question": "q1"
+          },
+          {
+            "id": "a2",
+            "move": "answer",
+            "by": "owner",
+            "at": "2027-01-02T04:00:00Z",
+            "status": "review",
+            "question": "q1"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "next": "owner",
+        "questions": [
+          {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "answer": {
+              "words": "Theirs",
+              "by": "owner",
+              "at": "2027-01-02T04:00:00Z"
+            }
+          },
+          {
+            "id": "q2",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z"
+          }
+        ]
+      },
+      "refused": [
+        {
+          "move": {
+            "id": "a1",
+            "move": "answer",
+            "by": "owner",
+            "at": "2027-01-02T03:00:00Z",
+            "status": "review",
+            "question": "q1"
+          },
+          "question": {
+            "id": "q1",
+            "question": {
+              "text": "Which?"
+            },
+            "by": "bot:pc-1/jin",
+            "to": "owner",
+            "at": "2027-01-02T02:00:00Z",
+            "answer": {
+              "words": "Mine",
+              "by": "owner",
+              "at": "2027-01-02T03:00:00Z"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "two links and a due date",
+    "kind": "task",
+    "base": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "links": [
+        "a"
+      ]
+    },
+    "mine": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "links": [
+        "a",
+        "m"
+      ],
+      "due": {
+        "start": "2027-01-05"
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "title": "Report",
+      "status": "planned",
+      "assignee": "bot:pc-1/jin",
+      "requestedBy": "owner",
+      "moves": [
+        {
+          "id": "1",
+          "move": "assign",
+          "by": "owner",
+          "at": "2027-01-02T01:00:00Z",
+          "status": "planned",
+          "to": "bot:pc-1/jin"
+        }
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "links": [
+        "a",
+        "t"
+      ]
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "title": "Report",
+        "status": "planned",
+        "assignee": "bot:pc-1/jin",
+        "requestedBy": "owner",
+        "moves": [
+          {
+            "id": "1",
+            "move": "assign",
+            "by": "owner",
+            "at": "2027-01-02T01:00:00Z",
+            "status": "planned",
+            "to": "bot:pc-1/jin"
+          }
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "links": [
+          "a",
+          "t",
+          "m"
+        ],
+        "due": {
+          "start": "2027-01-05"
+        }
+      }
+    }
+  },
+  {
+    "name": "a comment resolved here and written anew there",
+    "kind": "comment",
+    "base": {
+      "format": 1,
+      "by": "owner",
+      "body": "hi",
+      "at": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "by": "owner",
+      "body": "hi",
+      "at": "2027-01-02T01:00:00Z",
+      "closedAt": "2027-01-02T02:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "by": "owner",
+      "body": "hello",
+      "at": "2027-01-02T01:00:00Z",
+      "editedAt": "2027-01-02T03:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "by": "owner",
+        "body": "hello",
+        "at": "2027-01-02T01:00:00Z",
+        "editedAt": "2027-01-02T03:00:00Z",
+        "closedAt": "2027-01-02T02:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a skill written here and given to a bot there",
+    "kind": "skill",
+    "base": {
+      "format": 1,
+      "kind": "own",
+      "name": "Reply",
+      "summary": "How",
+      "body": "one\ntwo\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "mine": {
+      "format": 1,
+      "kind": "own",
+      "name": "Reply",
+      "summary": "How",
+      "body": "ONE\ntwo\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "own",
+      "name": "Reply",
+      "summary": "How",
+      "body": "one\ntwo\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin",
+        "bot:pc-2/mina"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z"
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "own",
+        "name": "Reply",
+        "summary": "How",
+        "body": "ONE\ntwo\n",
+        "allBots": false,
+        "bots": [
+          "bot:pc-1/jin",
+          "bot:pc-2/mina"
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "a public skill brought up twice is one of the two",
+    "kind": "skill",
+    "base": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "a\nb\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 1
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "A\nb\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 2
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "a\nB\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 3
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "public",
+        "name": "Reply",
+        "summary": "How",
+        "body": "a\nB\n",
+        "allBots": false,
+        "bots": [
+          "bot:pc-1/jin"
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "source": {
+          "id": "x",
+          "version": 3
+        }
+      },
+      "clashes": [
+        {
+          "path": "copied",
+          "mine": {
+            "kind": "public",
+            "name": "Reply",
+            "summary": "How",
+            "body": "A\nb\n",
+            "source": {
+              "id": "x",
+              "version": 2
+            }
+          },
+          "theirs": {
+            "kind": "public",
+            "name": "Reply",
+            "summary": "How",
+            "body": "a\nB\n",
+            "source": {
+              "id": "x",
+              "version": 3
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a public skill given there and brought up here",
+    "kind": "skill",
+    "base": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "a\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 1
+      }
+    },
+    "mine": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "b\n",
+      "allBots": false,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 2
+      }
+    },
+    "theirs": {
+      "format": 1,
+      "kind": "public",
+      "name": "Reply",
+      "summary": "How",
+      "body": "a\n",
+      "allBots": true,
+      "bots": [
+        "bot:pc-1/jin"
+      ],
+      "createdAt": "2027-01-02T01:00:00Z",
+      "changedAt": "2027-01-02T01:00:00Z",
+      "source": {
+        "id": "x",
+        "version": 1
+      }
+    },
+    "want": {
+      "content": {
+        "format": 1,
+        "kind": "public",
+        "name": "Reply",
+        "summary": "How",
+        "body": "b\n",
+        "allBots": true,
+        "bots": [
+          "bot:pc-1/jin"
+        ],
+        "createdAt": "2027-01-02T01:00:00Z",
+        "changedAt": "2027-01-02T01:00:00Z",
+        "source": {
+          "id": "x",
+          "version": 2
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,283 @@
+{
+  "arrange": [
+    {
+      "name": "by parent, position and ID",
+      "nodes": [
+        {
+          "id": "c",
+          "parent": "a",
+          "at": "i"
+        },
+        {
+          "id": "b",
+          "parent": "",
+          "at": "r"
+        },
+        {
+          "id": "a",
+          "parent": "",
+          "at": "i"
+        },
+        {
+          "id": "d",
+          "parent": "a",
+          "at": "i"
+        },
+        {
+          "id": "e",
+          "parent": "a",
+          "at": "c"
+        }
+      ],
+      "want": [
+        {
+          "id": "a",
+          "parent": "",
+          "at": "i"
+        },
+        {
+          "id": "b",
+          "parent": "",
+          "at": "r"
+        },
+        {
+          "id": "e",
+          "parent": "a",
+          "at": "c"
+        },
+        {
+          "id": "c",
+          "parent": "a",
+          "at": "i"
+        },
+        {
+          "id": "d",
+          "parent": "a",
+          "at": "i"
+        }
+      ],
+      "under": {
+        "id": "a",
+        "want": [
+          "e",
+          "c",
+          "d"
+        ]
+      }
+    },
+    {
+      "name": "a parent that is gone",
+      "nodes": [
+        {
+          "id": "b",
+          "parent": "gone",
+          "at": "i"
+        },
+        {
+          "id": "c",
+          "parent": "b",
+          "at": "i"
+        }
+      ],
+      "want": [
+        {
+          "id": "b",
+          "parent": "",
+          "at": "i"
+        },
+        {
+          "id": "c",
+          "parent": "b",
+          "at": "i"
+        }
+      ],
+      "under": {
+        "id": "b",
+        "want": [
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "two pages moved under each other",
+      "nodes": [
+        {
+          "id": "b",
+          "parent": "a",
+          "at": "i"
+        },
+        {
+          "id": "a",
+          "parent": "b",
+          "at": "i"
+        },
+        {
+          "id": "c",
+          "parent": "b",
+          "at": "r"
+        }
+      ],
+      "want": [
+        {
+          "id": "a",
+          "parent": "",
+          "at": "i"
+        },
+        {
+          "id": "b",
+          "parent": "a",
+          "at": "i"
+        },
+        {
+          "id": "c",
+          "parent": "b",
+          "at": "r"
+        }
+      ],
+      "under": {
+        "id": "a",
+        "want": [
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "a loop below which another page hangs first",
+      "nodes": [
+        {
+          "id": "0",
+          "parent": "z",
+          "at": "i"
+        },
+        {
+          "id": "z",
+          "parent": "y",
+          "at": "i"
+        },
+        {
+          "id": "y",
+          "parent": "z",
+          "at": "i"
+        }
+      ],
+      "want": [
+        {
+          "id": "y",
+          "parent": "",
+          "at": "i"
+        },
+        {
+          "id": "z",
+          "parent": "y",
+          "at": "i"
+        },
+        {
+          "id": "0",
+          "parent": "z",
+          "at": "i"
+        }
+      ],
+      "under": {
+        "id": "y",
+        "want": [
+          "z",
+          "0"
+        ]
+      }
+    },
+    {
+      "name": "a page under itself",
+      "nodes": [
+        {
+          "id": "a",
+          "parent": "a",
+          "at": "i"
+        }
+      ],
+      "want": [
+        {
+          "id": "a",
+          "parent": "",
+          "at": "i"
+        }
+      ],
+      "under": {
+        "id": "a",
+        "want": []
+      }
+    }
+  ],
+  "between": [
+    {
+      "a": "",
+      "b": "",
+      "want": "i"
+    },
+    {
+      "a": "i",
+      "b": "",
+      "want": "r"
+    },
+    {
+      "a": "",
+      "b": "i",
+      "want": "9"
+    },
+    {
+      "a": "a",
+      "b": "b",
+      "want": "ai"
+    },
+    {
+      "a": "a",
+      "b": "c",
+      "want": "b"
+    },
+    {
+      "a": "az",
+      "b": "b",
+      "want": "azi"
+    },
+    {
+      "a": "",
+      "b": "1",
+      "want": "0i"
+    },
+    {
+      "a": "z",
+      "b": "",
+      "want": "zi"
+    },
+    {
+      "a": "a",
+      "b": "a1",
+      "want": "a0i"
+    },
+    {
+      "a": "i",
+      "b": "i5",
+      "want": "i3"
+    }
+  ],
+  "spread": [
+    {
+      "n": 0,
+      "want": []
+    },
+    {
+      "n": 1,
+      "want": [
+        "i"
+      ]
+    },
+    {
+      "n": 3,
+      "want": [
+        "9",
+        "i",
+        "r"
+      ]
+    }
+  ]
+}

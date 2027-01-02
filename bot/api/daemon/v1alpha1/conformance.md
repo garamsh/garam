@@ -174,6 +174,7 @@ What the suite does not hold, and why:
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - MSG-16's conversation needs a harness that keeps one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `pkg/hostworkspace/forget_test.go`) and the adapters' (interface 2's CONV-1 to CONV-4).
 - MSG-19's message that may use the screen needs a browser that answers, and is held by the daemon's own tests (`internal/daemon/screenmessage_internal_test.go`).
+- GIT-1 to GIT-6 need a sandbox on a PC and a repository to reach, and are held by the daemon's own tests and the host sandbox's.
 - MSG-20's record and refusal and CALL-12 need a workspace whose connections the place sees, and are held by the daemon's own tests and the host sandbox's.
 - MSG-17's message for a sandbox alone needs a place whose workspaces run with none, and is held by the daemon's own tests (`internal/daemon/messagesandbox_internal_test.go`).
 - CHG-2's `byBot`, CHG-4's 200 lines, 500 lines, 10 minutes and 90 days need a run with no sandbox and a clock the suite does not have, and are held by the daemon's own tests (`internal/daemon/botchanges_internal_test.go`, `pkg/hostworkspace/caller_linux_test.go`). A runner in a unit of its own is tried with control groups the test states, not with a unit of the system.

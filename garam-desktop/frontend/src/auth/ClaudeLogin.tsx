@@ -14,7 +14,6 @@ import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { EngineInstall } from "./EngineInstall";
 import { engineCard } from "../engines/card";
 import { InstallOrGet } from "../engines/InstallOrGet";
-import { CloudComing } from "./CloudComing";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -279,7 +278,6 @@ export function ClaudeLogin({
   }
   return (
     <Frame>
-      <CloudComing core={core} />
       {choose && signedIn && !running(session) ? (
         <fieldset className="flex flex-col gap-2 text-sm">
           <legend className="sr-only">{t("claude.account")}</legend>

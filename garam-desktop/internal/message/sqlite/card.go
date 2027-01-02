@@ -10,7 +10,7 @@ import (
 // AddIn keeps m in tx, with a task for bot where bot is not empty: what
 // an answer to a card sends goes in one transaction with the answer.
 func AddIn(ctx context.Context, tx *sql.Tx, m message.Message, bot string) error {
-	if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
+	if err := insertMessage(ctx, tx, m, ""); err != nil {
 		return err
 	}
 	return addTask(ctx, tx, m.ID, bot)

@@ -980,34 +980,58 @@ setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.
 
-Under the accounts of `claude-code`, a row names the Microsoft Foundry
-resource that the person's own `~/.claude/settings.json` sets Claude
-Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
-"API key". `internal/claudesettings/` reads the settings it names from
-that file, writes nothing, and says of a file it cannot read only that;
-there is then no row. `CloudService` lists it, and the page reads it
-with the accounts. "Switch" on the row has every bot on Claude Code run
-on it, also one made or moved to Claude Code later; the accounts then
-show none in use, and "Switch" on one of them, or "Stop using" on the
-row, has the bots run on the logins again. No bot goes to it or leaves
-it by itself. A bot moved to another engine is on it no more, and one
-given a model key of its own runs on that alone. While it is in use and
-the settings no longer name the resource, the row says so and the bots
-wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
-the resource does not have, the row has no "Switch". Models the settings
-name anew reach a bot whose session is open within 10 minutes, before
-its next message.
+Under the accounts of `claude-code`, a row names the cloud that the
+person's own `~/.claude/settings.json` sets Claude Code up with (bot ADR
+0137): "Microsoft Foundry" and the resource with "API key", "Amazon
+Bedrock" with the profile and the region, or "Google Vertex AI" with the
+project and the region. `internal/claudesettings/` reads the settings it
+names from that file, writes nothing, and says of a file it cannot read
+only that; there is then no row. Where the settings of Bedrock or Vertex
+AI name a sign-in, an address or a value the app does not take, the row
+says that the cloud cannot be used, why and by which setting, and no
+other profile or sign-in is taken in its place. `CloudService` lists it,
+and the page reads it with the accounts. "Switch" on the row has every
+bot on Claude Code run on it, also one made or moved to Claude Code
+later; the accounts then show none in use, and "Switch" on one of them,
+or "Stop using" on the row, has the bots run on the logins again, and
+"Stop using" drops the key the app made. No bot goes to it or leaves it
+by itself. A bot moved to another engine is on it no more, and one given
+a model key of its own runs on that alone. While it is in use and the
+settings no longer name it, the row says so and the bots wait; where
+they name another resource, region, project or profile, the row names it
+and the bots move to it on the person's "Switch" alone. Beside a daemon
+that does not know how to run a bot on it, one older than 0.49.0 for
+Foundry and than 0.70.0 for the other two, the row has no "Switch". On
+Bedrock and Vertex AI the row says that the bots can use every model the
+cloud account can. Models the settings name anew reach a bot whose
+session is open within 10 minutes, before its next message.
 
-What the person sets up themselves is a resource, its API key and at
-least one model's deployment, by the names Claude Code documents for
-Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
-tried with a real Foundry resource.
+`internal/cloudkey/` makes the key of Bedrock and Vertex AI from the
+sign-in the person has with the cloud's own tool, with the makers' own
+libraries, and keeps it in memory. Making it runs the
+`credential_process` of the AWS profile, where the profile has one, with
+no press, as AWS's own tools do. The app looks at the key every 4
+minutes while the bots run on the cloud and makes the next 10 minutes
+before it ends. Where the sign-in ended, the bots wait and the row says
+so, with "Sign in again" where the settings name a command for it, which
+runs on that press alone, and with a word to sign in at a terminal
+otherwise.
 
-No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
-settings have Claude Code run on one, a line under Claude Code's name in
-AI accounts, and where a login is asked for a new bot, says so and that
-bots run only on an account signed in to in the app or a key they were
-given (`CloudService.Coming`). Until there is one, the bots wait.
+What the person sets up themselves is, by the names Claude Code
+documents, at least one model and: for Foundry a resource and its API
+key; for Bedrock a region, and a profile they are signed in to or a
+bearer token; for Vertex AI a project and a region, and `gcloud auth
+application-default login` or a file of credentials. A sign-in with
+Microsoft Entra ID and `awsCredentialExport` are not taken, and neither
+`CLAUDE_CONFIG_DIR` nor a managed settings file is read. An
+`AWS_PROFILE` set in a shell alone is not seen, so the profile `default`
+is taken, which the row names.
+
+All of this is read and made by the app, on the Mac or Windows side
+where the bots run in garam's Linux: the bots are given stand-ins alone.
+None of it was tried with a real account of Foundry, Bedrock or Vertex
+AI, and the commands of the settings, which run with `sh -c`, were not
+tried on macOS.
 
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
@@ -1807,6 +1831,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   nothing is mounted but what garam's Linux has under WSL 2. A
   distribution that does not read so, or is not read, is not started.
   Not built: the start that asks.
+
+- **On Windows the bridge is held to the account** (ADR-0477). The
+  bridge's folder is refused where another account owns it or, for a
+  folder that is to be closed, may open it; the system and its
+  administrators stand where root does. A connection is taken from a
+  process of this account alone. A Windows PC's Linux is one disk, so its
+  holder is made without a disk of the logins, and no other system's
+  build can make one so. Not built: the Windows machine that the holder
+  runs.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

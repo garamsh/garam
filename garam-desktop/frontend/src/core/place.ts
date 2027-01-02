@@ -432,7 +432,7 @@ const calls = {
     list: async () => (await CloudService.List()) ?? [],
     use: async () => (await CloudService.Use()) ?? [],
     leave: async () => (await CloudService.Leave()) ?? [],
-    coming: async () => (await CloudService.Coming()) ?? [],
+    signIn: async () => (await CloudService.SignIn()) ?? [],
   },
   // The folders that records of a harness's earlier runs stayed in;
   // none where the place says none.

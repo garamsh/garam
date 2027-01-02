@@ -198,9 +198,9 @@ type service struct {
 	errands func(ctx context.Context) (map[string][]string, error)
 	// chats answers the side Bots of chats by the bot each holds a chat
 	// of, nil where none does.
-	chats func(ctx context.Context) (map[string][]string, error)
-	now     func() time.Time
-	client  *http.Client
+	chats  func(ctx context.Context) (map[string][]string, error)
+	now    func() time.Time
+	client *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger

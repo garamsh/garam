@@ -76,7 +76,9 @@ func TestServer_PutsABotsListOnItsChats(t *testing.T) {
 // outOfTurn says every call is of no turn its caller has in hand.
 type outOfTurn struct{ message.Service }
 
-func (outOfTurn) Caller(context.Context, string, string) (string, error) { return "", message.ErrNoTask }
+func (outOfTurn) Caller(context.Context, string, string) (string, error) {
+	return "", message.ErrNoTask
+}
 
 // [safety] A call of no turn its caller has in hand reaches no tool.
 func TestServer_RefusesACallOfAnotherChatsTurn(t *testing.T) {

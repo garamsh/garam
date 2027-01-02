@@ -23,6 +23,6 @@ func TestTools_ReachNeitherTheAskersNorThePress(t *testing.T) {
 		"AddWait", "Waits", "CancelWait", "Send", "Inbox", "Exchanged", "MarkRead", "UseTool",
 		"OwnersChat", "ReachInTask", "RecordToolUse", "NameWork", "MarkTurn", "TurnMarked",
 		"MarkItems", "ItemsMarked", "Origin", "Happened", "Seen", "Changes", "Woken",
-		"AskersOf", "PressedFor",
+		"GivenWork", "AskersOf", "PressedFor", "AskedCall",
 	}, reached)
 }

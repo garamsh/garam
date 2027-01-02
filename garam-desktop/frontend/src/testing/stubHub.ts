@@ -74,6 +74,13 @@ export const stubHub: HubCore = {
   }),
   botWaking: async () => ({ barrier: "", on: true }),
   setBotWaking: async () => {},
+  givenWork: async () => ({
+    on: false,
+    everybody: false,
+    chosen: null,
+    isolated: true,
+  }),
+  setGivenWork: async () => {},
   organizationDecisions: async () => ({ labels: {}, organizations: [] }),
   allowSender: async () => {},
   takeBackSender: async () => {},

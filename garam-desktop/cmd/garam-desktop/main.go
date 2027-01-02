@@ -55,6 +55,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
@@ -169,7 +171,7 @@ func main() {
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, given: hub.GivenWork, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -386,7 +388,9 @@ func main() {
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
+			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
+			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
@@ -408,7 +412,7 @@ func main() {
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
-				tellRuns: hub.TellRuns, sweep: hub.SweepRequests}),
+				tellRuns: hub.TellRuns, given: hub.GivenWork, sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewAutomationListService(hub)),

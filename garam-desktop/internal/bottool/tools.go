@@ -234,6 +234,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return a
 	case limited && isConnection && s.connections != nil:
 		return s.callConnection(ctx, c)
+	case limited && c.Name == hubtool.ReadConnectionCall && s.connections != nil:
+		return s.readConnectionCall(ctx, c)
 	case limited && !isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):

@@ -52,8 +52,11 @@ func (n *WakeNotifier) Run(ctx context.Context, failed func(error)) {
 	}
 	tell := func(l message.Limited) error {
 		words := limitedWords
-		if l.Kind == message.LimitFailing {
+		switch l.Kind {
+		case message.LimitFailing:
 			words = failingWords
+		case message.LimitWorkers:
+			words = workersWords
 		}
 		title, body := words(n.speech.Tongue(ctx), named(l.Bot))
 		return n.send(Notification{Bot: l.Bot, Title: title, Body: body})

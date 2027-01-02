@@ -8,7 +8,23 @@ import (
 )
 
 // Repository keeps messages, tasks and grant requests.
+//
+// Where a method takes the two sides of a conversation and one of them is
+// the owner, the other names one chat of the owner's: a chat's ID, which
+// for a bot's first chat is the bot's.
 type Repository interface {
+	// Chats answers bot's chats, the first one first and then in the
+	// order they were made. Chat answers one, or ErrUnknownChat.
+	Chats(ctx context.Context, bot string) ([]Chat, error)
+	Chat(ctx context.Context, id string) (Chat, error)
+	// AddToNewChat is Add of the first message of another chat of its
+	// recipient, made with it under the name given, by m.Chat.
+	AddToNewChat(ctx context.Context, name string, m Message, bot string) error
+	// KeepCall records that the turn task asked for the call, so that
+	// CallChat answers the chat of bot that asked for one of calls, empty
+	// for none known.
+	KeepCall(ctx context.Context, task, call string) error
+	CallChat(ctx context.Context, bot string, calls []string) (string, error)
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.
 	TurnChats(ctx context.Context, id, recipient string) ([]Message, error)
@@ -47,8 +63,9 @@ type Repository interface {
 	Read(ctx context.Context, recipient, id string) (bool, error)
 	// ReadChat marks read what sender chatted to recipient.
 	ReadChat(ctx context.Context, recipient, sender string) error
-	// SetChat keeps what the owner changes of the chat with.
-	SetChat(ctx context.Context, with string, change ChatChange) error
+	// SetChat keeps what the owner changes of the chat id, and makes a
+	// participant's first chat where there is none.
+	SetChat(ctx context.Context, id string, change ChatChange) error
 	// SetSuggestions keeps whether the bot is asked for suggestions.
 	SetSuggestions(ctx context.Context, bot string, on bool) error
 	// Suggestions reports whether the bot is asked for suggestions.
@@ -61,18 +78,18 @@ type Repository interface {
 	// DeleteMessages deletes the messages ids with their files, tasks and
 	// tool uses, in one step.
 	DeleteMessages(ctx context.Context, ids []string) error
-	// ForgetChat drops the conversation of the chat with, so that the
-	// next message begins another, and its settings where nothing is left
-	// of it.
-	ForgetChat(ctx context.Context, with string) error
-	// ChatConversation answers the name of the conversation the owner's
-	// chat with bot is, which is fresh where it has none yet and where no
-	// message of the chat was given under the one it has.
-	ChatConversation(ctx context.Context, bot, fresh string) (string, error)
-	// Turns answers the latest messages of the owner's chat with bot
-	// before the message before, at most limit, the latest first: what
-	// the owner wrote there themselves and what the bot said in the tasks
-	// of it, and nothing an automation or a request from outside brought.
+	// ForgetChat drops the conversation of the chat id, so that the next
+	// message begins another, and the chat itself where nothing is left of
+	// it.
+	ForgetChat(ctx context.Context, id string) error
+	// ChatConversation answers the name of the conversation the engine
+	// continues for the chat id, which is fresh where it has none yet and
+	// where no message of the chat was given under the one it has.
+	ChatConversation(ctx context.Context, id, fresh string) (string, error)
+	// Turns answers the latest messages of the chat the message before is
+	// in that came before it, at most limit, the latest first: what the
+	// owner wrote there themselves and what bot said in the tasks of it,
+	// and nothing an automation or a request from outside brought.
 	Turns(ctx context.Context, bot, before string, limit int) ([]Message, error)
 	// TurnOf keeps that the task id is a turn of conversation, and that
 	// the bot forgets some of the chat if the conversation begins anew
@@ -211,8 +228,9 @@ type Repository interface {
 	// Works answers every work that has not ended, and those that ended
 	// after since, in the order of their messages.
 	Works(ctx context.Context, since time.Time) ([]Work, error)
-	// ChatWorks answers the works of bot, in the order of their messages.
-	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+	// ChatWorks answers the works of the chat id, in the order of their
+	// messages; a first chat's include those of no chat of its bot's.
+	ChatWorks(ctx context.Context, id string) ([]Work, error)
 	// WorksOf answers the works of those of messages that have one.
 	WorksOf(ctx context.Context, messages []string) ([]Work, error)
 
@@ -307,10 +325,27 @@ type Repository interface {
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
+	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
+	// and SeenWorker drops those of turns that no wake named yet.
+	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
+	SeenWorker(ctx context.Context, bot string, turns []string) error
+	// WorkerLeads answers the bots an event of a worker waits for.
+	WorkerLeads(ctx context.Context) ([]string, error)
+	// QuietWorker has the event id wake nobody and wait for the bot's
+	// next turn, and QuietWorkers answers those of bot.
+	QuietWorker(ctx context.Context, id int64) error
+	QuietWorkers(ctx context.Context, bot string) ([]WakeEvent, error)
+	// ConversationOf answers the name of the conversation the turn went
+	// on in, empty for none.
+	ConversationOf(ctx context.Context, turn string) (string, error)
+	// WorkerWakes counts the wakes by workers in bot's chat since the
+	// owner last wrote in it.
+	WorkerWakes(ctx context.Context, bot, chat string) (int, error)
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of
-	// events, counted against each of senders.
+	// events, counted against each of senders, and as one of the chat's
+	// where workers made it.
 	AddWake(ctx context.Context, m Message, events []int64, senders []string) error
 	// WakesSince counts the wakes of bot made after since, and
 	// WakesNaming those that named sender.

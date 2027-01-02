@@ -43,6 +43,8 @@ const (
 	WhyTooLong  Why = "too_long"
 	WhyEngine   Why = "engine"
 	WhyKeyLimit Why = "key_limit"
+	// WhyBotGone is a side Bot the PC holds no longer.
+	WhyBotGone Why = "bot_gone"
 )
 
 // Who ended a worker's work or the worker.
@@ -166,24 +168,19 @@ func Ending(failed Why, asked bool) Event {
 }
 
 // BeginnerKind is who began the turn that started a worker (decision 8).
-type BeginnerKind string
+type BeginnerKind = message.BeginnerKind
 
-// The beginners of a worker.
+// The beginners of a worker. BeginnerGiven is work the owner alone asked
+// for in their organization.
 const (
-	BeginnerOwner      BeginnerKind = "owner"
-	BeginnerAutomation BeginnerKind = "automation"
-	BeginnerBot        BeginnerKind = "bot"
-	// BeginnerGiven is work the owner alone asked for in their
-	// organization.
-	BeginnerGiven BeginnerKind = "given"
+	BeginnerOwner      = message.BeginnerOwner
+	BeginnerAutomation = message.BeginnerAutomation
+	BeginnerBot        = message.BeginnerBot
+	BeginnerGiven      = message.BeginnerGiven
 )
 
-// Beginner is a beginner. ID is the automation, the bot or the given
-// work's conversation, and empty for the owner.
-type Beginner struct {
-	Kind BeginnerKind
-	ID   string
-}
+// Beginner is a beginner.
+type Beginner = message.Beginner
 
 // ItemKind is what a worker was handed.
 type ItemKind string
@@ -308,6 +305,9 @@ type Turn struct {
 	State  TurnState
 	Queued time.Time
 	Began  time.Time
+	// Ran is how long it ran before it was last taken back, zero where
+	// it never was.
+	Ran    time.Duration
 	Ended  time.Time
 	Result string
 	// Failed says why the turn failed, empty where it did not. The

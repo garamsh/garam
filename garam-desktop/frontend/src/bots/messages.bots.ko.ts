@@ -420,6 +420,27 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "waking.registeredWhy":
     "조직을 거친 메시지만 받습니다. 여기서 바꿀 수 없습니다",
   "waking.notIsolatedWhy": "메시지로 깨우지 않습니다. 여기서 바꿀 수 없습니다",
+  "givenWork.label": "받은 일로 {name} 시작하기",
+  "givenWork.hint":
+    "받은 태스크, 돌려받은 일, 봇을 부른 댓글입니다. 꺼 두면 받은 편지함에 쌓이기만 합니다. 주인이 태스크로 준 일은 꺼져 있어도 시작합니다.",
+  "givenWork.told":
+    "{name}은(는) 고른 상대에게 작업 공간과 메모리에 있는 것을 말할 수 있고, 시작할 때마다 내 요금제나 키를 씁니다.",
+  "givenWork.whose": "누구의 일로 시작할지",
+  "givenWork.everybody": "이 봇에게 쓸 수 있는 모두",
+  "givenWork.byName": "내가 고른 상대만",
+  "givenWork.people": "사람",
+  "givenWork.teams": "팀",
+  "givenWork.bots": "봇",
+  "givenWork.botsAskers":
+    "봇이 준 일은 그 봇에게 부탁한 사람도 골라야 시작합니다.",
+  "givenWork.chooseOne": "하나 이상 고르세요.",
+  "givenWork.save": "저장",
+  "givenWork.cancel": "취소",
+  "givenWork.notIsolated":
+    "{name}은(는) 격리 없이 실행하는 동안 스스로 시작하지 않습니다.",
+  "givenWork.readFailed": "누구의 일로 시작할지 읽지 못했습니다: {reason}",
+  "givenWork.saveFailed": "누구의 일로 시작할지 저장하지 못했습니다: {reason}",
+  "givenWork.whoFailed": "조직에 누가 있는지 읽지 못했습니다: {reason}",
   "settings.access": "접근",
   "settings.stop": "멈추기 또는 삭제",
   "botSwitch.on": "켜짐",

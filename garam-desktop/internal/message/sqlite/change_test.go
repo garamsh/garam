@@ -123,7 +123,7 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 			[]string{"chat mira"}},
 		{"a message taking it out of the archive", func() error { return r.Add(ctx, chat("m2", "mira", "owner"), "") },
 			[]string{"chat mira", "message m2"}},
-		{"the settings dropped", func() error { return exec("DELETE FROM chat_settings") }, []string{"chat mira"}},
+		{"the settings dropped", func() error { return exec("UPDATE chats SET name = '', named_by = '', archived = 0") }, []string{"chat mira"}},
 		{"a card", func() error { return cards.Add(ctx, row, false) }, []string{"card c1"}},
 		{"the card's facts", func() error { return cards.Change(ctx, changedRow) }, []string{"card c1"}},
 		{"the card withdrawn", func() error { return cards.Withdraw(ctx, "c1", time.Now()) }, []string{"card c1"}},

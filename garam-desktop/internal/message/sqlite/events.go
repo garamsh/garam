@@ -47,15 +47,16 @@ func (r *Repository) AddToolUse(ctx context.Context, u message.ToolUse) (err err
 const eventsQuery = "SELECT kind, id, sender, task, tool, body, at FROM (" +
 	"SELECT 'toolUse' AS kind, u.id AS id, u.bot AS sender, u.task AS task, u.tool AS tool, '' AS body, " +
 	"u.used_at AS at, u.seq AS seq FROM tool_uses u JOIN messages m ON m.id = u.task " +
-	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
+	"WHERE " + pairOf + " " +
 	"UNION ALL " +
 	"SELECT 'workerStart', t.message, t.bot, t.message, '', '', t.started_at, 0 FROM tasks t JOIN messages m ON m.id = t.message " +
-	"WHERE t.started_at IS NOT NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
+	"WHERE t.started_at IS NOT NULL AND " + pairOf + " " +
 	"UNION ALL " +
 	"SELECT 'answer', x.id, x.sender, m.id, '', x.body, x.sent_at, x.seq FROM messages x " +
 	"JOIN messages m ON m.id = x.chain " +
-	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
-	"AND x.kind = 'chat' AND x.state = 'sent' AND x.sender NOT IN (?1, ?2) AND x.recipient IN (?1, ?2)" +
+	"WHERE " + pairOf + " " +
+	"AND x.kind = 'chat' AND x.state = 'sent' AND x.sender NOT IN (?1, m.recipient, m.sender) " +
+	"AND x.recipient IN (m.sender, m.recipient)" +
 	") ORDER BY at DESC, kind, seq DESC LIMIT ?3"
 
 // Events implements message.Repository.

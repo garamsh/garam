@@ -195,10 +195,27 @@ func unwokenWords(t Tongue, bot, sender string) (title, body string) {
 	return "A message from " + sender + " for " + bot, "Another person's message wakes no bot. It is kept in the Inbox."
 }
 
+// wantedWords words that work others gave bot waits, as its owner lets
+// none start it.
+func wantedWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + "에게 온 일이 기다리고 있습니다", "다른 사람이 준 일은 저절로 시작하지 않습니다. 봇의 설정에서 누구의 일로 시작할지 고릅니다."
+	}
+	return "Work is waiting for " + bot, "What others give it does not start by itself. Choose whose work starts it in its settings."
+}
+
 // limitedWords words the limit that holds back bot's wakes.
 func limitedWords(t Tongue, bot string) (title, body string) {
 	if t == Korean {
 		return bot + "에게 온 메시지가 쌓여 있습니다", "한도에 닿아 지금은 깨우지 않습니다. 쌓인 것은 남아 있습니다."
 	}
 	return "Messages are waiting for " + bot, "A limit was reached, so it is not woken now. What piled up is kept."
+}
+
+// workersWords words the limit on how often the workers of bot wake it.
+func workersWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + "의 작업자가 끝낸 일이 쌓여 있습니다", "한도에 닿아 지금은 이어서 하지 않습니다. 그 봇에게 글을 쓰면 이어서 합니다."
+	}
+	return "What the workers of " + bot + " finished is waiting", "A limit was reached, so it does not go on now. It goes on once you write to it."
 }

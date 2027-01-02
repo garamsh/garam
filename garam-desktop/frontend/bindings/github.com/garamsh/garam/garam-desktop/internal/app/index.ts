@@ -24,6 +24,7 @@ import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as ErrandService from "./errandservice.js";
+import * as GivenWorkService from "./givenworkservice.js";
 import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
 import * as LinuxService from "./linuxservice.js";
@@ -59,6 +60,7 @@ import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
 import * as WorkTaskService from "./worktaskservice.js";
+import * as WorkerService from "./workerservice.js";
 export {
     AccountService,
     AdministrationService,
@@ -83,6 +85,7 @@ export {
     EngineAccountService,
     EngineService,
     ErrandService,
+    GivenWorkService,
     IsolationSwitchService,
     LinkService,
     LinuxService,
@@ -117,7 +120,8 @@ export {
     TeamService,
     UpdateService,
     WakingService,
-    WorkTaskService
+    WorkTaskService,
+    WorkerService
 };
 
 export {
@@ -142,6 +146,7 @@ export type {
     AccountsAnswer,
     AutomationRow,
     AutomationTool,
+    BotGivenWork,
     BotIsolation,
     BotPermissions,
     BotWaking,
@@ -204,5 +209,9 @@ export type {
     StartAnswer,
     StopAnswer,
     StopSwitchState,
-    Update
+    Update,
+    WorkerDetail,
+    WorkerGiven,
+    WorkerQuestion,
+    WorkerView
 } from "./models.js";

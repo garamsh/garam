@@ -79,6 +79,7 @@ type Service interface {
 // Messages is what the tools do with messages, and the check of a
 // connector's call. message.Service is it.
 type Messages interface {
+	AskedCall(ctx context.Context, bot, task, call string) error
 	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]message.Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
@@ -102,6 +103,7 @@ type Messages interface {
 	Seen(ctx context.Context, bot, page string, upTo int64) error
 	Changes(ctx context.Context) (int64, error)
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	GivenWork(ctx context.Context, bot, task string) (bool, error)
 	// AskersOf answers whose words bot is given of the request ref.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
 	// PressedFor says whether the owner pressed this turn into being for ref.

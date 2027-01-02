@@ -23,7 +23,7 @@ func New(db *sql.DB) *Repository { return &Repository{db: db} }
 const columns = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
 	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
 
-const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, failed, told"
+const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, failed, told, ran"
 
 // queryer is a database or a transaction of it.
 type queryer interface {
@@ -226,7 +226,8 @@ func apply(ctx context.Context, tx *sql.Tx, id string, e worker.Event, at time.T
 	if e.Kind != worker.EventStopped && e.Kind != worker.EventDismissed {
 		return nil
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = CASE state WHEN ? THEN ? ELSE ? END, ended_at = ? "+
+	// The lead is told that the worker was stopped, and of no turn.
+	_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = CASE state WHEN ? THEN ? ELSE ? END, told = 1, ended_at = ? "+
 		"WHERE worker = ? AND state IN (?, ?)",
 		worker.TurnQueued, worker.TurnDropped, worker.TurnEnded, nanos(at), id, worker.TurnQueued, worker.TurnGiven)
 	return err
@@ -395,12 +396,31 @@ func (r *Repository) EndTurn(ctx context.Context, turn, result string, failed wo
 	})
 }
 
+// RequeueTurn implements worker.Repository.
+func (r *Repository) RequeueTurn(ctx context.Context, turn string, held worker.Event, at time.Time) (worker.Worker, error) {
+	if held.Kind != worker.EventHeld {
+		return worker.Worker{}, errorx.Wrap(worker.ErrInvalid, "a turn is taken back by what holds it")
+	}
+	return r.change(ctx, "take a worker's turn back", func(tx *sql.Tx) (string, error) {
+		id, err := turnOf(ctx, tx, turn, worker.TurnGiven)
+		if err != nil {
+			return "", err
+		}
+		if err := apply(ctx, tx, id, held, at); err != nil {
+			return "", err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ran = ran + MAX(? - began_at, 1), began_at = 0 WHERE id = ?",
+			worker.TurnQueued, nanos(at), turn)
+		return id, err
+	})
+}
+
 func scanTurn(s scanner) (worker.Turn, error) {
 	var (
 		t                    worker.Turn
 		queued, began, ended int64
 	)
-	if err := s.Scan(&t.Place, &t.ID, &t.Worker, &t.Words, &t.State, &queued, &began, &ended, &t.Result, &t.Failed, &t.Told); err != nil {
+	if err := s.Scan(&t.Place, &t.ID, &t.Worker, &t.Words, &t.State, &queued, &began, &ended, &t.Result, &t.Failed, &t.Told, &t.Ran); err != nil {
 		return worker.Turn{}, err
 	}
 	t.Queued, t.Began, t.Ended = instant(queued), instant(began), instant(ended)
@@ -421,6 +441,16 @@ func (r *Repository) TurnsIn(ctx context.Context, state worker.TurnState) ([]wor
 	all, err := list(ctx, r.db, scanTurn, "SELECT "+turnColumns+" FROM worker_turns WHERE state = ? ORDER BY place", state)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the workers' turns")
+	}
+	return all, nil
+}
+
+// Untold implements worker.Repository.
+func (r *Repository) Untold(ctx context.Context) ([]worker.Turn, error) {
+	all, err := list(ctx, r.db, scanTurn, "SELECT "+turnColumns+" FROM worker_turns WHERE state = ? AND told = 0 ORDER BY ended_at, place",
+		worker.TurnEnded)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the turns no lead was told of")
 	}
 	return all, nil
 }

@@ -34,6 +34,8 @@ import (
 	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
 	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
+	"github.com/garamsh/garam/garam-desktop/internal/givenwork"
+	givenworksqlite "github.com/garamsh/garam/garam-desktop/internal/givenwork/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
@@ -125,6 +127,9 @@ type Hub struct {
 	// Registered are the bots this PC runs for organizations
 	// (ADR-0258).
 	Registered registeredbot.Service
+	// GivenWork starts the registered bots on what waits in their Inbox;
+	// nil where garam is told of no run.
+	GivenWork *givenwork.Service
 	// record is what is kept of the owner's chats, which their other
 	// devices are served from.
 	record chatRecord
@@ -358,6 +363,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	hereAlone := KeptHere(registrations.Standing, parts.Seats)
 	botRuns := &lateRuns{}
+	// given is made after the registrations and the runs.
+	var given *givenwork.Service
 	var ownerName func(context.Context) string
 	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
 		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
@@ -365,6 +372,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
+		message.WithTold(botRuns.told),
+		message.WithGivenWaiting(func(bot string) (waits, late bool) {
+			if given == nil {
+				return false, false
+			}
+			return given.Waiting(bot)
+		}),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
 		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
@@ -421,6 +435,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		},
 	}, platform2, orgHub, organizations, parts.Now, seatPC(pc), registeredbot.WithRuns(botRuns))
 	botRuns.make(db, platform2, registered, messages, parts.Now)
+	if p, ok := platform2.(givenwork.Platform); ok && botRuns.service != nil {
+		given = givenwork.NewService(givenworksqlite.New(db),
+			givenBots{registered: registered, ai: orgHub.AI, givenKey: runs.GivenKey, isolated: isolatedBots(parts.Seats)},
+			p, botRuns.service, messages, parts.Now)
+	}
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
 	go func() {
@@ -620,6 +639,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	return Hub{
 		TaskWakes:        taskWakes,
 		TellRuns:         botRuns.Pass,
+		GivenWork:        given,
 		Apart:            botRuns.Apart,
 		taskRecords:      parts.TaskRecords,
 		tasksMoved:       parts.TasksMoved,

@@ -419,6 +419,27 @@ export const botsEn = {
   "waking.registeredWhy":
     "Takes messages through the organization alone. It cannot be changed here",
   "waking.notIsolatedWhy": "No message wakes it. It cannot be changed here",
+  "givenWork.label": "Start {name} on work it is given",
+  "givenWork.hint":
+    "A task given to it, work sent back to it, a comment that calls it: off, these wait in its Inbox. What you give it in a task starts it either way.",
+  "givenWork.told":
+    "{name} can tell those you choose what is in its workspace and its memory, and each start uses your plan or key.",
+  "givenWork.whose": "Whose work starts it",
+  "givenWork.everybody": "Everybody who may write to it",
+  "givenWork.byName": "Those I choose",
+  "givenWork.people": "People",
+  "givenWork.teams": "Teams",
+  "givenWork.bots": "Bots",
+  "givenWork.botsAskers":
+    "A bot’s work starts it where the people who asked that bot are chosen too.",
+  "givenWork.chooseOne": "Choose at least one.",
+  "givenWork.save": "Save",
+  "givenWork.cancel": "Cancel",
+  "givenWork.notIsolated":
+    "Nothing starts {name} by itself while it runs without isolation.",
+  "givenWork.readFailed": "Couldn’t read whose work starts it: {reason}",
+  "givenWork.saveFailed": "Couldn’t save whose work starts it: {reason}",
+  "givenWork.whoFailed": "Couldn’t read who is in the organization: {reason}",
   "settings.access": "Access",
   "settings.stop": "Pause or remove",
   "botSwitch.on": "On",

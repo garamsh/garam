@@ -15,6 +15,7 @@ import { BotScreenSetting } from "./BotScreenSetting";
 import { BotSecrets } from "./BotSecrets";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
+import { GivenWorkSetting } from "./GivenWorkSetting";
 import { KeySetting } from "./KeySetting";
 import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "../i18n";
@@ -117,6 +118,12 @@ export function BotSettings({
           bot={bot}
           called={called}
           changed={changed}
+        />
+        <GivenWorkSetting
+          key={`given-${name}`}
+          core={core}
+          bot={name}
+          called={called}
         />
       </Section>
       <Section title={t("screen.settings")}>

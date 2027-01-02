@@ -25,6 +25,7 @@ type Participants interface {
 
 // Service is what the hub does with messages.
 type Service interface {
+	WorkerTurns
 	// Deciding runs f holding the lock every decision is made under, so f
 	// sends, approves and grants nothing through this Service.
 	Deciding(f func() error) error
@@ -133,6 +134,9 @@ type Service interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	// GivenWork reports whether bot's task in hand is work that was given
+	// to it at its organization and began by itself.
+	GivenWork(ctx context.Context, bot, task string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -222,6 +226,15 @@ type Service interface {
 	// ChoiceRegister, with the SOUL in view (ADR-0335).
 	AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error)
 
+	// Chats answers bot's chats, the first one first and then in the
+	// order they were made. Chat answers one, or ErrUnknownChat.
+	Chats(ctx context.Context, bot string) ([]Chat, error)
+	Chat(ctx context.Context, id string) (Chat, error)
+	// NewChats says whether Send takes Draft.NewChat.
+	NewChats() bool
+	// AskedCall records that bot, in the task it has in hand, asked for a
+	// call of the organization that a person is yet to allow.
+	AskedCall(ctx context.Context, bot, task, call string) error
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -242,6 +255,14 @@ type Service interface {
 	// Turns answers the identifiers of bot's tasks that have not ended,
 	// given or waiting.
 	Turns(ctx context.Context, bot string) ([]string, error)
+	// MayBeginGiven says whether given work of bot's would begin now: it
+	// has no turn in hand and the owner's words do not wait for it, which
+	// late work goes before.
+	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
+	// StartGiven makes the turn of bot for work, which its run was begun
+	// for. outside says outside words are in what bot is to read.
+	// ErrStopped while the owner's stop switch is on.
+	StartGiven(ctx context.Context, bot, turn string, work GivenWork, outside bool) error
 	// HoldTurns has no task of bots given until release is called. It
 	// is for one switch at a time.
 	HoldTurns(bots []string) (release func())
@@ -278,6 +299,9 @@ type Service interface {
 }
 
 type service struct {
+	// newChats says the owner may begin further chats.
+	newChats bool
+
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)
 	isolation func(ctx context.Context, bot string) (string, error)
@@ -324,6 +348,12 @@ type service struct {
 	keptHere func(ctx context.Context, bot string) (bool, error)
 	// runs is WithRuns's; nil tells garam of no turn.
 	runs Runs
+	// told is WithTold's, nil for nothing.
+	told func(bot, turn string) string
+	// workers is WithWorkers'; nil has none wake a bot.
+	workers Workers
+	// givenWaiting is WithGivenWaiting's, nil for none.
+	givenWaiting func(bot string) (waits, late bool)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
@@ -413,6 +443,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 			return Message{}, ErrBody
 		}
 	}
+	if (d.Chat != "" || d.NewChat) && (d.Kind != KindChat || d.Sender != participant.OwnerID) {
+		return Message{}, ErrUnknownChat
+	}
+	if d.NewChat && !s.newChats {
+		return Message{}, ErrNoNewChats
+	}
+	if err := s.mayBeAbout(ctx, d); err != nil {
+		return Message{}, err
+	}
 	uploads, err := checkFiles(d)
 	if err != nil {
 		return Message{}, err
@@ -434,6 +473,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the recipient %q", d.Recipient))
 	}
 
+	if d.NewChat && (d.Chat != "" || d.Again != "" || recipient.Kind != participant.KindBot || recipient.ID != d.Recipient) {
+		return Message{}, ErrUnknownChat
+	}
+
 	// Asked before the lock below: whoever answers may decide on messages.
 	var told Untold
 	if s.untold != nil && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
@@ -450,6 +493,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if d.ID != "" {
 		m.ID, m.Chain = d.ID, d.ID
 	}
+	m.Chat = d.Chat
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote, m.Pressed = d.Card, d.CardNote, d.Pressed
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
@@ -458,7 +502,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if told.Note != "" {
 		m.CardNote, m.Marks = told.Note, m.Marks|told.Marks
 	}
-	m.Wake, m.Woke = d.Wake, d.Woke
+	m.Wake, m.Woke, m.Beginner, m.AboutWorker = d.Wake, d.Woke, d.Beginner, d.AboutWorker
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -510,7 +554,13 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
-	if err := s.repository.Add(ctx, m, bot); err != nil || told.Told == nil {
+	if d.NewChat {
+		m.Chat = rand.Text()
+		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), m, bot)
+	} else {
+		err = s.repository.Add(ctx, m, bot)
+	}
+	if err != nil || told.Told == nil {
 		return m, err
 	}
 	// The message is kept: at worst the bot is told twice.
@@ -539,12 +589,18 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	if first.Group != "" {
 		to = first.Group
 	}
-	return Draft{
+	next := Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
-		Marks: first.Marks, Wake: first.Wake,
-	}, nil
+		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker, Chat: first.Chat,
+	}
+	if first.given() != nil {
+		// The run of given work has ended. The owner begins this one by a
+		// press, which lifts no mark.
+		next.Own, next.Pressed, next.Wake, next.Beginner = true, true, false, Beginner{}
+	}
+	return next, nil
 }
 
 // Fits implements Service. The room kept is for the longest sender and

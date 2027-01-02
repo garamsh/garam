@@ -16,6 +16,11 @@ import (
 // the caller's end does not cut short.
 const keepFor = 30 * time.Second
 
+// detached is ctx for what has to be kept after the daemon has acted.
+func detached(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), keepFor)
+}
+
 // Draft is a worker to be started.
 type Draft struct {
 	Bot       string
@@ -37,22 +42,70 @@ type Detail struct {
 	Questions []Question
 }
 
-// Service starts, speaks to, stops and dismisses workers. Who may do
-// which is not asked here.
-type Service struct {
-	repository Repository
-	daemon     Daemon
-	sides      Sides
-	now        func() time.Time
+// Reader reads the workers and changes none.
+type Reader struct{ repository Repository }
 
-	// mu holds one change at a time, so that none passes a limit another
-	// is filling.
+// NewReader returns the Reader of what repository keeps.
+func NewReader(repository Repository) *Reader { return &Reader{repository: repository} }
+
+// Read answers the worker with its turns and questions.
+func (s *Reader) Read(ctx context.Context, id string) (Detail, error) {
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	d := Detail{Worker: w}
+	if d.Turns, err = s.repository.Turns(ctx, id); err != nil {
+		return Detail{}, err
+	}
+	d.Questions, err = s.repository.Questions(ctx, id)
+	return d, err
+}
+
+// List answers the workers of the bot's chat, the oldest first.
+func (s *Reader) List(ctx context.Context, bot, chat string) ([]Worker, error) {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var of []Worker
+	for _, w := range all {
+		if w.Chat == chat {
+			of = append(of, w)
+		}
+	}
+	return of, nil
+}
+
+// Service starts, speaks to, stops and dismisses workers, and gives
+// their turns as there is room. Who may do which is not asked here.
+type Service struct {
+	Reader
+
+	daemon Daemon
+	sides  Sides
+	busy   Busy
+	leads  Leads
+	now    func() time.Time
+	touch  chan struct{}
+
+	// mu holds one change at a time, a round of the loop among them, so
+	// that none gives a turn another is stopping.
 	mu sync.Mutex
+	// followed says that the side Bots were given what they hold since
+	// the app started.
+	followed bool
+	// served orders the leads by the last turn each was given.
+	served map[string]int
+	begun  int
 }
 
 // NewService returns the Service over its parts, telling time by now.
-func NewService(repository Repository, daemon Daemon, sides Sides, now func() time.Time) *Service {
-	return &Service{repository: repository, daemon: daemon, sides: sides, now: now}
+func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, now func() time.Time) *Service {
+	return &Service{
+		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, now: now,
+		touch: make(chan struct{}, 1), served: map[string]int{},
+	}
 }
 
 // drawn is a random name after kind, which says nothing of the work.
@@ -60,6 +113,13 @@ func drawn(kind string) string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return kind + "-" + hex.EncodeToString(b)
+}
+
+func (s *Service) touched() {
+	select {
+	case s.touch <- struct{}{}:
+	default:
+	}
 }
 
 // Start keeps a worker with its work as its first turn, which waits for
@@ -82,6 +142,7 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	if err := s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now}); err != nil {
 		return Worker{}, err
 	}
+	s.touched()
 	return s.repository.Worker(ctx, w.ID)
 }
 
@@ -89,7 +150,9 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 func (s *Service) Tell(ctx context.Context, id, words string) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.repository.QueueTurn(ctx, Turn{ID: drawn("turn"), Worker: id, Words: words, Queued: s.now()})
+	w, err := s.repository.QueueTurn(ctx, Turn{ID: drawn("turn"), Worker: id, Words: words, Queued: s.now()})
+	s.touched()
+	return w, err
 }
 
 // Stop ends the worker's turn and what was queued for it. Its files
@@ -153,39 +216,11 @@ func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {
 	}
 	// The bot is stopped: what it holds has to follow, whoever stops
 	// waiting for this.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), keepFor)
+	ctx, cancel := detached(ctx)
 	defer cancel()
 	if w, err = s.repository.Apply(ctx, id, e, s.now()); err != nil {
 		return Worker{}, err
 	}
-	return w, s.sides.Follow(ctx)
-}
-
-// Read answers the worker with its turns and questions.
-func (s *Service) Read(ctx context.Context, id string) (Detail, error) {
-	w, err := s.repository.Worker(ctx, id)
-	if err != nil {
-		return Detail{}, err
-	}
-	d := Detail{Worker: w}
-	if d.Turns, err = s.repository.Turns(ctx, id); err != nil {
-		return Detail{}, err
-	}
-	d.Questions, err = s.repository.Questions(ctx, id)
-	return d, err
-}
-
-// List answers the workers of the bot's chat, the oldest first.
-func (s *Service) List(ctx context.Context, bot, chat string) ([]Worker, error) {
-	all, err := s.repository.Workers(ctx, bot)
-	if err != nil {
-		return nil, err
-	}
-	var of []Worker
-	for _, w := range all {
-		if w.Chat == chat {
-			of = append(of, w)
-		}
-	}
-	return of, nil
+	s.touched()
+	return w, s.refollow(ctx)
 }

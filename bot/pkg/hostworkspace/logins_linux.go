@@ -200,18 +200,25 @@ func (p *Provider) checkFollowsNoLink() error {
 // folderCommand runs one of the guest helper's folder commands in a sandbox that shows the folders of
 // binds and no other, reaches no network, and writes in those folders alone.
 func (p *Provider) folderCommand(ctx context.Context, name string, binds []string, request, answer any) error {
+	return p.stepCommand(ctx, name, "", binds, request, answer)
+}
+
+// stepCommand is folderCommand, whose sandbox sends out through the egress proxy at the socket in
+// egress, and nowhere where that is empty.
+func (p *Provider) stepCommand(ctx context.Context, name, egress string, binds []string, request, answer any) error {
 	raw, err := json.Marshal(request)
 	if err != nil {
 		return err
 	}
 	spec := sandboxSpec{
-		hostname: "folders",
-		home:     "/tmp",
-		folders:  append([]string{"--tmpfs", "/tmp", "--tmpfs", "/run"}, binds...),
-		workdir:  "/tmp",
-		stage:    []string{"run", "--workdir", "/tmp"},
-		writable: []string{"/tmp"},
-		argv:     append(append([]string{guestHelperPath}, p.bubblewrap.helperArgs...), name),
+		hostname:  "folders",
+		home:      "/tmp",
+		egressDir: egress,
+		folders:   append([]string{"--tmpfs", "/tmp", "--tmpfs", "/run"}, binds...),
+		workdir:   "/tmp",
+		stage:     []string{"run", "--workdir", "/tmp"},
+		writable:  []string{"/tmp"},
+		argv:      append(append([]string{guestHelperPath}, p.bubblewrap.helperArgs...), name),
 	}
 	if dir := p.folderPrograms; dir != "" {
 		spec.folders = append(spec.folders, "--ro-bind", dir, dir)

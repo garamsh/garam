@@ -59,6 +59,12 @@ type Service interface {
 	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
 	// holds none, and ErrMessageDone for one whose task ended, which is given to no adapter again.
 	MessageEnvironment(name, id string) (map[string]string, error)
+	// Turn is what the task of the message id of the Bot name begins with (MSG-20).
+	Turn(name, id string) (Turn, error)
+	// BotIdentity is the identity of the Bot name.
+	BotIdentity(name string) (string, error)
+	// EndGitHubNotHeld ends a message to be kept from GitHub whose Bot's workspace cannot keep it.
+	EndGitHubNotHeld(name, id string) error
 	// LoginWaits answers why the Bot does no work on its engine account's login now, and nothing where
 	// it may or runs on no login folder.
 	LoginWaits(ctx context.Context, name string) string

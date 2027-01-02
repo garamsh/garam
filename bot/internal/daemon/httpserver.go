@@ -69,6 +69,8 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/take", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Take))})
 	route(p+"/objects/Bot/{name}/unsaved", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.unsaved)})
 	route(p+"/objects/Bot/{name}/unsaved/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeChecked)})
+	route(p+"/objects/Bot/{name}/github/fetch", map[string]http.HandlerFunc{http.MethodPost: h.gitHubOwner(owners, serveGitHub(h, GitHub.Fetch))})
+	route(p+"/objects/Bot/{name}/github/push", map[string]http.HandlerFunc{http.MethodPost: h.gitHubOwner(owners, serveGitHub(h, GitHub.Push))})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -173,6 +175,7 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	turns  Turns
 	// folders serves the Bots' folders, nil where there is no workspace.
 	folders Folders
 	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
@@ -181,6 +184,8 @@ type handler struct {
 	engines Engines
 	// workFiles carries the workers' files, nil where there is no workspace.
 	workFiles WorkFiles
+	// gitHub reaches GitHub for the Bots' homes, nil where there is no workspace.
+	gitHub GitHub
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -321,6 +326,14 @@ var refusals = []refusal{
 	{hostworkspace.ErrRewritten, http.StatusConflict, v1alpha1.ErrBranchRewritten},
 	{hostworkspace.ErrChanged, http.StatusConflict, v1alpha1.ErrFolderChanged},
 	{hostworkspace.ErrRunning, http.StatusConflict, v1alpha1.ErrBotBusy},
+	{ErrGitHubForbidden, http.StatusForbidden, v1alpha1.ErrGitHubForbidden},
+	{hostworkspace.ErrNoSandbox, http.StatusConflict, v1alpha1.ErrGitHubNoSandbox},
+	{hostworkspace.ErrGitHubRefused, http.StatusForbidden, v1alpha1.ErrGitHubRefused},
+	{hostworkspace.ErrGitHubNotFound, http.StatusNotFound, v1alpha1.ErrGitHubNotFound},
+	{hostworkspace.ErrGitHubUnreachable, http.StatusBadGateway, v1alpha1.ErrGitHubUnreachable},
+	{hostworkspace.ErrGitHubDefaultBranch, http.StatusConflict, v1alpha1.ErrGitHubDefaultBranch},
+	{hostworkspace.ErrGitHubPushRejected, http.StatusConflict, v1alpha1.ErrGitHubPushRejected},
+	{hostworkspace.ErrGitHubBranchClash, http.StatusConflict, v1alpha1.ErrGitHubBranchClash},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -346,6 +359,10 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if status >= http.StatusInternalServerError {
 		h.log.Error("the daemon did not take a request", "trace_id", traceOf(r), "route", r.Pattern, "error", err)
 		message = "the daemon could not take the request"
+		// The person can act on this one: waiting ends it.
+		if errors.Is(err, hostworkspace.ErrBrowserUpdating) {
+			message = hostworkspace.ErrBrowserUpdating.Error()
+		}
 	}
 	answer(w, status, v1alpha1.Error{Error: code, Message: message})
 }
@@ -511,6 +528,7 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 		message.MovedTo = ""
 	}
 	h.tellMemoryStops(r.PathValue("name"), &message)
+	h.tellGitHub(r.PathValue("name"), &message)
 	answer(w, http.StatusOK, message)
 }
 
@@ -560,6 +578,7 @@ func (h *handler) stopMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.tellGitHub(r.PathValue("name"), &message)
 	answer(w, http.StatusOK, message)
 }
 
@@ -999,6 +1018,9 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithTurns tells which tasks reached GitHub from t (MSG-20).
+func WithTurns(t Turns) HandlerOption { return func(h *handler) { h.turns = t } }
 
 // WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
 func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }

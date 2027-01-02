@@ -259,6 +259,29 @@ func TestReports_SendsABotsTasksInOrderRepeatingOnlyWhatTask3Repeats(t *testing.
 	}
 }
 
+// The end told while a retry was asked is told again, and only where no task is in hand.
+func TestReports_TaskSettled_SendsTheLastTasksEndAgain(t *testing.T) {
+	s := startStandIn(t)
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.TaskSettled()
+	member.TaskStarted("from Ada", "")
+	member.TaskSettled()
+	member.TaskEnded(TaskDone, nil)
+	require.Eventually(t, func() bool { return len(s.requests()) == 2 }, 5*time.Second, time.Millisecond)
+
+	member.TaskSettled()
+
+	require.Eventually(t, func() bool { return len(s.requests()) == 3 }, 5*time.Second, time.Millisecond)
+	got := s.requests()
+	assert.Equal(t, got[1].path, got[2].path)
+	assert.JSONEq(t, got[1].body, got[2].body)
+	member.TaskStarted("from Bo", "")
+	member.TaskSettled()
+	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	assert.Len(t, s.requests(), 4, "nothing is told again while a task is in hand")
+}
+
 func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T) {
 	s := startStandIn(t)
 	s.answer = func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,9 @@ type TaskReporter interface {
 	// TaskEnded is told how the task in hand ended, and the links the Bot's adapter reported for it,
 	// which interface 2 has no event for yet.
 	TaskEnded(outcome TaskOutcome, links []TaskLink)
+	// TaskSettled tells again of the end last told, once its message's record holds it: one told while
+	// its retry was asked said nothing of what the place does at a task's end.
+	TaskSettled()
 	// Item is told of an item of the task in hand, a worker or subagent its harness runs (interface 9's
 	// ITEM-2): its identifier, a DNS label; its summary, which names the subagent and never its
 	// prompt; its outcome, empty while it runs; and the tools it called so far, oldest first.
@@ -55,6 +58,7 @@ type noReports struct{}
 
 func (noReports) TaskStarted(string, string)                 {}
 func (noReports) TaskEnded(TaskOutcome, []TaskLink)          {}
+func (noReports) TaskSettled()                               {}
 func (noReports) Item(string, string, TaskOutcome, []string) {}
 func (noReports) Step(daemon.StepContent)                    {}
 func (noReports) Output(daemon.StepContent)                  {}

@@ -62,8 +62,8 @@ func asking(cards *cardsKept, restricted bottool.Restricted, options ...bottool.
 }
 
 const (
-	chooseCall    = `{"kind":"choose","question":"Which?","choices":[{"label":"a"}]}`
-	connectorCall = `{"kind":"connector","question":"May I?","connector":"linear"}`
+	chooseCall    = `{"kind":"choose","question":"Which?","context":"c","choices":[{"label":"a","note":"n"}]}`
+	connectorCall = `{"kind":"connector","question":"May I?","context":"c","connector":"linear"}`
 )
 
 func TestAskInChat_KeepsACard(t *testing.T) {
@@ -74,7 +74,7 @@ func TestAskInChat_KeepsACard(t *testing.T) {
 	require.False(t, a.Failed, a.Text)
 	assert.Equal(t, hubtool.Asked, a.Text)
 	assert.Equal(t, []card.Draft{{
-		Kind: card.KindChoose, Message: "Which?", Choices: []card.Choice{{Title: "a"}},
+		Kind: card.KindChoose, Message: "Which?", Context: "c", Choices: []card.Choice{{Title: "a", Note: "n"}},
 	}}, cards.asked)
 }
 
@@ -94,20 +94,20 @@ func TestCall_AnOldAskToolAsksWithACard(t *testing.T) {
 	cards := &cardsKept{}
 	s := asking(cards, never)
 
-	question := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Go on?","buttons":[{"label":"Yes"}]}`))
-	connector := s.Call(t.Context(), call(bottool.AskForConnector, `{"connector":"linear"}`))
+	question := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Go on?","context":"c","buttons":[{"label":"Yes","note":"n"}]}`))
+	connector := s.Call(t.Context(), call(bottool.AskForConnector, `{"connector":"linear","context":"c"}`))
 
 	require.False(t, question.Failed, question.Text)
 	require.False(t, connector.Failed, connector.Text)
 	require.Len(t, cards.asked, 2)
 	assert.Equal(t, card.KindChoose, cards.asked[0].Kind)
-	assert.Equal(t, card.Draft{Kind: card.KindConnector, Message: "Linear", Refs: []string{"linear"}}, cards.asked[1])
+	assert.Equal(t, card.Draft{Kind: card.KindConnector, Message: "Linear", Context: "c", Refs: []string{"linear"}}, cards.asked[1])
 }
 
 func TestCall_AnOldAskToolOfAnotherTurnGoesTheOldWay(t *testing.T) {
 	cards := &cardsKept{refused: cardask.ErrOwnersChat}
 
-	a := asking(cards, never).Call(t.Context(), call(bottool.AskForConnector, `{"connector":"linear"}`))
+	a := asking(cards, never).Call(t.Context(), call(bottool.AskForConnector, `{"connector":"linear","context":"c"}`))
 
 	assert.Contains(t, a.Text, "needs-grant")
 }

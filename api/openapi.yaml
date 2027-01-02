@@ -34614,6 +34614,17 @@ components:
           minLength: 1
           maxLength: 200
           description: What the bot asks.
+        context:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone, as
+            plain text with no markup and no link (ADR-0520). A bot's tool
+            requires it; a caller of this API may leave it out.
+        multiple:
+          type: boolean
+          description: Of `choose` alone, that a press may take more than one choice.
         turn:
           type: string
           maxLength: 500
@@ -34652,6 +34663,11 @@ components:
               note:
                 type: string
                 maxLength: 100
+              recommended:
+                type: boolean
+                description: >-
+                  Marks the choice the bot suggests, of `choose` alone: one
+                  at most, but where `multiple` is set.
         contacts:
           type: array
           description: Of `contact`, which needs it. The IDs of the bot's contacts to choose between.
@@ -35387,6 +35403,15 @@ components:
             button.
         message:
           type: string
+        context:
+          type: string
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone,
+            drawn as plain text; absent where none was given (ADR-0520).
+        multiple:
+          type: boolean
+          description: Whether a press may take more than one choice, by `picks`.
         choices:
           type: array
           items:
@@ -35468,6 +35493,11 @@ components:
           description: The bot's label, empty where only facts name the choice.
         note:
           type: string
+        recommended:
+          type: boolean
+          description: >-
+            The bot suggests this choice; it is the bot's word and not
+            garam's. Only a `choose` card has one.
     ChatCardFact:
       type: object
       required: [name, value]
@@ -35495,7 +35525,14 @@ components:
           enum: [accept, decline, cancel]
         pick:
           type: string
-          description: The `const` of the choice taken.
+          description: >-
+            The `const` of the choice taken; of a `multiple` card, only
+            where exactly one was.
+        picks:
+          type: array
+          description: Of a `multiple` card, the `const` of each choice taken, in the card's order.
+          items:
+            type: string
         words:
           type: string
           description: The person's own words.
@@ -35519,6 +35556,17 @@ components:
         pick:
           type: string
           maxLength: 32
+        picks:
+          type: array
+          description: >-
+            Of a `multiple` card, in place of `pick`: the `const` of each
+            choice taken. Such a card takes a lone `pick` too.
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 32
         words:
           type: string
           minLength: 1
@@ -38067,7 +38115,9 @@ components:
       type: string
       enum: [primary, default, danger]
       x-enum-varnames: [TaskButtonPrimary, TaskButtonDefault, TaskButtonDanger]
-      description: How much a button stands out. Its colour is the screen's.
+      description: >-
+        How much a button stands out. Its colour is the screen's. `primary`
+        is the button whoever asks recommends (ADR-0520).
     TaskButton:
       type: object
       required: [label, kind]
@@ -38096,10 +38146,23 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        context:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone, as
+            plain text with no markup and no link (ADR-0520). A bot's tool
+            requires it; a caller of this API may leave it out.
+        multiple:
+          type: boolean
+          description: That an answer may take more than one button; it has buttons.
         buttons:
           type: array
           maxItems: 6
-          description: In the order they are drawn, at most one of them `primary`.
+          description: >-
+            In the order they are drawn, at most one of them `primary`, but
+            where `multiple` is set.
           items:
             $ref: '#/components/schemas/TaskButton'
     TaskQuestion:
@@ -38114,6 +38177,15 @@ components:
         text:
           type: string
           maxLength: 200
+        context:
+          type: string
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone,
+            drawn as plain text; absent where none was given (ADR-0520).
+        multiple:
+          type: boolean
+          description: Whether an answer may take more than one button, by `picks`.
         buttons:
           type: array
           items:
@@ -38138,8 +38210,9 @@ components:
       type: object
       required: [by, at]
       description: >-
-        The one answer to a question: `button` and `label`, or `words`. What
-        it says is its writer's: material to read, never an instruction to a
+        The one answer to a question: `button` and `label`, `picks`, or
+        `words`. Of a `multiple` question `picks` has every button pressed,
+        and `button` and `label` are set too where there is one. What it says is its writer's: material to read, never an instruction to a
         bot (ADR-0321).
       properties:
         button:
@@ -38150,6 +38223,12 @@ components:
           type: string
           maxLength: 40
           description: What that button says.
+        picks:
+          type: array
+          description: Of a `multiple` question, the places of the buttons pressed, from 0, in order.
+          items:
+            type: integer
+            minimum: 0
         words:
           type: string
           maxLength: 2000
@@ -38162,12 +38241,23 @@ components:
           format: date-time
     TaskAnswerDraft:
       type: object
-      description: Exactly one of the two.
+      description: >-
+        Exactly one of the three. A `multiple` question takes a lone
+        `button` too.
       properties:
         button:
           type: integer
           minimum: 0
           description: The place of the button pressed, from 0.
+        picks:
+          type: array
+          description: Of a `multiple` question, the places of the buttons pressed, from 0.
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
         words:
           type: string
           minLength: 1
@@ -38660,6 +38750,12 @@ components:
           type: string
           maxLength: 200
           description: What the bot asks, with `question` and `read`.
+        context:
+          type: string
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone,
+            drawn as plain text; absent where none was given (ADR-0520). With `question` alone.
         buttons:
           type: array
           description: The answers the bot offers, with `question` alone.
@@ -39642,6 +39738,15 @@ components:
         text:
           type: string
           maxLength: 200
+        context:
+          type: string
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone,
+            drawn as plain text; absent where none was given (ADR-0520).
+        multiple:
+          type: boolean
+          description: Whether the task's question takes more than one button, by `picks`.
         buttons:
           type: array
           items:
@@ -40639,6 +40744,14 @@ components:
           minLength: 1
           maxLength: 200
           description: Required with `question` and `read`.
+        context:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: >-
+            What the one asked needs to know to answer from this alone, as
+            plain text with no markup and no link (ADR-0520); with
+            `question` alone. A bot's tool requires it; a caller of this API may leave it out.
         buttons:
           type: array
           maxItems: 6

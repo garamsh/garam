@@ -150,6 +150,8 @@ const (
 type Question struct {
 	Kind    Kind
 	Text    string
+	// Context is set with KindQuestion alone.
+	Context string
 	Buttons []tasktool.Button
 	Page    string
 	Length  int

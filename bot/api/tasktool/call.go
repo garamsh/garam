@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // ErrArguments is a call whose arguments its tool's schema does not admit.
@@ -36,6 +37,8 @@ type (
 		ID       string   `json:"id"`
 		Over     *string  `json:"over"`
 		Question string   `json:"question"`
+		Context  string   `json:"context"`
+		Multiple bool     `json:"multiple"`
 		Buttons  []Button `json:"buttons"`
 	}
 	overArguments struct {
@@ -50,6 +53,8 @@ type (
 	askArguments struct {
 		overArguments
 		Question string   `json:"question"`
+		Context  string   `json:"context"`
+		Multiple bool     `json:"multiple"`
 		Buttons  []Button `json:"buttons"`
 		To       string   `json:"to"`
 	}
@@ -162,7 +167,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
-		ask, err := NewAsk(a.Question, a.Buttons)
+		ask, err := NewAsk(a.Question, a.Context, a.Multiple, a.Buttons)
 		if err != nil {
 			return Task{}, err
 		}
@@ -224,7 +229,7 @@ func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, er
 	if err := Decode(arguments, &a); err != nil {
 		return Task{}, err
 	}
-	ask, err := NewAsk(a.Question, a.Buttons)
+	ask, err := NewAsk(a.Question, a.Context, a.Multiple, a.Buttons)
 	if err != nil {
 		return Task{}, err
 	}
@@ -257,20 +262,45 @@ func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, er
 }
 
 // NewAsk is the question a call sends, nil for none, with the kind default on a button that names
-// none.
-func NewAsk(text string, buttons []Button) (*Ask, error) {
+// none. A bot's question has a context, and each of its buttons a note: the person asked decides from
+// the card alone.
+func NewAsk(text, context string, multiple bool, buttons []Button) (*Ask, error) {
 	if text == "" {
-		if len(buttons) > 0 {
-			return nil, fmt.Errorf("%w: buttons go with a question", ErrArguments)
+		if len(buttons) > 0 || context != "" || multiple {
+			return nil, fmt.Errorf("%w: buttons, context and multiple go with a question", ErrArguments)
 		}
 		return nil, nil
 	}
-	ask := &Ask{Text: text}
+	if err := CheckContext(context); err != nil {
+		return nil, err
+	}
+	ask := &Ask{Text: text, Context: context, Multiple: multiple}
 	for _, b := range buttons {
+		if err := CheckNote(b.Label, b.Note); err != nil {
+			return nil, err
+		}
 		if b.Kind == "" {
 			b.Kind = "default"
 		}
 		ask.Buttons = append(ask.Buttons, b)
 	}
 	return ask, nil
+}
+
+// CheckContext refuses a bot's question that has no context, in the words the bot is told.
+func CheckContext(context string) error {
+	if strings.TrimSpace(context) == "" {
+		return fmt.Errorf("%w: context is missing, so nobody was asked: give context, one or two plain "+
+			"sentences on the situation, so that they can decide from this card alone", ErrArguments)
+	}
+	return nil
+}
+
+// CheckNote refuses a choice of a bot's question that has no note, in the words the bot is told.
+func CheckNote(label, note string) error {
+	if strings.TrimSpace(note) == "" {
+		return fmt.Errorf("%w: the choice %q has no note, so nobody was asked: give every choice a note, one "+
+			"line on what choosing it brings about", ErrArguments, label)
+	}
+	return nil
 }

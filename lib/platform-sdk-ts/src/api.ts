@@ -15141,6 +15141,10 @@ export interface components {
             automation?: string;
             /** @description What the bot asks. */
             message: string;
+            /** @description What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520). A bot's tool requires it; a caller of this API may leave it out. */
+            context?: string;
+            /** @description Of `choose` alone, that a press may take more than one choice. */
+            multiple?: boolean;
             /** @description The identifier of the message whose turn asks. Where it is given and is not the turn in hand, the call is 409. */
             turn?: string;
             /** @description Of `choose`, where the question is about a task the bot has in hand: it is asked on that task. */
@@ -15153,6 +15157,8 @@ export interface components {
             choices?: {
                 label: string;
                 note?: string;
+                /** @description Marks the choice the bot suggests, of `choose` alone: one at most, but where `multiple` is set. */
+                recommended?: boolean;
             }[];
             /** @description Of `contact`, which needs it. The IDs of the bot's contacts to choose between. */
             contacts?: string[];
@@ -15453,6 +15459,10 @@ export interface components {
             /** @description `choose`, `contact`, `skill`, `connector`, `send`, `automation` or `call`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button. */
             kind: string;
             message: string;
+            /** @description What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520). */
+            context?: string;
+            /** @description Whether a press may take more than one choice, by `picks`. */
+            multiple?: boolean;
             choices: components["schemas"]["ChatCardChoice"][];
             facts: components["schemas"]["ChatCardFact"][];
             /** @description The digest of what the card does and shows, which an answer names. */
@@ -15490,6 +15500,8 @@ export interface components {
             /** @description The bot's label, empty where only facts name the choice. */
             title: string;
             note?: string;
+            /** @description The bot suggests this choice; it is the bot's word and not garam's. Only a `choose` card has one. */
+            recommended?: boolean;
         };
         ChatCardFact: {
             /** @description Which fact it is. `name` is what the target is called, `affiliation` where it belongs and `source` where it comes from. Where two choices have one `name`, each has an `affiliation` or a `source` that tells them apart. A screen draws none of a name it does not know. */
@@ -15502,8 +15514,10 @@ export interface components {
         ChatCardAnswer: {
             /** @enum {string} */
             action: "accept" | "decline" | "cancel";
-            /** @description The `const` of the choice taken. */
+            /** @description The `const` of the choice taken; of a `multiple` card, only where exactly one was. */
             pick?: string;
+            /** @description Of a `multiple` card, the `const` of each choice taken, in the card's order. */
+            picks?: string[];
             /** @description The person's own words. */
             words?: string;
             /** @description The GRN of the member who answered. */
@@ -15516,6 +15530,8 @@ export interface components {
             /** @enum {string} */
             action: "accept" | "decline" | "cancel";
             pick?: string;
+            /** @description Of a `multiple` card, in place of `pick`: the `const` of each choice taken. Such a card takes a lone `pick` too. */
+            picks?: string[];
             words?: string;
         };
         ChatCardAnswered: {
@@ -16858,7 +16874,7 @@ export interface components {
             ask?: components["schemas"]["TaskQuestionDraft"];
         };
         /**
-         * @description How much a button stands out. Its colour is the screen's.
+         * @description How much a button stands out. Its colour is the screen's. `primary` is the button whoever asks recommends (ADR-0520).
          * @enum {string}
          */
         TaskButtonKind: "primary" | "default" | "danger";
@@ -16872,13 +16888,21 @@ export interface components {
         /** @description A question as it is sent; it does not change after. It may always be answered in other words than its buttons. */
         TaskQuestionDraft: {
             text: string;
-            /** @description In the order they are drawn, at most one of them `primary`. */
+            /** @description What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520). A bot's tool requires it; a caller of this API may leave it out. */
+            context?: string;
+            /** @description That an answer may take more than one button; it has buttons. */
+            multiple?: boolean;
+            /** @description In the order they are drawn, at most one of them `primary`, but where `multiple` is set. */
             buttons?: components["schemas"]["TaskButton"][];
         };
         /** @description A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
         TaskQuestion: {
             id: string;
             text: string;
+            /** @description What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520). */
+            context?: string;
+            /** @description Whether an answer may take more than one button, by `picks`. */
+            multiple?: boolean;
             buttons: components["schemas"]["TaskButton"][];
             by: components["schemas"]["TaskPerson"];
             /** Format: date-time */
@@ -16893,22 +16917,26 @@ export interface components {
             withdrawnAt?: string;
             answer?: components["schemas"]["TaskAnswer"];
         };
-        /** @description The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        /** @description The one answer to a question: `button` and `label`, `picks`, or `words`. Of a `multiple` question `picks` has every button pressed, and `button` and `label` are set too where there is one. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
         TaskAnswer: {
             /** @description The place of the button pressed, from 0. */
             button?: number;
             /** @description What that button says. */
             label?: string;
+            /** @description Of a `multiple` question, the places of the buttons pressed, from 0, in order. */
+            picks?: number[];
             words?: string;
             outside?: components["schemas"]["OutsideWords"];
             by: components["schemas"]["TaskPerson"];
             /** Format: date-time */
             at: string;
         };
-        /** @description Exactly one of the two. */
+        /** @description Exactly one of the three. A `multiple` question takes a lone `button` too. */
         TaskAnswerDraft: {
             /** @description The place of the button pressed, from 0. */
             button?: number;
+            /** @description Of a `multiple` question, the places of the buttons pressed, from 0. */
+            picks?: number[];
             words?: string;
         };
         TaskQuestionList: {
@@ -17143,6 +17171,8 @@ export interface components {
             kind: "question" | "read" | "readers" | "copy" | "handed_back";
             /** @description What the bot asks, with `question` and `read`. */
             text?: string;
+            /** @description What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520). With `question` alone. */
+            context?: string;
             /** @description The answers the bot offers, with `question` alone. */
             buttons?: components["schemas"]["TaskButton"][];
             /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
@@ -17623,6 +17653,10 @@ export interface components {
             /** @description The call, on a row of one that is asked; `answerConnectionCall` presses it, and `buttons` is empty. */
             call?: components["schemas"]["ConnectionCall"];
             text: string;
+            /** @description What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520). */
+            context?: string;
+            /** @description Whether the task's question takes more than one button, by `picks`. */
+            multiple?: boolean;
             buttons: components["schemas"]["TaskButton"][];
         };
         /** @description How it ended, read from the thing as it stands. */
@@ -18091,6 +18125,8 @@ export interface components {
             kind: "question" | "read" | "copy";
             /** @description Required with `question` and `read`. */
             text?: string;
+            /** @description What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520); with `question` alone. A bot's tool requires it; a caller of this API may leave it out. */
+            context?: string;
             /** @description With `question`, as a `CoworkQuestionDraft` has them. */
             buttons?: components["schemas"]["CoworkButton"][];
             /** @description The ID of the page to read, required with `read`. That there is none, or that its owner may not read it, is told to nobody but the owner. */

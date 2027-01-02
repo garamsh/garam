@@ -587,7 +587,7 @@ func TestRun_ATurnThatEndsWithNoWordFailedAndIsToldUntilGaramAnswers(t *testing.
 func TestRun_WhatEndsARun(t *testing.T) {
 	for call, want := range map[string]string{
 		`return_task {"id":"p","over":"m1","reason":"not mine"}`:               "return not mine",
-		`ask_about_task {"question":"Which?","buttons":[{"label":"A"}]}`:       "ask question Which?",
+		`ask_about_task {"question":"Which?","context":"c","buttons":[{"label":"A","note":"n"}]}`:       "ask question Which?",
 		`ask_to_read_page {"page":"x","why":"the plan"}`:                       "ask read the plan",
 		`hand_back {"done":"","left":"build it","why":"no program runs here"}`: "hand back build it",
 	} {
@@ -925,8 +925,8 @@ func TestCall_HoldsEveryTextToTheOwnersWords(t *testing.T) {
 		"edit_page " + string(edit),
 		`update_task {"id":"p","over":"m1","state":"progress","note":"` + owned + `"}`,
 		`return_task {"id":"p","over":"m1","reason":"` + owned + `"}`,
-		`ask_about_task {"question":"` + owned + `"}`,
-		`ask_about_task {"question":"Which?","buttons":[{"label":"A","note":"` + line(0, 100) + `"}]}`,
+		`ask_about_task {"question":"` + owned + `","context":"c"}`,
+		`ask_about_task {"question":"Which?","context":"c","buttons":[{"label":"A","note":"` + line(0, 100) + `"}]}`,
 		`hand_back {"done":"` + owned + `","left":"x","why":"y"}`,
 		`ask_to_read_page {"page":"x","why":"` + owned + `"}`,
 	} {

@@ -186,11 +186,11 @@ var examples = []struct {
 		[]request{{moves, write, `{"move":"progress","over":"m2","note":"half"}`}}},
 	{"return", tasktool.ReturnTask, `{"id":"t","over":"m2","reason":"not mine"}`,
 		[]request{{moves, write, `{"move":"return","over":"m2","note":"not mine"}`}}},
-	{"ask_named", tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","to":"` + kim + `"}`, []request{
-		{get, read, ""}, {moves, write, `{"move":"ask","over":"m2","to":"` + kim + `","ask":{"text":"Now?","buttons":[]}}`},
+	{"ask_named", tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","context":"c","to":"` + kim + `"}`, []request{
+		{get, read, ""}, {moves, write, `{"move":"ask","over":"m2","to":"` + kim + `","ask":{"text":"Now?","context":"c","buttons":[]}}`},
 	}},
-	{"ask_new", tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","to":"` + lee + `"}`, []request{
-		{get, read, ""}, {moves, send, `{"move":"ask","over":"m2","to":"` + lee + `","ask":{"text":"Now?","buttons":[]}}`},
+	{"ask_new", tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","context":"c","to":"` + lee + `"}`, []request{
+		{get, read, ""}, {moves, send, `{"move":"ask","over":"m2","to":"` + lee + `","ask":{"text":"Now?","context":"c","buttons":[]}}`},
 	}},
 	{"finish", tasktool.FinishTask, `{"id":"t","over":"m2"}`, []request{{moves, write, `{"move":"finish","over":"m2"}`}}},
 	{"answer", tasktool.AnswerTask, `{"id":"t","over":"m2","question":"q","button":0}`, []request{
@@ -370,7 +370,7 @@ func RunLimit(t *testing.T, serve func(t *testing.T, garam http.Handler) func(to
 	reaching := []struct{ tool, arguments string }{
 		{tasktool.GiveTask, `{"to":"` + kim + `","title":"Ship"}`},
 		{tasktool.GiveTask, `{"to":"` + kim + `","id":"t","over":"m2"}`},
-		{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","to":"` + lee + `"}`},
+		{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","context":"c","to":"` + lee + `"}`},
 		{tasktool.CommentOnTask, `{"id":"t","body":"[@Lee](person:` + lee + `) look"}`},
 	}
 	for i := range perHour {
@@ -387,7 +387,7 @@ func RunLimit(t *testing.T, serve func(t *testing.T, garam http.Handler) func(to
 	for _, c := range []struct{ tool, arguments string }{
 		{tasktool.GiveTask, `{"to":"me","title":"Ship"}`},
 		{tasktool.TakeTask, `{"id":"t","over":"m2"}`},
-		{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","to":"` + kim + `"}`},
+		{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Now?","context":"c","to":"` + kim + `"}`},
 	} {
 		require.NoError(t, call(c.tool, c.arguments), "%s reaches nobody new: %s", c.tool, c.arguments)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // Cards keeps what bots ask their owner with (ADR-0432). *ask.Service
@@ -82,9 +83,11 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	if a.limited && (d.Kind == hubtool.AskSkill || d.Kind == hubtool.AskConnector) {
 		return false, errKind
 	}
-	draft := card.Draft{Kind: card.Kind(d.Kind), Message: d.Question, Refs: d.Contacts}
+	draft := card.Draft{
+		Kind: card.Kind(d.Kind), Message: d.Question, Context: d.Context, Multiple: d.Multiple, Refs: d.Contacts,
+	}
 	for _, one := range d.Choices {
-		draft.Choices = append(draft.Choices, card.Choice{Title: one.Label, Note: one.Note})
+		draft.Choices = append(draft.Choices, card.Choice{Title: one.Label, Note: one.Note, Recommended: one.Recommended})
 	}
 	switch d.Kind {
 	case hubtool.AskSkill:
@@ -148,10 +151,13 @@ func (s *service) askOwnerByCard(ctx context.Context, c Call) (Answer, bool) {
 			return Answer{}, false
 		}
 	}
+	if err := a.explains(); err != nil {
+		return asked(err), true
+	}
 	var buttons []card.Choice
-	draft := card.Draft{Kind: card.KindChoose, Message: a.Question}
+	draft := card.Draft{Kind: card.KindChoose, Message: a.Question, Context: a.Context}
 	for _, b := range a.Buttons {
-		one := card.Choice{Title: b.Label, Note: b.Note}
+		one := card.Choice{Title: b.Label, Note: b.Note, Recommended: b.Kind == string(task.ButtonPrimary)}
 		buttons, draft.Choices = append(buttons, one), append(draft.Choices, one)
 	}
 	if a.ID != "" {
@@ -185,8 +191,14 @@ func (s *service) askForConnectorByCard(ctx context.Context, c Call) (Answer, bo
 			name = one.Name
 		}
 	}
+	if err := s.cards.Askable(ctx, c.Bot, c.Task); errors.Is(err, ask.ErrOwnersChat) {
+		return Answer{}, false
+	}
+	if err := tasktool.CheckContext(a.Context); err != nil {
+		return asked(err), true
+	}
 	err = s.cards.Ask(ctx, c.Bot, c.Task, card.Draft{
-		Kind: card.KindConnector, Message: name, Refs: []string{a.Connector},
+		Kind: card.KindConnector, Message: name, Context: a.Context, Refs: []string{a.Connector},
 	})
 	// One given already, and a turn that asks by no card, go the old way.
 	if errors.Is(err, ask.ErrOwnersChat) || errors.Is(err, ask.ErrGiven) || errors.Is(err, card.ErrDraft) {

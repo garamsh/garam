@@ -35,8 +35,8 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 	// What the route is sent for each of the shared examples; an empty
 	// one is a kind a bot on a cluster does not ask.
 	sent := []string{
-		`{"kind":"choose","message":"Which day?","choices":[{"label":"Monday","note":"early"},{"label":"Friday"}]}`,
-		`{"kind":"contact","message":"Which Kim?","contacts":["grn:acme/iam/user/kim","grn:acme/iam/user/lee"]}`,
+		`{"kind":"choose","message":"Which day?","context":"c","choices":[{"label":"Monday","note":"early"},{"label":"Friday","note":"late"}]}`,
+		`{"kind":"contact","message":"Which Kim?","context":"c","contacts":["grn:acme/iam/user/kim","grn:acme/iam/user/lee"]}`,
 		"",
 		"",
 	}
@@ -68,7 +68,7 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 }
 
 func TestService_TellsABotWhyNobodyWasAsked(t *testing.T) {
-	const arguments = `{"kind":"choose","question":"Go on?","choices":[{"label":"Yes"}]}`
+	const arguments = `{"kind":"choose","question":"Go on?","context":"c","choices":[{"label":"Yes","note":"n"}]}`
 	problem := func(kind, reason, detail string) string {
 		return `{"kind":"` + kind + `","reason":"` + reason + `","detail":"` + detail + `"}`
 	}

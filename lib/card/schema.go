@@ -11,24 +11,36 @@ type oneOf struct {
 }
 
 type property struct {
-	Type  string  `json:"type"`
-	OneOf []oneOf `json:"oneOf,omitempty"`
+	Type     string  `json:"type"`
+	OneOf    []oneOf `json:"oneOf,omitempty"`
+	MinItems int     `json:"minItems,omitempty"`
+	Items    *items  `json:"items,omitempty"`
+}
+
+type items struct {
+	AnyOf []oneOf `json:"anyOf"`
 }
 
 type properties struct {
 	Pick  *property `json:"pick,omitempty"`
+	Picks *property `json:"picks,omitempty"`
 	Words *property `json:"words,omitempty"`
 }
 
 // Schema is the answer c asks for as the flat schema of an MCP
-// elicitation: pick is one of the buttons and words is one's own. A
-// send and a call take no words.
+// elicitation: pick is one of the buttons, picks several of a Multiple
+// card's, and words is one's own. A send and a call take no words.
 func Schema(c Card) (json.RawMessage, error) {
 	var p properties
 	if len(c.Choices) > 0 {
-		p.Pick = &property{Type: "string"}
+		var offered []oneOf
 		for _, choice := range c.Choices {
-			p.Pick.OneOf = append(p.Pick.OneOf, oneOf{Const: choice.Const, Title: title(c, choice)})
+			offered = append(offered, oneOf{Const: choice.Const, Title: title(c, choice)})
+		}
+		if c.Multiple {
+			p.Picks = &property{Type: "array", MinItems: 1, Items: &items{AnyOf: offered}}
+		} else {
+			p.Pick = &property{Type: "string", OneOf: offered}
 		}
 	}
 	if c.Kind != KindSend && c.Kind != KindCall {

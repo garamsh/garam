@@ -170,26 +170,29 @@ func (r *run) asked(err error) (hubtool.Answer, error) {
 func (r *run) ask(ctx context.Context, arguments json.RawMessage) (hubtool.Answer, error) {
 	var a struct {
 		Question string            `json:"question"`
+		Context  string            `json:"context"`
 		Buttons  []tasktool.Button `json:"buttons"`
 	}
 	if err := decode(arguments, &a); err != nil {
 		return hubtool.Answer{}, err
 	}
-	ask, err := tasktool.NewAsk(a.Question, a.Buttons)
+	ask, err := tasktool.NewAsk(a.Question, a.Context, false, a.Buttons)
 	if err != nil {
 		return hubtool.Answer{}, err
 	}
 	if ask == nil {
 		return hubtool.Answer{}, fmt.Errorf("%w: question is missing", tasktool.ErrArguments)
 	}
-	texts := []string{ask.Text}
+	texts := []string{ask.Text, ask.Context}
 	for _, b := range ask.Buttons {
 		texts = append(texts, b.Label, b.Note)
 	}
 	if err := r.may(ctx, texts...); err != nil {
 		return hubtool.Answer{}, err
 	}
-	return r.asked(r.cowork.Ask(ctx, Question{Kind: KindQuestion, Text: ask.Text, Buttons: ask.Buttons}))
+	return r.asked(r.cowork.Ask(ctx, Question{
+		Kind: KindQuestion, Text: ask.Text, Context: ask.Context, Buttons: ask.Buttons,
+	}))
 }
 
 func (r *run) handBack(ctx context.Context, arguments json.RawMessage) (hubtool.Answer, error) {

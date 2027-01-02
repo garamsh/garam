@@ -13,6 +13,7 @@ import { BOT_STATUS } from "@garam/design/lib/bot-status";
 
 import { AvailabilityStatus } from "../core/hub";
 import { orgEn } from "../orgs/messages.org.en";
+import { BotSeatAsk } from "./BotSeatAsk";
 import { OrgBots } from "./OrgBots";
 import { WithheldKind } from "../core/registeredBots";
 import type { Bot, Core } from "../core/place";
@@ -81,10 +82,27 @@ const ready = async () => ({
 const field = (dialog: HTMLElement, label: string) =>
   within(dialog).getByLabelText(label) as HTMLInputElement;
 
+// A seat of the organization's that this PC runs the bot in.
+const seatHere = (bot: string, organization = org.id) =>
+  ({
+    organization,
+    id: `seat-${bot}`,
+    slug: `reg-${bot}`,
+    state: "filled",
+    terms: { version: 1, name: bot, job: "" },
+    accepted: null,
+    here: true,
+    bot,
+    skillsWaiting: 0,
+  }) as unknown as SeatView;
+
+// The bots shown have seats here, unless outside says they are the
+// person's own.
 function show(
   core: Core,
   {
     bots,
+    outside = false,
     offering = false,
     paused = () => {},
     chat = () => {},
@@ -95,11 +113,14 @@ function show(
     paused?: () => void;
     chat?: (bot: string) => void;
     botsChanged?: () => void;
+    outside?: boolean;
   } = {},
 ) {
+  const seats = core.seats;
+  const held = outside ? [] : (bots ?? []).map((bot) => seatHere(bot.name));
   render(
     <OrgBots
-      core={core}
+      core={{ ...core, seats: async () => [...(await seats()), ...held] }}
       org={org}
       offering={offering}
       setOffering={() => {}}
@@ -180,14 +201,13 @@ test("ends the active registration from the bot's profile after asking", async (
   await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("a"));
 });
 
-test("applies for a seat from a bot's profile, filled with its name and instructions", async () => {
+test("applies for a seat from a bot's own page, filled with its name and instructions", async () => {
   const applyForSeat = vi.fn(async () => {});
   const core = stubCore({ ...withBots(["mira"]), applyForSeat });
-  show(core, { bots: [own("mira")] });
+  render(<BotSeatAsk core={core} org={org} bot="mira" />);
 
-  const profile = await open("mira");
   fireEvent.click(
-    within(profile).getByRole("button", { name: "Apply for a seat in Acme" }),
+    await screen.findByRole("button", { name: "Apply for a seat in Acme" }),
   );
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText(/The bot you have now stays/)).toBeTruthy();
@@ -212,6 +232,32 @@ test("applies for a seat from a bot's profile, filled with its name and instruct
 });
 
 test("offers no application with a bot a registration made", async () => {
+  const registrations = vi.fn(async () => [
+    registrationOf({
+      id: "a",
+      name: "Painter",
+      state: RegistrationState.StateActive,
+      bot: "painter",
+      organization: "o2",
+    }),
+  ]);
+  const core = stubCore({ registrations });
+  render(
+    <>
+      <BotSeatAsk core={core} org={org} bot="painter" />
+      <BotSeatAsk core={core} org={org} bot="mira" />
+    </>,
+  );
+
+  // Control: a bot of the person's own is offered, once both are read.
+  expect(
+    await screen.findByRole("button", { name: "Apply for a seat in Acme" }),
+  ).toBeTruthy();
+  expect(registrations).toHaveBeenCalledTimes(2);
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+});
+
+test("lists only the bots of this PC the organization has, by the names the person gave them", async () => {
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -219,24 +265,24 @@ test("offers no application with a bot a registration made", async () => {
         name: "Painter",
         state: RegistrationState.StateActive,
         bot: "painter",
-        organization: "o2",
       }),
     ],
+    seats: async () => [seatHere("ada"), seatHere("mina", "o2")],
+    participants: async () =>
+      [
+        { id: "ada", name: "Ada Byron" },
+        { id: "painter", name: "The Painter" },
+      ] as never,
   });
-  show(core, { bots: [own("painter"), own("mira")] });
+  show(core, {
+    bots: [own("ada"), own("painter"), own("mina"), own("nari")],
+    outside: true,
+  });
 
-  const made = await open("painter");
-  await waitFor(() =>
-    expect(within(made).getByRole("heading", { name: "Acme" })).toBeTruthy(),
-  );
-  expect(
-    within(made).queryByRole("button", { name: "Apply for a seat in Acme" }),
-  ).toBeNull();
-  // Control: a bot of the person's own is offered.
-  const mine = await open("mira");
-  expect(
-    within(mine).getByRole("button", { name: "Apply for a seat in Acme" }),
-  ).toBeTruthy();
+  await screen.findByRole("row", { name: /Ada Byron/ });
+  expect(row(/The Painter/)).toBeDefined();
+  expect(screen.queryByText("mina")).toBeNull();
+  expect(screen.queryByText("nari")).toBeNull();
 });
 
 test("applies with the bot picked, whose instructions are written in the window where it has none", async () => {
@@ -504,7 +550,13 @@ test("says only that the bots could not be read where nothing was, with no empty
 
 test("another organization opens with nothing chosen or picked", async () => {
   const props = {
-    core: stubCore(),
+    core: stubCore({
+      seats: async () =>
+        ["o1", "o2"].flatMap((of) => [
+          seatHere("ada", of),
+          seatHere("bea", of),
+        ]),
+    }),
     offering: false,
     setOffering: () => {},
     bots: [own("ada"), own("bea")],

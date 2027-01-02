@@ -322,9 +322,9 @@ func TestLogin_CodexIsAskedToComeBackFromTheBrowserOfADaemonThatCan(t *testing.T
 }
 
 // A daemon before 0.49.0 has a bot ask for the model it declares, whatever
-// its key is for (WS-4), and one before 0.69.0 ask no cloud (WS-5).
+// its key is for (WS-4), and one before 0.70.0 ask no cloud (WS-5).
 func TestRunsKeyModels_OfAnOlderDaemonIsUnsupported(t *testing.T) {
-	for release, runs := range map[string]struct{ models, clouds bool }{"0.45.0": {}, "0.48.0": {}, "0.49.0": {models: true}, "0.69.0": {true, true}} {
+	for release, runs := range map[string]struct{ models, clouds bool }{"0.45.0": {}, "0.48.0": {}, "0.49.0": {models: true}, "0.69.0": {models: true}, "0.70.0": {true, true}} {
 		t.Run(release, func(t *testing.T) {
 			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")

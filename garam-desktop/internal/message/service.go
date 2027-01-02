@@ -133,6 +133,9 @@ type Service interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	// GivenWork reports whether bot's task in hand is work that was given
+	// to it at its organization and began by itself.
+	GivenWork(ctx context.Context, bot, task string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -242,6 +245,17 @@ type Service interface {
 	// Turns answers the identifiers of bot's tasks that have not ended,
 	// given or waiting.
 	Turns(ctx context.Context, bot string) ([]string, error)
+	// MayBeginGiven says whether given work of bot's would begin now: it
+	// has no turn in hand and the owner's words do not wait for it, which
+	// late work goes before.
+	MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error)
+	// UnbegunGiven answers bot's turns of given work that have not
+	// started.
+	UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven, error)
+	// StartGiven makes the turn of bot for work, which its run was begun
+	// for. outside says outside words are in what bot is to read.
+	// ErrStopped while the owner's stop switch is on.
+	StartGiven(ctx context.Context, bot, turn string, work GivenWork, outside bool) error
 	// HoldTurns has no task of bots given until release is called. It
 	// is for one switch at a time.
 	HoldTurns(bots []string) (release func())
@@ -324,6 +338,12 @@ type service struct {
 	keptHere func(ctx context.Context, bot string) (bool, error)
 	// runs is WithRuns's; nil tells garam of no turn.
 	runs Runs
+	// told is WithTold's, nil for nothing.
+	told func(bot, turn string) string
+	// givenWaiting is WithGivenWaiting's, nil for none.
+	givenWaiting func(bot string) (waits bool, lateSince time.Time)
+	// givenStill is WithGivenStill's, nil for none.
+	givenStill func(ctx context.Context, bot, turn string, work GivenWork) (bool, error)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
@@ -539,12 +559,18 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	if first.Group != "" {
 		to = first.Group
 	}
-	return Draft{
+	next := Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
 		Marks: first.Marks, Wake: first.Wake,
-	}, nil
+	}
+	if first.given() != nil {
+		// The run of given work has ended. The owner begins this one by a
+		// press, which lifts no mark.
+		next.Own, next.Pressed, next.Wake = true, true, false
+	}
+	return next, nil
 }
 
 // Fits implements Service. The room kept is for the longest sender and

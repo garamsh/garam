@@ -143,6 +143,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends squashfs-tools cryptsetup-bin
           make linux-programs VERSION="$VERSION"
+      # The x86-64 image a Windows PC runs them from (ADR-0507) is made
+      # and checked here. It is not among the files that are published.
+      - name: Build and check the x86-64 programs
+        run: make linux-programs-amd64 VERSION="$VERSION"
       # nfpm has no signing support for the Arch package, so the workflow
       # signs it with gpg itself (ADR-0322): the key is imported into a
       # fresh keyring in the runner's temp directory and gpg picks the

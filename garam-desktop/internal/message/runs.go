@@ -13,6 +13,9 @@ type RunStart struct {
 	ByPerson bool
 	// Outside says it holds outside words.
 	Outside bool
+	// Given says it is of given work, whose run began before the turn was
+	// made and is never begun for it.
+	Given bool
 }
 
 // Runs tells garam of the turns of a bot that acts in an organization
@@ -35,6 +38,25 @@ func WithRuns(r Runs) Option {
 	return func(s *service) { s.runs = r }
 }
 
+// WithTold has a turn that begins open with what told says of it, which
+// is garam's and not the sender's. Empty says nothing.
+func WithTold(told func(bot, turn string) string) Option {
+	return func(s *service) { s.told = told }
+}
+
+// telling is content with what the bot is told as its turn begins. One
+// near the longest a task takes goes without it.
+func (s *service) telling(bot, turn, content string) string {
+	if s.told == nil {
+		return content
+	}
+	said := s.told(bot, turn)
+	if said == "" || !s.bots.Fits(said+"\n\n"+content) {
+		return content
+	}
+	return said + "\n\n" + content
+}
+
 // The errors of Runs.
 var (
 	ErrRunAsked     = errorx.New(errorx.KindUnavailable, "garam was asked whether the bot may begin and has not answered yet")
@@ -54,6 +76,7 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
 		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
 		Outside:  task.Sends().Outside() || m.Outside != "",
+		Given:    m.given() != nil,
 	})
 	switch {
 	case err == nil:

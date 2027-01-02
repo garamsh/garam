@@ -13,8 +13,11 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
 	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
+	"github.com/garamsh/garam/garam-desktop/internal/givenwork"
+	givenworksqlite "github.com/garamsh/garam/garam-desktop/internal/givenwork/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
 type unreachableSecrets struct{ secret.Service }
@@ -41,6 +44,26 @@ func TestCloudParticipants_ABotWhoseSecretsStayGivenIsNotRetired(t *testing.T) {
 
 	assert.ErrorContains(t, err, "the gateway keeps it")
 	assert.Empty(t, bots.bots)
+}
+
+// TestCardedParticipants_ARetiredBotsGivenWorkSettingGoesWithIt holds that
+// a later bot that takes the identifier starts with it off.
+func TestCardedParticipants_ARetiredBotsGivenWorkSettingGoesWithIt(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	kept := givenworksqlite.New(db)
+	require.NoError(t, kept.Save(t.Context(), "mira", givenwork.Kept{Setting: givenwork.Setting{On: true, Everybody: true}}))
+	participants := cardedParticipants{
+		Service: &retired{}, cards: &lateCards{},
+		wakes: &lateWakes{given: givenwork.NewService(kept, nil, nil, nil, nil, time.Now)},
+	}
+
+	require.NoError(t, participants.Retire(t.Context(), "mira"))
+
+	got, err := kept.Of(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, givenwork.Kept{}, got)
 }
 
 // leftSecrets is the secrets of a cloud in use, which fail to leave it.

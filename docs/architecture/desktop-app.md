@@ -546,7 +546,9 @@ The organization's bots are Teams'
 ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
-this PC's bots, the organization's registrations whose bot is not on
+the bots of this PC with a seat or a registration there
+([ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)),
+the organization's registrations whose bot is not on
 this PC (`RegisteredBotService`), and the bots placed on its clusters
 (ADR-0303) with their state from garam's `AccountService.Availability`,
 derived as the console derives it, so a bot whose availability its
@@ -999,7 +1001,7 @@ settings no longer name it, the row says so and the bots wait; where
 they name another resource, region, project or profile, the row names it
 and the bots move to it on the person's "Switch" alone. Beside a daemon
 that does not know how to run a bot on it, one older than 0.49.0 for
-Foundry and than 0.69.0 for the other two, the row has no "Switch". On
+Foundry and than 0.70.0 for the other two, the row has no "Switch". On
 Bedrock and Vertex AI the row says that the bots can use every model the
 cloud account can. Models the settings name anew reach a bot whose
 session is open within 10 minutes, before its next message.
@@ -1777,7 +1779,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is
   chosen.
-  Then a person opens the locked image and sends it to Apple's notary
+  Then a person opens the locked image, compares its SHA-256 with the one
+  the run said, as the lock itself does not show a changed file, and
+  sends it to Apple's notary
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
@@ -1809,6 +1813,11 @@ developer-mode on|off` under a polkit action of its own, which asks
 - **The form of the daemon's state is not raised yet.** The Mac's going
   back keeps no copy of that state and checks no form of it; both are
   built before a release raises `StateForm`.
+- **On Windows the same image is the app's to put into the
+  distribution**
+  ([ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)),
+  made for x86-64 and listed in `linux-programs-amd64.json`. The release
+  builds and checks it and does not publish it.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1976,6 +1985,9 @@ account's places and bots are is the platform's.
 - [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
   — accepted, not built: on macOS garam's programs run from a verified
   read-only disk of their release's
+- [ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
+  — accepted, not built: on Windows they run from the same image, which
+  the app puts into the distribution
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it
@@ -2023,6 +2035,9 @@ account's places and bots are is the platform's.
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused
   together, and one profile opened from a row and from the Chat header
+- [ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — which bots of this PC an organization's Bots holds, and where a seat
+  is asked for
 - [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — empty panes of one line, the organization's home of today giving
   way to Chat, screens changing at once and dialogs growing in, the

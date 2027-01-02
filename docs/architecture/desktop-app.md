@@ -1827,8 +1827,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   there puts it in. Where the daemon does not answer, the programs give
   way to those that answered last, and the disk's room is watched as on a
   Mac. The holder's lock names a file of its own, for a distribution's
-  disk does not say whether it runs. Not built: the program of the
-  holder's, and with it what the PC tells of itself on Windows.
+  disk does not say whether it runs. What Windows tells of
+  itself is read by the rule of a Mac (`internal/thispc`): an IPv6
+  network is beside the PC where a route of no gateway has it, and it
+  was not added by hand. Not built: the program of the holder's.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

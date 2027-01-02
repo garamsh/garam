@@ -60,7 +60,7 @@ func (*idle) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, 
 	if c.Folder == "gone" {
 		return "", errorx.New(errorx.KindFailedPrecondition, "the folder holds no repository")
 	}
-	return "", nil
+	return "base-" + c.Name, nil
 }
 func (i *idle) Take(ctx context.Context, _ worker.Worker, p worker.Pick) (worker.Taking, error) {
 	i.picks = append(i.picks, p)
@@ -302,15 +302,24 @@ func (l *lead) start(d worker.Draft) worker.Worker {
 	l.t.Helper()
 	w, err := l.workers.Start(l.t.Context(), d)
 	require.NoError(l.t, err)
+	if len(d.Clones) > 0 {
+		// Its copies are made after the start answers, and its turn is
+		// given once they are.
+		require.NoError(l.t, l.workers.Round(l.t.Context()))
+		w = l.detail(w).Worker
+	}
 	return w
 }
 
-// begin has w's queued turn given and answers its ID.
+// begin has w's queued turn given, unless it is, and answers its ID.
 func (l *lead) begin(w worker.Worker) string {
 	l.t.Helper()
 	all, err := l.repository.Turns(l.t.Context(), w.ID)
 	require.NoError(l.t, err)
 	turn := all[len(all)-1].ID
+	if all[len(all)-1].State == worker.TurnGiven {
+		return turn
+	}
 	_, err = l.repository.BeginTurn(l.t.Context(), turn, time.Now())
 	require.NoError(l.t, err)
 	return turn

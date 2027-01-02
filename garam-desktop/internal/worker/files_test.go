@@ -38,13 +38,15 @@ type disk struct {
 	// onCheck is called as a folder is looked at, and blocked holds the
 	// call of that name until it is closed, saying so on entered.
 	onCheck func(side string)
+	// onClone is called as a clone is made.
+	onClone func()
 	blocked map[string]chan struct{}
 	entered chan string
 	// unbounded are the calls that had no deadline.
 	unbounded []string
 	failTell  error
-	// onClone is called as a clone is made.
-	onClone func()
+	// untilEnded has a clone run until its call ends.
+	untilEnded bool
 }
 
 // called notes a call about a folder, and holds it where it is blocked.
@@ -61,10 +63,15 @@ func (d *disk) called(ctx context.Context, name string) bool {
 	return true
 }
 
-func (p *pc) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, error) {
+func (p *pc) Clone(ctx context.Context, _ worker.Worker, c worker.Clone) (string, error) {
 	if block := p.disk.blocked["clone"]; block != nil {
 		p.disk.entered <- "clone"
 		<-block
+	}
+	if p.disk.untilEnded {
+		p.disk.entered <- "clone"
+		<-ctx.Done()
+		return "", ctx.Err()
 	}
 	if p.disk.onClone != nil {
 		p.disk.onClone()
@@ -131,7 +138,7 @@ func working(t *testing.T) (*pc, *worker.Service, worker.Worker) {
 	d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
 	w, err := service.Start(t.Context(), d)
 	require.NoError(t, err)
-	p.begin(t, w)
+	p.round(t)
 	return p, service, w
 }
 
@@ -367,21 +374,6 @@ func TestDeleteFiles_IsWhatDeletesUnsavedWork(t *testing.T) {
 	assert.False(t, kept(t, service, w.ID))
 	_, err = service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo"})
 	assert.ErrorIs(t, err, worker.ErrState)
-}
-
-func TestStart_MakesEveryCloneOrNoWorker(t *testing.T) {
-	p, service := newService(t)
-	p.disk.failClone = "two"
-	d := draft("scout", "a")
-	d.Clones = []worker.Clone{{Name: "one"}, {Name: "two"}}
-
-	_, err := service.Start(t.Context(), d)
-
-	require.Error(t, err)
-	assert.Len(t, p.disk.removed, 1)
-	all, err := service.List(t.Context(), "scout", "scout")
-	require.NoError(t, err)
-	assert.Empty(t, all)
 }
 
 func TestTake_KeepsTheCommitTaken(t *testing.T) {

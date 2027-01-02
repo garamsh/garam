@@ -242,9 +242,6 @@ func TestStory_ASideBotWithoutARecordIsTheOwnersToDelete(t *testing.T) {
 	local, runs := s.worked()
 	kept := started(t, runs, own.ID, "one")
 	require.NoError(t, local.DeclareWorker(t.Context(), "lost", own.ID, "work", ""))
-	// One a start is still making is known.
-	require.NoError(t, workersqlite.New(s.db).Making(t.Context(), "making"))
-	require.NoError(t, local.DeclareWorker(t.Context(), "making", own.ID, "work", ""))
 	sides := app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(s.db)).SideBots,
 		app.ChatSides(local.Bots, s.hub.Messages.Chats))
 

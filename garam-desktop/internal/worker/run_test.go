@@ -592,9 +592,9 @@ func TestHoldBots_HasNoWorkerOfTheBotBegin(t *testing.T) {
 	p.start(t, "scout", "two")
 }
 
-// Cloning holds no other change, so a switch or a deletion may begin and
-// end within it: the worker is then not made.
-func TestStart_MakesNoWorkerForALeadChangedWhileItsClonesWereMade(t *testing.T) {
+// Copying holds no other change, so a switch or a deletion may begin and
+// end within it: the worker then gets no copies.
+func TestRound_GivesNoTurnForALeadChangedWhileItsCopiesWereMade(t *testing.T) {
 	for name, change := range map[string]func(p *pc){
 		"its isolation switched": func(p *pc) {
 			release := p.service.HoldBots([]string{"scout"})
@@ -609,14 +609,19 @@ func TestStart_MakesNoWorkerForALeadChangedWhileItsClonesWereMade(t *testing.T) 
 			d := draft("scout", "one")
 			d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
 			p.disk.onClone = func() { change(p) }
+			w, err := p.service.Start(t.Context(), d)
+			require.NoError(t, err)
 
-			_, err := p.service.Start(t.Context(), d)
+			assert.ErrorIs(t, p.service.Round(t.Context()), worker.ErrLeadChanged)
 
-			assert.ErrorIs(t, err, worker.ErrLeadChanged)
+			// One made again under its name has its records forgotten.
 			all, err := p.repository.Workers(t.Context(), "scout")
 			require.NoError(t, err)
-			assert.Empty(t, all)
-			assert.Len(t, p.disk.removed, 1, "what was made for it is removed")
+			for _, got := range all {
+				assert.Equal(t, worker.StateFailed, got.State)
+			}
+			assert.Empty(t, p.messages, "no turn was given")
+			assert.Contains(t, p.disk.removed, w.SideBot, "what was made for it is removed")
 		})
 	}
 }

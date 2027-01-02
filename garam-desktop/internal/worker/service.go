@@ -54,16 +54,14 @@ type Reader struct{ repository Repository }
 func NewReader(repository Repository) *Reader { return &Reader{repository: repository} }
 
 // SideBots answers the names of the side Bots the workers' records have,
-// of dismissed workers and of those still being made too.
+// of dismissed workers too. A worker's record is kept before its side
+// Bot is made.
 func (s *Reader) SideBots(ctx context.Context) ([]string, error) {
-	names, err := s.repository.Unmade(ctx)
-	if err != nil {
-		return nil, err
-	}
 	all, err := s.repository.Workers(ctx, "")
 	if err != nil {
 		return nil, err
 	}
+	names := make([]string, 0, len(all))
 	for _, w := range all {
 		names = append(names, w.SideBot)
 	}
@@ -161,10 +159,13 @@ type Service struct {
 	// turn meanwhile.
 	taking map[string]bool
 
-	// making are the side Bots a start is making now.
-	making map[string]bool
 	// holds counts, by lead, the HoldBots not yet released.
 	holds map[string]int
+
+	// copying are the workers whose copies this process is to make. One
+	// that is owed copies and is not here was left by an earlier process.
+	copying   map[string]*copying
+	copyTouch chan struct{}
 
 	// files holds one use of each worker's folder at a time. One is
 	// taken before mu and never while mu is held.
@@ -181,8 +182,8 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
 		chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, signedOut: map[string]time.Time{},
-		due: map[string]time.Time{}, making: map[string]bool{}, taking: map[string]bool{}, holds: map[string]int{},
-		files: map[string]chan struct{}{},
+		due: map[string]time.Time{}, copying: map[string]*copying{}, copyTouch: make(chan struct{}, 1),
+		taking: map[string]bool{}, holds: map[string]int{}, files: map[string]chan struct{}{},
 	}
 	for _, o := range opts {
 		o(s)
@@ -207,18 +208,17 @@ func (s *Service) touched() {
 	}
 }
 
-// Start makes the worker's clones and keeps it with its work as its
-// first turn, which waits for room.
+// Start keeps the worker with its work as its first turn, which waits
+// for room, and for its copies, which are made after it answers.
 func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	now := s.now()
 	w := Worker{
 		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
 		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, SplitFrom: d.SplitFrom,
-		Given: d.Given, Created: now, Clones: d.Clones,
+		Given: d.Given, Created: now, Clones: slices.Clone(d.Clones),
 	}
-	// A bot at a limit has nothing made for it.
-	if err := s.room(ctx, d.Bot); err != nil {
-		return Worker{}, err
+	for i := range w.Clones {
+		w.Clones[i].Base = ""
 	}
 	identities, err := s.leads.Identities(ctx)
 	if err != nil {
@@ -229,30 +229,22 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 		return Worker{}, ErrLeadChanged
 	}
 	w.LeadIdentity = identity
-	// Cloning takes long, so it holds no other change.
-	s.setMaking(w.SideBot, true)
-	defer s.setMaking(w.SideBot, false)
-	clones, err := s.furnish(ctx, w)
-	if err != nil {
-		return Worker{}, err
-	}
-	w.Clones = clones
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	err = s.mayStartNow(ctx, d.Bot)
-	// A switch or a deletion may have begun and ended while the clones
-	// were made, which no hold says any more.
-	if err == nil {
-		err = s.stands(ctx, w)
-	}
-	if err == nil {
-		err = s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now})
-	}
-	if err != nil {
-		if len(clones) > 0 {
-			err = andDiscarding(err, s.discard(ctx, w.SideBot))
-		}
+	if err := s.mayStartNow(ctx, d.Bot); err != nil {
 		return Worker{}, err
+	}
+	// A switch or a deletion may have begun and ended since the bot was
+	// read, which no hold says any more.
+	if err := s.stands(ctx, w); err != nil {
+		return Worker{}, err
+	}
+	if err := s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now}); err != nil {
+		return Worker{}, err
+	}
+	if w.Uncopied() {
+		s.copying[w.ID] = &copying{}
+		s.touchCopies()
 	}
 	s.touched()
 	return s.repository.Worker(ctx, w.ID)
@@ -276,22 +268,6 @@ func (s *Service) stands(ctx context.Context, w Worker) error {
 		return ErrLeadChanged
 	}
 	return nil
-}
-
-func (s *Service) setMaking(sideBot string, making bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if making {
-		s.making[sideBot] = true
-	} else {
-		delete(s.making, sideBot)
-	}
-}
-
-func (s *Service) room(ctx context.Context, bot string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.mayStartNow(ctx, bot)
 }
 
 func (s *Service) mayStartNow(ctx context.Context, bot string) error {
@@ -355,6 +331,9 @@ func (s *Service) dismiss(ctx context.Context, id string, by Why) (Worker, error
 	// Dismissed is kept before the folder is looked at: no turn of it is
 	// given from here on.
 	w, err := s.endDismissed(ctx, id, by)
+	if w.State == StateDismissed {
+		s.stopCopying(id)
+	}
 	if err != nil {
 		return w, err
 	}

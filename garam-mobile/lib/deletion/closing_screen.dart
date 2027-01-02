@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../cowork/sign_out_warning.dart';
 import '../auth/form_page.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
@@ -77,7 +78,10 @@ class _ClosingScreenState extends State<ClosingScreen> {
             busy: _busy,
             onPressed: _keep,
           ),
-        WideButton(label: words.signOut, onPressed: widget.port.signOut),
+        WideButton(
+          label: words.signOut,
+          onPressed: () => signOutWarned(context, widget.port.signOut),
+        ),
       ],
       children: [
         Padding(

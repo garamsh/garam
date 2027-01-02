@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../cowork/sign_out_warning.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -219,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _ActionRow(
                     words.signOut,
                     color: palette.foreground,
-                    onTap: widget.session.signOut,
+                    onTap: () => signOutWarned(context, widget.session.signOut),
                   ),
                   if (_deletable)
                     _ActionRow(

@@ -14,6 +14,7 @@ import 'cowork_port.dart';
 import 'page_blocks.dart';
 import 'page_body.dart';
 import 'page_draft.dart';
+import 'draft_store.dart';
 import 'page_edit.dart';
 
 /// How long after the last change it is saved.
@@ -38,11 +39,17 @@ class EditScreen extends StatefulWidget {
     required this.port,
     required this.org,
     required this.page,
+    this.slot,
+    this.kept,
   });
 
   final CoworkPort port;
   final CoworkOrg org;
   final CoworkPage page;
+
+  /// Where what is not saved is kept, and what was kept before.
+  final DraftSlot? slot;
+  final KeptDraft? kept;
 
   @override
   State<EditScreen> createState() => _EditScreenState();
@@ -69,7 +76,13 @@ class _Field {
 typedef _Before = ({String title, PageDraft draft});
 
 class _EditScreenState extends State<EditScreen> {
-  late final _edit = PageEdit(widget.port, widget.org, widget.page);
+  late final _edit = PageEdit(
+    widget.port,
+    widget.org,
+    widget.page,
+    slot: widget.slot,
+    kept: widget.kept,
+  );
   late final _title = TextEditingController(text: _edit.title);
 
   /// A field for each block of the draft, and null for a kept one.
@@ -92,6 +105,10 @@ class _EditScreenState extends State<EditScreen> {
     super.initState();
     _fill();
     _edit.addListener(_changed);
+    // Words kept from before go as soon as they can.
+    if (_edit.dirty) {
+      _timer = Timer(saveAfter, () => unawaited(_edit.save()));
+    }
   }
 
   @override
@@ -365,10 +382,14 @@ class _EditScreenState extends State<EditScreen> {
     if (saved && mounted) Navigator.of(context).pop();
   }
 
-  /// Leaving saves first, and asks before words that cannot be saved are
-  /// dropped.
+  /// Leaving saves first. Words that cannot be saved stay, locked, for
+  /// later, and where they cannot, the person is asked before they go.
   Future<void> _leave() async {
     if (await _edit.save()) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    if (!_edit.closed && await _isKept()) {
       if (mounted) Navigator.of(context).pop();
       return;
     }
@@ -390,7 +411,22 @@ class _EditScreenState extends State<EditScreen> {
         ],
       ),
     );
-    if (leave == true && mounted) Navigator.of(context).pop();
+    if (leave != true || !mounted) return;
+    await widget.slot?.drop();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Whether what is written here is on the phone as it stands.
+  Future<bool> _isKept() async {
+    try {
+      final kept = await widget.slot?.read();
+      return kept != null &&
+          kept.title == _edit.title &&
+          kept.body == _edit.draft.write();
+    } catch (error) {
+      debugPrint('draft unread: ${error.runtimeType}');
+      return false;
+    }
   }
 
   Future<void> _copy() => Clipboard.setData(

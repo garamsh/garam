@@ -4,6 +4,7 @@ import '../auth/lock_gate.dart';
 import '../cards/cards_port.dart';
 import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
+import '../cowork/draft_store.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
 import '../design/theme.dart';
@@ -34,6 +35,7 @@ class GaramApp extends StatelessWidget {
     this.comments,
     this.cards,
     this.messages,
+    this.drafts,
     this.startTab = AppTab.home,
     required this.cowork,
     this.now = DateTime.now,
@@ -69,6 +71,9 @@ class GaramApp extends StatelessWidget {
   final MessagesPort? messages;
   final AppTab startTab;
 
+  /// Where words not saved yet are kept. Null keeps none.
+  final DraftStore? drafts;
+
   /// Where Cowork is read from.
   final CoworkPort cowork;
   final DateTime Function() now;
@@ -88,8 +93,10 @@ class GaramApp extends StatelessWidget {
     localizationsDelegates: Words.localizationsDelegates,
     supportedLocales: Words.supportedLocales,
     // Over the navigator, so no screen is shown past the lock.
-    builder: (context, navigator) =>
-        LockGate(lock: lock, now: now, child: navigator!),
+    builder: (context, navigator) => Drafts(
+      store: drafts,
+      child: LockGate(lock: lock, now: now, child: navigator!),
+    ),
     home: SessionGate(
       session: session,
       now: now,

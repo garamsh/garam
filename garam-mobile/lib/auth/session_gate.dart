@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../cowork/sign_out_warning.dart';
+
 import 'package:flutter/material.dart';
 
 import '../deletion/closing_screen.dart';
@@ -125,7 +127,7 @@ class _SessionGateState extends State<SessionGate> {
       true when _unread != null => UnreadScreen(
         unavailable: _unread == DeletionRefusal.unavailable,
         onRetry: _read,
-        onSignOut: widget.session.signOut,
+        onSignOut: () => signOutWarned(context, widget.session.signOut),
       ),
       true => switch (_closing) {
         null => widget.child,

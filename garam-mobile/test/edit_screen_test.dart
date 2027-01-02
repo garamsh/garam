@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/cowork/draft_store.dart';
+import 'package:garam_mobile/cowork/sign_out_warning.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_gate.dart';
 import 'package:garam_mobile/cowork/cowork_port.dart';
 import 'package:garam_mobile/cowork/edit_screen.dart';
 import 'package:garam_mobile/cowork/page_screen.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
 
 import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_session.dart';
+import '../demo/fake_shelf.dart';
 import 'pumped_app.dart';
 
 const _org = CoworkOrg(slug: 'shop', name: '가게');
@@ -75,22 +79,28 @@ Future<void> _open(
   WidgetTester tester,
   _Port port, {
   ValueNotifier<bool>? shut,
+  DraftStore? drafts,
 }) async {
   usePhone(tester);
+  // A screen from a run before keeps nothing of itself.
+  await tester.pumpWidget(const SizedBox());
   final lock = shut ?? ValueNotifier(false);
   await tester.pumpWidget(
-    appOn(
-      ValueListenableBuilder(
-        valueListenable: lock,
-        builder: (context, shut, _) => LockShut(
-          shut: shut,
-          child: Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => PageScreen(
-                port: port,
-                org: _org,
-                id: 'p',
-                now: () => demoNow,
+    Drafts(
+      store: drafts,
+      child: appOn(
+        ValueListenableBuilder(
+          valueListenable: lock,
+          builder: (context, shut, _) => LockShut(
+            shut: shut,
+            child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => PageScreen(
+                  port: port,
+                  org: _org,
+                  id: 'p',
+                  now: () => demoNow,
+                ),
               ),
             ),
           ),
@@ -453,5 +463,144 @@ void main() {
 
     expect(find.byType(EditScreen, skipOffstage: false), findsNothing);
     expect(port.sent, hasLength(1));
+  });
+
+  testWidgets('words that could not be saved wait, and are sent later', (
+    tester,
+  ) async {
+    final drafts = DraftStore(MemoryShelf());
+    final port = _Port()..refusal = CoworkWhy.offline;
+    await _open(tester, port, drafts: drafts);
+    await _edit(tester);
+    await _type(tester, '끝', '끝.');
+
+    // Leaving asks nothing: the words stay.
+    await tester.tap(find.byType(BackArrow));
+    await _settle(tester);
+    expect(find.byType(EditScreen), findsNothing);
+    expect((await drafts.all()).single.body, contains('끝.'));
+
+    // The app is ended and opened again.
+    port.refusal = null;
+    await _open(tester, port, drafts: drafts);
+    expect(find.text('저장하지 않은 글이 있습니다'), findsOneWidget);
+    await _edit(tester);
+    expect(_field('끝.'), findsOneWidget);
+    await tester.pump(saveAfter);
+    await _settle(tester);
+    expect(port.body, contains('끝.'));
+    expect(await drafts.all(), isEmpty);
+  });
+
+  testWidgets('words kept are sent over the version they were written over', (
+    tester,
+  ) async {
+    final drafts = DraftStore(MemoryShelf());
+    final port = _Port();
+    await drafts.slot(_org.slug, 'p').write((
+      baseTitle: port.title,
+      baseBody: port.body,
+      version: port.version,
+      title: port.title,
+      body: port.body.replaceFirst('끝', '끝.'),
+    ));
+    port.version++;
+
+    await _open(tester, port, drafts: drafts);
+    await _edit(tester);
+    await tester.pump(saveAfter);
+    await _settle(tester);
+    expect(port.body, contains('끝.'));
+    expect(await drafts.all(), isEmpty);
+  });
+
+  testWidgets('a draft the page already holds is dropped unsaid', (
+    tester,
+  ) async {
+    final drafts = DraftStore(MemoryShelf());
+    final port = _Port();
+    await drafts.slot(_org.slug, 'p').write((
+      baseTitle: port.title,
+      baseBody: '옛 글',
+      version: port.version - 1,
+      title: port.title,
+      body: port.body,
+    ));
+    await _open(tester, port, drafts: drafts);
+    expect(find.text('저장하지 않은 글이 있습니다'), findsNothing);
+    expect(await drafts.all(), isEmpty);
+  });
+
+  testWidgets('words that may no longer be sent are copied or dropped', (
+    tester,
+  ) async {
+    final drafts = DraftStore(MemoryShelf());
+    final port = _Port()..canEdit = false;
+    await drafts.slot(_org.slug, 'p').write((
+      baseTitle: port.title,
+      baseBody: port.body,
+      version: port.version,
+      title: port.title,
+      body: '내가 쓴 글',
+    ));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+
+    await _open(tester, port, drafts: drafts);
+    await tester.tap(find.text('내 글 복사'));
+    expect(copied, contains('내가 쓴 글'));
+    expect(port.sent, isEmpty);
+
+    await tester.tap(find.text('버리기'));
+    await _settle(tester);
+    await tester.tap(find.text('버리기').last);
+    await _settle(tester);
+    expect(await drafts.all(), isEmpty);
+    expect(find.text('내 글 복사'), findsNothing);
+  });
+
+  testWidgets('signing out says which words it drops, and can be taken back', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final drafts = DraftStore(MemoryShelf());
+    await drafts.slot('a', '1').write((
+      baseTitle: '주간 회의',
+      baseBody: '',
+      version: 1,
+      title: '주간 회의',
+      body: '적던 글',
+    ));
+    final session = FakeSession();
+    await pumpApp(tester, session: session, drafts: drafts);
+    await _settle(tester);
+    var signedOut = 0;
+    final inside = tester.element(find.byType(Scaffold).first);
+
+    unawaited(signOutWarned(inside, () async => signedOut++));
+    await _settle(tester);
+    expect(find.textContaining('주간 회의'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await _settle(tester);
+    expect(signedOut, 0);
+
+    unawaited(signOutWarned(inside, () async => signedOut++));
+    await _settle(tester);
+    await tester.tap(find.text('로그아웃'));
+    await _settle(tester);
+    expect(signedOut, 1);
+
+    await drafts.clear();
+    unawaited(signOutWarned(inside, () async => signedOut++));
+    await _settle(tester);
+    expect(signedOut, 2);
   });
 }

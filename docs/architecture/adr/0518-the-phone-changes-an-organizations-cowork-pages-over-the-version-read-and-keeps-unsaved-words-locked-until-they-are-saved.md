@@ -1,6 +1,6 @@
 # ADR 0518: The phone changes an organization's Cowork pages over the version read, and keeps unsaved words locked until they are saved
 
-> Status: accepted, built in part (decisions 1 to 3, without a screen);
+> Status: accepted, built in part (all but making a page, of decision 1);
 > supersedes in part
 > [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 > (§Order of the work, 16: an organization's Cowork on the phone is no

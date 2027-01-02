@@ -196,6 +196,10 @@ class _Garam {
   final parts = <String, Map<String, Object?>>{};
   final asked = <String>[];
 
+  /// What a path is answered, and what was sent with it.
+  final answers = <String, (int, Map<String, Object?>)>{};
+  final bodies = <Object?>[];
+
   /// Has the PC add the phone by the parts it gave.
   Future<void> allowNow() => pc.allow(
     Signed.of(parts['new-offer']!['document']),
@@ -209,6 +213,10 @@ class _Garam {
   ]) async {
     asked.add('$method $path');
     final uri = Uri.parse(path);
+    if (answers[uri.path] case final answer?) {
+      bodies.add(body);
+      return answer;
+    }
     if (uri.path == '/v1/me/remote' && parts.length == 2 && drops > 0) {
       drops--;
       throw const SocketException('dropped');
@@ -548,6 +556,96 @@ void main() {
     expect(pc.list.device(store.kept!.own)!.name, '휴대폰');
     expect(keys.destroyed, [_account]);
   });
+
+  MyPc chosenAs(Device device) =>
+      MyPc(name: device.name, on: true, device: device.id.text, listed: device);
+
+  test('the code of the chosen PC is read as chosen', () async {
+    final ask = await joining().read(
+      pc.showing.next.code,
+      chosen: chosenAs(pc.self.device),
+    );
+
+    expect(ask.chosen, isTrue);
+  });
+
+  test('a code of another PC than the chosen one ends the approval', () async {
+    final other = await _Device.pc('거실 PC');
+
+    await expectLater(
+      joining().read(pc.showing.next.code, chosen: chosenAs(other.device)),
+      throwsA(isA<NotTheChosenPc>()),
+    );
+
+    expect(garam.open, isFalse);
+    expect(garam.parts, isEmpty);
+  });
+
+  test('a PC chosen outside any list is asked about again', () async {
+    final ask = await joining().read(
+      pc.showing.next.code,
+      chosen: const MyPc(name: '새 PC', on: true, session: 's'),
+    );
+
+    expect(ask.chosen, isFalse);
+  });
+
+  test('the PCs of the list and those waiting outside it are named', () async {
+    garam.answers['/v1/me/remote/requests/pcs'] = (
+      200,
+      {
+        'pcs': [
+          {'session': 's', 'name': '새 PC'},
+        ],
+      },
+    );
+    garam.answers['/v1/me/remote/devices'] = (
+      200,
+      {
+        'devices': [
+          {'device': pc.self.device.id.text, 'connected': true},
+        ],
+        'nextPageToken': '',
+      },
+    );
+
+    final pcs = await joining().pcs();
+
+    expect([for (final one in pcs!) one.outside], [false, true]);
+    expect(
+      [for (final one in pcs) (one.name, one.on, one.device, one.session)],
+      [
+        ('작업실 노트북', true, pc.self.device.id.text, null),
+        ('새 PC', true, null, 's'),
+      ],
+    );
+  });
+
+  test('a garam that takes no requests names none', () async {
+    garam.answers['/v1/me/remote/requests/pcs'] = (404, {});
+
+    expect(await joining().pcs(), isNull);
+  });
+
+  for (final (status, reason, says) in [
+    (200, null, AskAnswer.refused),
+    (409, 'remote.pc_off', AskAnswer.off),
+    (429, 'remote.ask_limit', AskAnswer.limit),
+  ]) {
+    test('asking a PC comes to ${says.name}', () async {
+      garam.answers['/v1/me/remote/asks'] = (
+        status,
+        {'reason': ?reason, if (reason == null) 'answer': says.name},
+      );
+
+      expect(
+        await joining().ask(const MyPc(name: 'p', on: true, device: 'd')),
+        says,
+      );
+      expect(garam.bodies.last, containsPair('device', 'd'));
+      expect(garam.bodies.last, isNot(contains('session')));
+    });
+  }
 
   test('a PC that never allows it ends the approval and the keys', () async {
     garam.allows = false;

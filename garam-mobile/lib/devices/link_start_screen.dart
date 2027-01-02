@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design/measures.dart';
@@ -13,6 +15,7 @@ import 'link_confirm_screen.dart';
 import 'link_done_screen.dart';
 import 'link_page.dart';
 import 'link_port.dart';
+import 'my_pcs.dart';
 import 'pc_drawing.dart';
 import 'scan_screen.dart';
 import 'start_done_screen.dart';
@@ -27,9 +30,14 @@ class LinkStartScreen extends StatefulWidget {
     required this.ways,
     required this.devices,
     required this.now,
+    this.chosen,
   });
 
   final LinkPort link;
+
+  /// The PC that was asked to show its code, which the camera opens for at
+  /// once. Null where the person finds the code themselves.
+  final MyPc? chosen;
 
   /// Signing in again, which a new list in the place of another takes.
   final WaysPort ways;
@@ -46,13 +54,22 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
   var _busy = false;
   var _failed = false;
 
+  /// The code read was another PC's than the chosen one.
+  var _other = false;
+
   /// What a new list would find, null until it is looked at.
   StartAsk? _ask;
 
   @override
   void initState() {
     super.initState();
-    _look();
+    if (widget.chosen == null) {
+      _look();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_scan());
+      });
+    }
   }
 
   /// A look that fails leaves the screen without what it would add.
@@ -85,17 +102,22 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
       MaterialPageRoute(
         builder: (context) => ScanScreen(
           scanner: widget.link.scanner,
-          aim: Words.of(context).linkAim,
+          aim: switch (widget.chosen) {
+            final pc? => Words.of(
+              context,
+            ).linkAimChosen(pcName(Words.of(context), pc)),
+            null => Words.of(context).linkAim,
+          },
         ),
       ),
     );
     if (code == null || !mounted) return;
     setState(() {
       _busy = true;
-      _failed = false;
+      _failed = _other = false;
     });
     try {
-      final ask = await widget.link.read(code);
+      final ask = await widget.link.read(code, chosen: widget.chosen);
       if (!mounted) return;
       // True where it is linked, false where it failed, and null where
       // the person turned back.
@@ -112,6 +134,8 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
         return;
       }
       setState(() => _failed = linked == false);
+    } on NotTheChosenPc {
+      if (mounted) setState(() => _other = true);
     } on Exception catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
@@ -182,19 +206,22 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     final words = Words.of(context);
     return LinkPage(
       middle: const PcDrawing(),
-      title: words.linkStartTitle,
-      lines: [words.linkStartWhere],
+      title: switch (widget.chosen) {
+        final pc? => words.linkAimChosen(pcName(words, pc)),
+        null => words.linkStartTitle,
+      },
+      lines: [if (widget.chosen == null) words.linkStartWhere],
       // With what can be read, which scrolls at large text.
       below: [
         if (_ask?.lostApproval ?? false) _said(words.approvalLost),
         if (_ask?.unknown ?? false) _said(words.startOverWaits),
       ],
       foot: [
-        if (_failed)
+        if (_failed || _other)
           Semantics(
             liveRegion: true,
             child: Text(
-              words.linkFailed,
+              _other ? words.linkNotChosen : words.linkFailed,
               textAlign: TextAlign.center,
               style: LinkMeasures.line.style(paletteOf(context).danger),
             ),
@@ -208,7 +235,7 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
         if (_ask?.unknown ?? false) ...[
           _press(words.startOverCheck, _startOver),
           if (_ask!.mayGiveUp) _press(words.giveUp, _giveUp),
-        ] else
+        ] else if (widget.chosen == null)
           _press(words.startOverNone, _startOver),
       ],
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/design/small_button.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
@@ -224,6 +225,137 @@ void main() {
       expect(find.text(said), erases ? findsOneWidget : findsNothing);
       expect(link.asked, hasLength(1));
     }
+  });
+
+  List<MyPc> twoPcs() => const [
+    MyPc(name: '작업실', on: true, device: 'one'),
+    MyPc(name: '거실', on: false, device: 'two'),
+  ];
+
+  testWidgets('the PCs of the account are named with whether they are on', (
+    tester,
+  ) async {
+    await open(tester, FakeLink()..myPcs = twoPcs(), connect: false);
+
+    expect(find.text('내 PC'), findsOneWidget);
+    expect(find.text('작업실'), findsOneWidget);
+    expect(find.text('켜져 있음'), findsOneWidget);
+    expect(find.text('꺼져 있음'), findsOneWidget);
+    // The way without choosing one stays.
+    expect(find.text(_connect), findsOneWidget);
+    expect(find.bySemanticsLabel('거실 연결'), findsOneWidget);
+  });
+
+  testWidgets('many PCs with long names are drawn and pressed', (tester) async {
+    final link = FakeLink()
+      ..myPcs = [
+        for (var i = 0; i < 20; i++)
+          MyPc(name: '이름이 아주 긴 작업실 컴퓨터 ' * 5, on: true, device: '$i'),
+      ];
+    await open(tester, link, connect: false);
+
+    expect(tester.takeException(), isNull);
+    final last = find.widgetWithText(SmallButton, '연결').last;
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(last).height, greaterThanOrEqualTo(48));
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(link.asked, hasLength(1));
+  });
+
+  testWidgets('a chosen PC is asked and its code scanned, with no second '
+      'question', (tester) async {
+    final link = FakeLink()
+      ..myPcs = twoPcs()
+      ..waits = Completer<void>();
+    await open(tester, link, connect: false);
+
+    await tester.tap(find.bySemanticsLabel('작업실 연결'));
+    await tester.pumpAndSettle();
+    expect(find.text('작업실에 뜬 QR을 찍어 주세요'), findsOneWidget);
+    link.see!('RD1.code');
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('PC에서 허용을 눌러 주세요'), findsOneWidget);
+    expect(find.text('샘의 PC에 창이 떠 있습니다.'), findsOneWidget);
+    expect(find.text('연결'), findsNothing);
+    expect(link.asked.where((one) => one.endsWith(' connect')), hasLength(1));
+    link.waits!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a chosen PC still asks before another connection is erased', (
+    tester,
+  ) async {
+    final link = FakeLink(erasesOther: true)..myPcs = twoPcs();
+    await open(tester, link, connect: false);
+
+    await tester.tap(find.bySemanticsLabel('작업실 연결'));
+    await tester.pumpAndSettle();
+    link.see!('RD1.code');
+    await tester.pumpAndSettle();
+
+    expect(find.text('연결'), findsOneWidget);
+    expect(link.asked.where((one) => one.endsWith(' connect')), isEmpty);
+  });
+
+  testWidgets('a code of another PC than the chosen one is said', (
+    tester,
+  ) async {
+    final link = FakeLink()
+      ..myPcs = twoPcs()
+      ..otherPc = true;
+    await open(tester, link, connect: false);
+
+    await tester.tap(find.bySemanticsLabel('작업실 연결'));
+    await tester.pumpAndSettle();
+    link.see!('RD1.code');
+    await tester.pumpAndSettle();
+
+    expect(find.text('고른 PC가 아닙니다.'), findsOneWidget);
+    expect(link.asked.where((one) => one.endsWith(' connect')), isEmpty);
+  });
+
+  for (final (answer, says) in [
+    (AskAnswer.locked, 'PC 화면이 잠겨 있습니다. 잠금을 풀고 다시 눌러 주세요.'),
+    (AskAnswer.refused, 'PC가 지금은 받지 않습니다. PC 설정의 기기에서 QR을 띄워 주세요.'),
+    (AskAnswer.off, 'PC가 꺼져 있거나 garam 앱이 안 켜져 있습니다.'),
+    (AskAnswer.limit, '한 시간에 다섯 번까지 부를 수 있습니다. PC 설정에서 QR을 띄워 주세요.'),
+  ]) {
+    testWidgets('a PC that answers ${answer.name} is said, with no camera', (
+      tester,
+    ) async {
+      final link = FakeLink()
+        ..myPcs = twoPcs()
+        ..answer = answer;
+      await open(tester, link, connect: false);
+
+      await tester.tap(find.bySemanticsLabel('작업실 연결'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(says), findsOneWidget);
+      expect(link.see, isNull);
+    });
+  }
+
+  testWidgets('a PC outside the list is to be added from a device in it', (
+    tester,
+  ) async {
+    final link = FakeLink()
+      ..myPcs = const [
+        MyPc(name: '작업실', on: true, device: 'one'),
+        MyPc(name: '새 PC', on: true, session: 's', outside: true),
+      ]
+      ..answer = AskAnswer.refused;
+    await open(tester, link, connect: false);
+
+    await tester.tap(find.bySemanticsLabel('새 PC 연결'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('목록에 있는 기기에서 추가해'), findsOneWidget);
   });
 
   testWidgets('a code is read once and the PC named before linking', (

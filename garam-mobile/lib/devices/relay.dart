@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:garam_remote/garam_remote.dart';
 
+import 'link_port.dart';
 import 'phone_keys.dart';
 
 /// One request of the API as the person signed in.
@@ -25,6 +26,9 @@ typedef RelayState = ({
   Hash? listHash,
   int sequence,
 });
+
+/// A PC with remote use off that is on, by garam's word alone.
+typedef AskablePc = ({String session, String name, String? device});
 
 /// Whether [error] may be gone by the next try.
 bool relayMayPass(Exception error) =>
@@ -115,6 +119,53 @@ class Relay {
       throw Refusal.form;
     });
     return of.nonNulls.toSet();
+  }
+
+  /// The PCs with remote use off that can be asked now, or null where
+  /// garam takes no requests.
+  Future<List<AskablePc>?> askable() async {
+    final (status, body) = await _call('GET', '$_root/requests/pcs');
+    if (status == HttpStatus.notFound) return null;
+    _expect(status, HttpStatus.ok, body);
+    final pcs = body['pcs'];
+    if (pcs is! List<Object?>) throw _form(status);
+    return [
+      for (final pc in pcs)
+        if (pc case {'session': final String session})
+          (
+            session: session,
+            name: switch (pc['name']) {
+              final String name => name,
+              _ => '',
+            },
+            device: switch (pc['device']) {
+              final String device => device,
+              _ => null,
+            },
+          )
+        else
+          throw _form(status),
+    ];
+  }
+
+  /// Asks one PC, by [device] or by [session], to show its approval code,
+  /// under the ID [ask]. garam waits a few seconds for the PC's answer.
+  Future<AskAnswer> ask(String ask, {String? device, String? session}) async {
+    final (status, body) = await _call('POST', '$_root/asks', {
+      'ask': ask,
+      'way': Way.qr.name,
+      'device': ?device,
+      'session': ?session,
+    });
+    if (body['reason'] == 'remote.pc_off') return AskAnswer.off;
+    if (body['reason'] == 'remote.ask_limit') return AskAnswer.limit;
+    _expect(status, HttpStatus.ok, body);
+    return switch (body['answer']) {
+      'opened' => AskAnswer.opened,
+      'locked' => AskAnswer.locked,
+      'refused' => AskAnswer.refused,
+      _ => throw _form(status),
+    };
   }
 
   /// Says that the caller's session is the device [device].

@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/widgets.dart';
+import 'package:garam_remote/garam_remote.dart' show Device;
 
 abstract interface class LinkPort {
   /// The camera's view. It hands [onCode] the text of each QR code it
@@ -10,8 +11,18 @@ abstract interface class LinkPort {
   Widget scanner(ValueChanged<String> onCode);
 
   /// What the PC behind [code] asks. It fails where the code is none of
-  /// garam's, is another account's or has run out.
-  Future<LinkAsk> read(String code);
+  /// garam's, is another account's or has run out. Where [chosen] is the PC
+  /// the person picked by name and the list gives its keys, a code of
+  /// another throws [NotTheChosenPc] and ends that approval.
+  Future<LinkAsk> read(String code, {MyPc? chosen});
+
+  /// The account's PCs, or null where this phone asks none of them: it is
+  /// in the list already, or garam takes no requests. It throws [RemoteOff]
+  /// as [startAsk] does.
+  Future<List<MyPc>?> pcs();
+
+  /// Asks [pc] to show its code (ADR-0514), and answers what it did.
+  Future<AskAnswer> ask(MyPc pc);
 
   /// Where this phone and the account stand, before a new list. It throws
   /// [RemoteOff] where garam offers the account no use of a PC.
@@ -33,6 +44,62 @@ abstract interface class LinkPort {
   /// Drops a new list that garam was not heard to take, where garam
   /// still has the list it was to replace.
   Future<void> giveUp();
+}
+
+/// One of the account's PCs, as garam and the list it hands out name it.
+/// None of it is taken on garam's word for a chat or a key: it is shown,
+/// and asked to show its code.
+class MyPc {
+  const MyPc({
+    required this.name,
+    required this.on,
+    this.device,
+    this.session,
+    this.listed,
+    this.outside = false,
+  });
+
+  final String name;
+
+  /// Whether garam says its app is running.
+  final bool on;
+
+  /// Its ID in the account's list, null where it is in none.
+  final String? device;
+
+  /// The session to ask, for one that is in no list.
+  final String? session;
+
+  /// What the list says it is, which its code has to match.
+  final Device? listed;
+
+  /// Whether the account has a list that this PC is not in, so that it
+  /// answers no request.
+  final bool outside;
+}
+
+/// What came of asking a PC.
+enum AskAnswer {
+  /// Its window is open with the code.
+  opened,
+
+  /// Its screen is locked.
+  locked,
+
+  /// It takes no request now.
+  refused,
+
+  /// It is off, or its app is not running.
+  off,
+
+  /// It was asked five times this hour.
+  limit,
+}
+
+/// The code is not the one of the PC that was chosen.
+class NotTheChosenPc implements Exception {
+  @override
+  String toString() => 'NotTheChosenPc';
 }
 
 typedef StartAsk = ({
@@ -97,6 +164,10 @@ abstract interface class LinkAsk {
 
   /// Whether that device is a phone, and no PC.
   bool get onPhone;
+
+  /// Whether the device is the PC the person chose by name, so that it is
+  /// not asked which one it is again.
+  bool get chosen;
 
   /// Whether connecting deletes another account's connection that is left
   /// on this phone.

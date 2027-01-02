@@ -110,7 +110,7 @@ class Joining {
   /// Checks what the PC behind [code] offers. It deletes and makes
   /// nothing, and gives garam nothing: that waits until the person has
   /// said to connect.
-  Future<LinkAsk> read(String code) async {
+  Future<LinkAsk> read(String code, {MyPc? chosen}) async {
     final state = await relay.state();
     if (state == null) throw const JoinRefused('off');
     final account = state.account;
@@ -123,6 +123,15 @@ class Joining {
       final pc = shownBy(code, offer, account: account, own: Kind.phone);
       // The approval is the one the code names, whatever garam says.
       if (open != pc.approval.text) throw const JoinRefused('ended');
+      final picked = chosen?.listed;
+      if (picked != null && !_same(picked, pc.device)) {
+        try {
+          await relay.endApproval(pc.approval.text);
+        } on Exception catch (error) {
+          debugPrint('approval not ended: ${error.runtimeType}');
+        }
+        throw NotTheChosenPc();
+      }
       final kept = await store.read();
       await _refuseListed(account, pc.list.id);
       return _Ask(
@@ -136,10 +145,72 @@ class Joining {
         name: pc.device.name,
         onPhone: pc.device.kind == Kind.phone,
         erasesOther: kept != null && kept.account != account,
+        chosen: picked != null,
       );
     }
     throw const JoinRefused('no approval');
   }
+
+  /// Whether two devices have the same ID and keys.
+  static bool _same(Device one, Device other) =>
+      one.id == other.id &&
+      listEquals(one.identityKey, other.identityKey) &&
+      listEquals(one.approvalKey?.key, other.approvalKey?.key);
+
+  /// The account's PCs to be asked, as [LinkPort.pcs] says.
+  Future<List<MyPc>?> pcs() async {
+    final state = await relay.state();
+    if (state == null) throw RemoteOff();
+    final askable = await relay.askable();
+    if (askable == null) return null;
+    final account = state.account;
+    var listed = const <Device>[];
+    var connected = const <String>{};
+    if (state.listId case final id?) {
+      if (await _listed(account, id) && await keys.approves(account)) {
+        return null;
+      }
+      try {
+        listed = [
+          for (final device in DeviceList.read(
+            account,
+            await relay.entries(id, after: 0),
+          ).devices)
+            if (device.kind == Kind.pc && device.role.hosts) device,
+        ];
+      } on Refusal {
+        // A list that does not hold names nothing.
+        debugPrint('list of the account not read');
+      }
+      connected = await relay.connected();
+    }
+    final waiting = {for (final pc in askable) ?pc.device};
+    return [
+      for (final device in listed)
+        MyPc(
+          name: device.name,
+          on:
+              connected.contains(device.id.text) ||
+              waiting.contains(device.id.text),
+          device: device.id.text,
+          listed: device,
+        ),
+      for (final pc in askable)
+        if (pc.device == null)
+          MyPc(
+            name: pc.name,
+            on: true,
+            session: pc.session,
+            outside: state.listId != null,
+          ),
+    ];
+  }
+
+  Future<AskAnswer> ask(MyPc pc) => relay.ask(
+    RandomId.random().text,
+    device: pc.device,
+    session: pc.device == null ? pc.session : null,
+  );
 
   /// What the question before a new list has to say.
   Future<StartAsk> startAsk() async {
@@ -360,6 +431,7 @@ class _Ask implements LinkAsk {
     required this.name,
     required this.onPhone,
     required this.erasesOther,
+    required this.chosen,
   });
 
   final Joining _joining;
@@ -379,6 +451,8 @@ class _Ask implements LinkAsk {
   final bool onPhone;
   @override
   final bool erasesOther;
+  @override
+  final bool chosen;
 
   Future<void>? _connecting;
 

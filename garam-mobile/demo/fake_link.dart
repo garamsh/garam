@@ -102,18 +102,44 @@ class FakeLink implements LinkPort {
     if (!allows) throw const FormatException('the list was not begun');
   }
 
+  /// The account's PCs, null where none is asked.
+  List<MyPc>? myPcs;
+
+  /// What the next ask of a PC comes to.
+  AskAnswer answer = AskAnswer.opened;
+
+  /// Set, the code read is another PC's than the chosen one.
+  bool otherPc = false;
+
   @override
-  Future<LinkAsk> read(String code) async {
+  Future<LinkAsk> read(String code, {MyPc? chosen}) async {
     asked.add('$demoMarker read $code');
     if (!reads) throw const FormatException('no code of garam');
-    return _FakeAsk(this);
+    if (chosen != null && otherPc) throw NotTheChosenPc();
+    return _FakeAsk(this, chosen: chosen != null);
+  }
+
+  @override
+  Future<List<MyPc>?> pcs() async {
+    if (off) throw RemoteOff();
+    if (deaf) throw const FormatException('not answered');
+    return myPcs;
+  }
+
+  @override
+  Future<AskAnswer> ask(MyPc pc) async {
+    asked.add('$demoMarker ask ${pc.name}');
+    return answer;
   }
 }
 
 class _FakeAsk implements LinkAsk {
-  _FakeAsk(this.link);
+  _FakeAsk(this.link, {this.chosen = false});
 
   final FakeLink link;
+
+  @override
+  final bool chosen;
 
   @override
   String get name => link.pcName;

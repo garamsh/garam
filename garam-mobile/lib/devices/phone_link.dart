@@ -76,8 +76,14 @@ class PhoneLink implements LinkPort {
   );
 
   @override
-  Future<LinkAsk> read(String code) async =>
-      _Told(await _joining.read(code), onLinked);
+  Future<LinkAsk> read(String code, {MyPc? chosen}) async =>
+      _Told(await _joining.read(code, chosen: chosen), onLinked);
+
+  @override
+  Future<List<MyPc>?> pcs() => _joining.pcs();
+
+  @override
+  Future<AskAnswer> ask(MyPc pc) => _joining.ask(pc);
 }
 
 class _Told implements LinkAsk {
@@ -94,6 +100,9 @@ class _Told implements LinkAsk {
 
   @override
   bool get erasesOther => _ask.erasesOther;
+
+  @override
+  bool get chosen => _ask.chosen;
 
   @override
   Future<void> connect() async {

@@ -415,7 +415,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `bot.too_deep`, `bot.limit`, `bot.asker_limit`, `wait.time` and
  * `wait.too_many` refuse a bot, or the place that runs it, and no screen
  * is told. So do
- * `connection.arguments_too_large`, `connection.call_limit`,
+ * `connection.arguments_too_large`, `connection.asked_first`,
+ * `connection.call_limit`,
  * `connection.no_token`, `connection.nobody_answers`,
  * `connection.not_given`, `connection.person_only`,
  * `connection.request_reused` and
@@ -460,6 +461,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "chat.asked",
   "chat.no_turn",
   "connection.arguments_too_large",
+  "connection.asked_first",
   "connection.call_limit",
   "connection.no_token",
   "connection.nobody_answers",

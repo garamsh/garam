@@ -57,13 +57,16 @@ func (g *helper) exec(w http.ResponseWriter, r *http.Request) {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(req.Stdin), &stdout, &stderr
 	result := ExecResult{}
-	if err := cmd.Start(); err != nil {
+	if err := g.start(cmd); err != nil {
+		if errors.Is(err, errStopping) {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return
+		}
 		result.ExitCode = notFoundExit
 		result.Stderr = []byte(err.Error() + "\n")
 		writeJSON(w, result)
 		return
 	}
-	g.track(cmd)
 	err := cmd.Wait()
 	g.untrack(cmd)
 	result.ExitCode = exitCode(cmd, err)

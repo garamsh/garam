@@ -121,6 +121,7 @@ func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnsw
 		return a, nil
 	}
 	var set struct {
+		Total    int `json:"total_count"`
 		Statuses []struct {
 			Context string `json:"context"`
 			State   string `json:"state"`
@@ -130,6 +131,7 @@ func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnsw
 	if err := j.read(ctx, &set, of(j.pick.Repository, "commits", commit, "status"), params); err != nil {
 		return CIAnswer{}, err
 	}
+	j.hideMany(Cut, set.Total-len(set.Statuses))
 	for _, s := range set.Statuses {
 		a.Checks = append(a.Checks, Check{Name: s.Context, Status: "completed", Conclusion: s.State})
 		if s.State == "pending" {
@@ -148,7 +150,8 @@ func (j *judge) notes(ctx context.Context, q CheckQuery, home repository) (CIAns
 	}
 	id := strconv.FormatInt(q.Check, 10)
 	var check struct {
-		App struct {
+		HeadSHA string `json:"head_sha"`
+		App     struct {
 			Slug string `json:"slug"`
 			ID   int64  `json:"id"`
 		} `json:"app"`
@@ -171,6 +174,8 @@ func (j *judge) notes(ctx context.Context, q CheckQuery, home repository) (CIAns
 		why = j.printed(ctx, home, r)
 	case !slices.ContainsFunc(j.pick.Apps, func(app App) bool { return app.ID != 0 && app.ID == check.App.ID }):
 		why = ByApp
+	default:
+		why = j.headOfOurs(ctx, check.HeadSHA)
 	}
 	if why != "" {
 		return CIAnswer{Hidden: []Hidden{{Count: 1, Reason: why}}}, nil

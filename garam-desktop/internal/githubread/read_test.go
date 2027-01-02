@@ -142,7 +142,7 @@ func openAt(t *testing.T, now func() time.Time, apps ...string) (*github, github
 	t.Cleanup(server.Close)
 	s := githubread.NewService(sqlite.New(db), signedIn{},
 		func(_ context.Context, bot, _ string) (bool, error) { return bot == "mira", nil }, server.URL, now)
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...)}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...)}))
 	g.asked = nil
 	return g, s, server.URL
 }
@@ -403,7 +403,7 @@ func TestPick_KeepsTheNameAndNumberGitHubAnswers(t *testing.T) {
 		Repository: "O/R", ID: home, Apps: []githubread.App{{Slug: "dependabot", Bot: 10, ID: 1010}}, Workflows: []string{},
 	}}, picks)
 
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r"}))
 	picks, err = s.Picks(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Workflows: []string{}}}, picks)
@@ -472,4 +472,9 @@ func TestPullRequest_WhatGitHubCutShortIsNotTakenAsWhole(t *testing.T) {
 
 	assert.Empty(t, renamed.Item.Title)
 	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.Cut}}, cut.Hidden)
+}
+
+func pick(s githubread.Service, ctx context.Context, p githubread.Pick) error {
+	_, err := s.Pick(ctx, p)
+	return err
 }

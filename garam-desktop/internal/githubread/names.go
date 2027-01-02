@@ -158,6 +158,23 @@ func (j *judge) unname(ctx context.Context, home repository, names []judged) err
 	return nil
 }
 
+// headOfOurs answers why what an app wrote of commit may not be given,
+// or nothing where the commit is a branch's head. An app's notes repeat
+// the paths and lines of the code it read.
+func (j *judge) headOfOurs(ctx context.Context, commit string) Reason {
+	if !sha.MatchString(commit) {
+		return Untold
+	}
+	here, err := j.headHere(ctx, commit)
+	switch {
+	case err != nil:
+		return unread(err)
+	case !here:
+		return OfFork
+	}
+	return ""
+}
+
 // headHere says whether commit is the head of a branch of the
 // repository. A fork's commit is none.
 func (j *judge) headHere(ctx context.Context, commit string) (bool, error) {

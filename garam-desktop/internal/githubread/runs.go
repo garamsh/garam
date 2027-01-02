@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -404,8 +403,8 @@ func (j *judge) log(ctx context.Context, q RunQuery, r ran, why Reason) (CIAnswe
 	}
 	to := max(len(whole)-given, 0)
 	from := max(to-diffPage, 0)
-	for from > 0 && from < to && !utf8.RuneStart(whole[from]) {
-		from++
+	if from > 0 {
+		from = runeStart(whole, from, 1)
 	}
 	a := CIAnswer{Log: strings.ToValidUTF8(string(whole[from:to]), "�")}
 	switch {

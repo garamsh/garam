@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +28,7 @@ const (
 func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
 	t.Helper()
 	g, s := open(t, apps...)
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...), Workflows: []string{build}}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...), Workflows: []string{build}}))
 	run := object{
 		"id": 5, "name": "CI", "path": build, "event": "push", "status": "completed", "conclusion": "failure",
 		"head_branch": "feature", "head_sha": head, "run_attempt": 1,
@@ -142,6 +144,18 @@ func TestRuns_GivesALogOnlyWhereEveryConditionHolds(t *testing.T) {
 			r["event"] = "pull_request"
 			g.rest["/repos/O/R/commits/"+head+"/pulls"] = []object{}
 		}, githubread.Untold},
+		"only a pull request of another branch": {func(g *github, r object) {
+			r["event"], g.pull = "pull_request", pull("alice", "a title", home)
+			g.rest["/repos/O/R/commits/"+head+"/pulls"] = []object{{"number": 7, "head": object{
+				"ref": "other", "repo": object{"id": home},
+			}}}
+		}, githubread.Untold},
+		"a pull request whose body a stranger edited": {func(g *github, r object) {
+			r["event"], g.pull = "pull_request", pull("alice", "a title", home)
+			for k, v := range wrote("alice", "the body", "mallory") {
+				g.pull[k] = v
+			}
+		}, githubread.ByOthers},
 		"a merge group of no pull request": {
 			func(_ *github, r object) { r["event"] = "merge_group" }, githubread.Untold},
 	} {
@@ -346,7 +360,9 @@ func TestChecks_GivesNotesAsTheRunsLogIsGiven(t *testing.T) {
 func TestChecks_GivesAnotherAppsNotesOnlyWhereTheAppIsTrusted(t *testing.T) {
 	for trusted, want := range map[string]int{"linter": 1, "other": 0} {
 		g, s, _ := ci(t, trusted)
-		g.set(func() { g.rest["/repos/O/R/check-runs/9"] = object{"app": object{"slug": "linter", "id": 1006}} })
+		g.set(func() {
+			g.rest["/repos/O/R/check-runs/9"] = object{"head_sha": head, "app": object{"slug": "linter", "id": 1006}}
+		})
 
 		a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Check: 9})
 		require.NoError(t, err)
@@ -371,7 +387,9 @@ func TestPick_AllowsTheWorkflowsOnlyQuietEventsBegin(t *testing.T) {
 	g, s := open(t)
 	files := map[string]string{
 		"one":     "on: push",
-		"list":    "on: [push, pull_request, merge_group, schedule, workflow_dispatch]",
+		"list":    "on: [push, pull_request, merge_group, workflow_dispatch]",
+		"nightly": "on:\n  push:\n  schedule:\n    - cron: '0 0 * * *'\n",
+		"alias":   "name: &push x\non: [*push]",
 		"map":     "on:\n  push:\n    branches: [main]\n  workflow_call:\n",
 		"comment": "on:\n  issue_comment:\n  push:\n",
 		"target":  "on: [push, pull_request_target]",
@@ -387,9 +405,16 @@ func TestPick_AllowsTheWorkflowsOnlyQuietEventsBegin(t *testing.T) {
 			g.raw["/repos/O/R/contents/"+path] = file
 		}
 		g.rest = map[string]any{"/repos/O/R/actions/workflows": object{"workflows": all}}
+		all = append(all, object{"path": ".github/workflows/closed.yml"})
+		g.rest["/repos/O/R/actions/workflows"] = object{"total_count": 130, "workflows": all}
+		g.answers = map[string]http.HandlerFunc{
+			"/repos/O/R/contents/.github/workflows/closed.yml": status(http.StatusForbidden),
+		}
 	})
 
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
+	picked, err := s.Pick(t.Context(), githubread.Pick{Repository: "o/r"})
+	require.NoError(t, err)
+	assert.Equal(t, 130-len(all), picked.WorkflowsUnread)
 	picks, err := s.Picks(t.Context())
 	require.NoError(t, err)
 
@@ -397,7 +422,7 @@ func TestPick_AllowsTheWorkflowsOnlyQuietEventsBegin(t *testing.T) {
 		".github/workflows/list.yml", ".github/workflows/map.yml", ".github/workflows/one.yml",
 	}, picks[0].Workflows)
 
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Workflows: []string{}}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Workflows: []string{}}))
 	picks, err = s.Picks(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, picks[0].Workflows, "the owner's choice is kept")
@@ -446,4 +471,77 @@ func TestChecks_TakesNoNameFromWhatWasOnlyMergedOrNotPushed(t *testing.T) {
 		names = append(names, c.Name)
 	}
 	assert.Equal(t, []string{"", "of another app", "", "", ""}, names)
+}
+
+func TestChecks_GivesNoNoteOfAnAppOnACommitNotSurelyTheRepositorys(t *testing.T) {
+	for name, c := range map[string]struct {
+		commit string
+		heads  any
+		why    githubread.Reason
+	}{
+		"no branch's head":   {head, []object{}, githubread.OfFork},
+		"a commit not told":  {"", []object{{"name": "feature"}}, githubread.Untold},
+		"its heads not read": {head, nil, githubread.Unasked},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, s, _ := ci(t, "linter")
+			g.set(func() {
+				g.rest["/repos/O/R/check-runs/9"] = object{"head_sha": c.commit, "app": object{"slug": "linter", "id": 1006}}
+				g.rest["/repos/O/R/commits/"+head+"/branches-where-head"] = c.heads
+				if c.heads == nil {
+					delete(g.rest, "/repos/O/R/commits/"+head+"/branches-where-head")
+				}
+			})
+
+			a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Check: 9})
+			require.NoError(t, err)
+
+			assert.Empty(t, a.Notes)
+			assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: c.why}}, a.Hidden)
+		})
+	}
+}
+
+func TestChecks_SaysStatusesPastAPageWereCut(t *testing.T) {
+	g, s, _ := ci(t)
+	g.set(func() {
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{"total_count": 140, "statuses": []object{
+			{"context": "deploy", "state": "success"},
+		}}
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+	require.NoError(t, err)
+
+	assert.Contains(t, a.Hidden, githubread.Hidden{Count: 139, Reason: githubread.Cut})
+}
+
+func TestRuns_ALogMayTakeLongerThanAnAnswer(t *testing.T) {
+	g, s, _ := ci(t)
+	githubread.Hasten(s, 200*time.Millisecond)
+	g.set(func() {
+		g.answers = map[string]http.HandlerFunc{"/blob": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.(http.Flusher).Flush()
+			time.Sleep(500 * time.Millisecond)
+			_, _ = io.WriteString(w, "late")
+		}}
+	})
+
+	assert.Equal(t, "late", logOf(t, s).Log)
+}
+
+func TestRuns_ReadsOnThroughALogThatIsNoText(t *testing.T) {
+	g, s, _ := ci(t)
+	g.set(func() { g.raw["/blob"] = strings.Repeat("\x80", 130_000) })
+
+	after := ""
+	for pieces := 1; ; pieces++ {
+		require.LessOrEqual(t, pieces, 3)
+		a, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5, Job: 9, After: after})
+		require.NoError(t, err)
+		if after = a.Next; after == "" {
+			break
+		}
+	}
 }

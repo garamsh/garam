@@ -76,7 +76,11 @@
    - for a merge group, the pull request's branch is in the repository
      too, its title and body are so written, and what it was queued on
      is already in the branch it lands on;
-   - the owner allowed the workflow.
+   - the owner allowed the workflow. Until the owner chooses, those are
+     allowed that only these events begin, a scheduled one left out.
+
+   A trusted app's notes on a check are given only for the head of a
+   branch of the repository.
 4. **What was read so bears a narrow mark, "the writers of this
    repository".** It stays narrow through a wait, the start of a worker
    and the wake they bring. Words of another repository or any other

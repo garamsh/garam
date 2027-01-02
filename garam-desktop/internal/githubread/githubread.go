@@ -16,8 +16,15 @@ type Pick struct {
 	Apps []App
 	// Workflows is the paths of the workflows whose logs may be read.
 	// Nil, as the owner picks, takes those that only events of
-	// ADR-0506 decision 3 begin.
+	// ADR-0506 decision 3 begin, a scheduled one left out.
 	Workflows []string
+}
+
+// Picked is what a pick left out.
+type Picked struct {
+	// WorkflowsUnread counts the workflows past what a pick looks at,
+	// none of which is allowed.
+	WorkflowsUnread int
 }
 
 // App is an app the owner trusts. The owner names its slug; its numbers

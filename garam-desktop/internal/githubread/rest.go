@@ -8,14 +8,18 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
 // logLimit is the most bytes of a job's log that are read to reach its
-// end.
-const logLimit = 256 << 20
+// end, and logWait the longest that takes.
+const (
+	logLimit = 256 << 20
+	logWait  = 5 * time.Minute
+)
 
 // of is the path of part of repository.
 func of(repository string, part ...string) []string {
@@ -84,11 +88,16 @@ func (s session) logEnd(ctx context.Context, path []string) (end []byte, cut boo
 	if err != nil {
 		return nil, false, err
 	}
+	ctx, cancel := context.WithTimeout(ctx, logWait)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, file.String(), nil)
 	if err != nil {
 		return nil, false, errorx.Wrap(err, "ask for a log")
 	}
-	answer, err := s.client.Do(request)
+	// The client's own limit on a request counts the body too.
+	patient := *s.client
+	patient.Timeout = 0
+	answer, err := patient.Do(request)
 	if err != nil {
 		return nil, false, errLater
 	}

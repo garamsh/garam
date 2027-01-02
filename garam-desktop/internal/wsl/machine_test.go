@@ -40,6 +40,8 @@ type host struct {
 	ends chan struct{}
 	// ask keeps a poweroff from returning until it is closed.
 	ask chan struct{}
+	// during is called as the units are started.
+	during func()
 }
 
 func (h *host) note(what string) {
@@ -94,6 +96,9 @@ func (h *host) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 		return nil, nil
 	case strings.Contains(script, "garam-bot-daemon"):
 		h.note("units")
+		if h.during != nil {
+			h.during()
+		}
 		return nil, nil
 	case strings.Contains(script, "poweroff"):
 		h.note("poweroff")
@@ -184,7 +189,36 @@ func TestMachine_IsEndedWhereNothingHoldsItAnyMore(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("it is said to run still")
 	}
-	assert.Contains(t, h.done(), "terminate "+m.Name)
+	// The first ending is the one of what a holder before left running.
+	ends := slices.DeleteFunc(h.done(), func(what string) bool { return what != "terminate "+m.Name })
+	assert.Len(t, ends, 2, "what nothing holds is not ended")
+}
+
+func TestMachine_IsNotStartedWhereItWasLostWhileItsProgramsWereStarted(t *testing.T) {
+	m, h := machine(t)
+	h.during = func() {
+		eventually(t, h, "hold")
+		h.ends <- struct{}{}
+		<-m.Done()
+	}
+
+	require.Error(t, m.Start(t.Context()))
+
+	h.during = nil
+	require.NoError(t, m.Stop())
+	ends := slices.DeleteFunc(h.done(), func(what string) bool { return what != "terminate "+m.Name })
+	assert.Len(t, ends, 3, "what was started again is not ended")
+}
+
+func TestMachine_IsNotSaidToBeOffWhereWhatWasLeftRunningCouldNotBeEnded(t *testing.T) {
+	m, h := machine(t)
+	h.stays = true
+
+	require.Error(t, m.Start(t.Context()))
+	require.Error(t, m.Stop())
+
+	assert.True(t, runs(m))
+	assert.NotContains(t, h.done(), "hold")
 }
 
 func TestMachine_RunsStillWhereItCouldNotBeEnded(t *testing.T) {

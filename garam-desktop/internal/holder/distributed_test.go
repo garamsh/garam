@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 )
 
@@ -104,6 +105,8 @@ func (d *distributed) answers(t *testing.T) {
 
 func TestDistributed_MakesTheDistributionWhereThereIsNone(t *testing.T) {
 	d := distributedOf(t, func(string, *linux) {})
+	// A holder before left its mark.
+	require.NoError(t, os.WriteFile(d.OlderMark, nil, 0o600))
 
 	d.answers(t)
 
@@ -123,6 +126,18 @@ func TestDistributed_RunsTheNewestOfThoseMadeAndImportsNone(t *testing.T) {
 
 	assert.Empty(t, d.made.imported)
 	assert.Equal(t, []string{"linux-3 app beside "}, d.starts())
+}
+
+func TestDistributed_MakesNothingWhileAnotherHoldsTheLinux(t *testing.T) {
+	d := distributedOf(t, func(string, *linux) {})
+	release, err := d.Holder.Folder.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+
+	require.ErrorIs(t, d.Run(t.Context()), bridge.ErrRuns)
+
+	assert.Empty(t, d.made.imported)
+	assert.Empty(t, d.starts())
 }
 
 // One that cannot be read may hold the work.

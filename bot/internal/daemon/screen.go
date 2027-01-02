@@ -137,30 +137,98 @@ func (s *accessServer) ConfirmScreenTask(bot string) (bool, error) {
 }
 
 // screenSource is the Bot's declaration as the screen tools' source: what it declares on, now, and
-// the owner's confirmation of the task it works.
+// the owner's confirmation of the task it works. Its chats work the same targets, each by its own call
+// (screen.CallerOf), and one turn holds them at a time.
 type screenSource struct {
 	place    Service
 	bot, uid string
+	holder   *screenHolder
 	launcher ScreenLauncher
 	confirms *taskConfirms
 }
 
+// screenHolder is the turn that holds a Bot's screen. It is held in memory alone, so a daemon that starts
+// again finds the screen free.
+type screenHolder struct {
+	mu   sync.Mutex
+	turn screen.Turn
+}
+
+// caller is the Bot the call of ctx is from: the screen's own, or a chat of it.
+func (s screenSource) caller(ctx context.Context) (AccessBot, string, bool) {
+	who, ok := screen.CallerOf(ctx)
+	if !ok {
+		who = screen.Caller{Bot: s.bot, UID: s.uid}
+	}
+	bot, ok, err := s.place.AccessBot(who.Bot)
+	if err != nil || !ok || bot.UID != who.UID || who.Bot != s.bot && (bot.Shares == nil || bot.Shares.UID != s.uid) {
+		return AccessBot{}, "", false
+	}
+
+	return bot, who.Bot, true
+}
+
+// runs reports whether the task of turn is still in hand of the Bot name.
+func (s screenSource) runs(turn screen.Turn) bool {
+	bot, ok, err := s.place.AccessBot(turn.Bot)
+
+	return err != nil || ok && bot.UID == turn.UID && taskOf(bot) == turn.Task
+}
+
+// Take has the turn of the call hold the screen, unless another Bot's turn holds it (screen.Shared).
+func (s screenSource) Take(ctx context.Context, inHand bool) (screen.Turn, func(), bool) {
+	bot, name, ok := s.caller(ctx)
+	if !ok || taskOf(bot) == "" {
+		return screen.Turn{}, nil, false
+	}
+	turn := screen.Turn{Bot: name, UID: bot.UID, Task: taskOf(bot)}
+	s.holder.mu.Lock()
+	defer s.holder.mu.Unlock()
+	held := s.holder.turn
+	// A Bot has one task at a time, so its own earlier turn is over.
+	if held != (screen.Turn{}) && held.UID != turn.UID && (inHand || s.runs(held)) {
+		return screen.Turn{}, nil, false
+	}
+	s.holder.turn = turn
+
+	return turn, func() {
+		s.holder.mu.Lock()
+		defer s.holder.mu.Unlock()
+		if held != turn && s.holder.turn == turn {
+			s.holder.turn = screen.Turn{}
+		}
+	}, true
+}
+
+// Over reports whether turn has ended (screen.Shared).
+func (s screenSource) Over(turn screen.Turn) bool { return !s.runs(turn) }
+
+// held reports whether a turn that runs holds the screen.
+func (s screenSource) held() bool {
+	s.holder.mu.Lock()
+	defer s.holder.mu.Unlock()
+
+	return s.holder.turn != (screen.Turn{}) && s.runs(s.holder.turn)
+}
+
 // permitted reports whether the Bot's tool-call decision allows its connector: the declaration's
 // forbid list does not name it, and the declaration is still the one the socket was made for.
-func (s screenSource) permitted(connector string) bool {
-	bot, ok, err := s.place.AccessBot(s.bot)
-	if err != nil || !ok || bot.UID != s.uid {
+func (s screenSource) permitted(ctx context.Context, connector string) bool {
+	own, ok, err := s.place.AccessBot(s.bot)
+	if err != nil || !ok || own.UID != s.uid || slices.Contains(own.Forbidden, connector) {
 		return false
 	}
-	return !slices.Contains(bot.Forbidden, connector)
+	bot, _, ok := s.caller(ctx)
+
+	return ok && !slices.Contains(bot.Forbidden, connector)
 }
 
 // Confirmed reports whether the owner confirmed the task the Bot now works for its use of the
 // screen (garam ADR 0366): by SCREEN-10, or by the owner having given the task's own message at this
 // computer (MSG-19).
-func (s screenSource) Confirmed(context.Context) bool {
-	bot, ok, err := s.place.AccessBot(s.bot)
-	if err != nil || !ok || bot.UID != s.uid {
+func (s screenSource) Confirmed(ctx context.Context) bool {
+	bot, _, ok := s.caller(ctx)
+	if !ok {
 		return false
 	}
 	// A confirmation made ahead is for this task and is taken, whether or not its message confirms it too.
@@ -188,7 +256,7 @@ func (s screenSource) Grant(task string) { s.confirms.confirm(s.uid, task) }
 // Idle reports whether the Bot has no task in hand.
 func (s screenSource) Idle(context.Context) bool {
 	bot, ok, err := s.place.AccessBot(s.bot)
-	return err == nil && ok && bot.UID == s.uid && bot.Resting
+	return err == nil && ok && bot.UID == s.uid && bot.Resting && !s.held()
 }
 
 func (s screenSource) current() ([]declaration.ScreenTarget, bool) {
@@ -269,8 +337,8 @@ func (h *ScreenHub) manager(place Service, bot, uid string) *screen.Manager {
 		e.stop()
 		delete(h.entries, bot)
 	}
-	src := screenSource{place: place, bot: bot, uid: uid, launcher: h.launcher, confirms: h.confirms}
-	m := screen.NewManager(src, func(_ context.Context, connector string) bool { return src.permitted(connector) }).Log(h.log)
+	src := screenSource{place: place, bot: bot, uid: uid, launcher: h.launcher, confirms: h.confirms, holder: &screenHolder{}}
+	m := screen.NewManager(src, src.permitted).Log(h.log)
 	ctx, stop := context.WithCancel(context.Background())
 	if h.closed {
 		stop()
@@ -278,6 +346,15 @@ func (h *ScreenHub) manager(place Service, bot, uid string) *screen.Manager {
 	go m.Run(ctx, h.round)
 	h.entries[bot] = &hubEntry{uid: uid, manager: m, stop: stop}
 	return m
+}
+
+// screenHome is the Bot whose manager the Bot name works: its own, or for a chat the Bot's it works for.
+func screenHome(name string, bot AccessBot) (string, string) {
+	if bot.Shares != nil {
+		return bot.Shares.Name, bot.Shares.UID
+	}
+
+	return name, bot.UID
 }
 
 // drop ends the Bot's manager, and the browsers it runs.
@@ -332,7 +409,8 @@ func (h *ScreenHub) resume(ctx context.Context, place Service, running RunningSc
 // confirm is the owner's confirmation of the screen's use for the Bot's task in hand, or for its next.
 func (h *ScreenHub) confirm(place Service, name string, bot AccessBot) {
 	h.confirms.confirm(bot.UID, taskOf(bot))
-	h.manager(place, name, bot.UID).Note(context.Background())
+	of, uid := screenHome(name, bot)
+	h.manager(place, of, uid).Note(context.Background())
 }
 
 // Close ends every manager. A browser that runs in a runner of its own runs on for the next daemon.
@@ -351,7 +429,16 @@ func (h *ScreenHub) Close() {
 // the workspace may reach (SOCK-1): the socket is the Bot's own, as its directory is. A target is
 // started at its first call, and a round closes the one the declaration no longer keeps on.
 func (t *toolSockets) listenScreen(set *socketSet, place Service) (*toolServer, error) {
-	screens := t.screens.manager(place, set.bot, set.uid).Handler()
+	// The manager is found at each call: a chat's is its Bot's, which may end while the chat's socket stays.
+	screens := func(w http.ResponseWriter, r *http.Request) {
+		bot, ok, err := place.AccessBot(set.bot)
+		if err != nil || !ok || bot.UID != set.uid {
+			http.Error(w, "the place does not hold the bot", http.StatusNotFound)
+			return
+		}
+		of, uid := screenHome(set.bot, bot)
+		t.screens.manager(place, of, uid).HandlerFor(screen.Caller{Bot: set.bot, UID: set.uid}).ServeHTTP(w, r)
+	}
 	// An admitted call waits for its task as the controller-mode tools' do (controllerSink.AwaitTask).
 	knowing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := place.AwaitTask(r.Context(), set.bot); err != nil {
@@ -359,7 +446,7 @@ func (t *toolSockets) listenScreen(set *socketSet, place Service) (*toolServer, 
 			http.Error(w, err.Error(), http.StatusTooManyRequests)
 			return
 		}
-		screens.ServeHTTP(w, r)
+		screens(w, r)
 	})
 
 	return listenOn(filepath.Join(set.dir, ScreenEntry), knowing, screenMode(t.screenPeers), screenAllowed(t.screenPeers))

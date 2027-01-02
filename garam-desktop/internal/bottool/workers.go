@@ -454,11 +454,11 @@ func (s *service) leadTurn(ctx context.Context, c Call) (markedTurn, error) {
 	case !stands.IsolationKnown:
 		t.Beginner, t.Refused = worker.Beginner{}, "how your isolation stands in this task is not known."
 	}
-	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	said, err := s.messages.TurnSaid(ctx, c.Bot, c.Task)
 	if err != nil {
 		return t, errorx.Wrap(err, "read the marks of this turn")
 	}
-	t.Marks = stands.Marks | marks
+	t.Marks, t.Writers = stands.Marks|said.Marks, said.Writers
 	return t, mayUse(t, nil, actSee)
 }
 

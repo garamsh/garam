@@ -22,6 +22,9 @@ import (
 type Writes interface {
 	// Connector answers the GitHub connector bot may call now.
 	Connector(ctx context.Context, bot string) (string, error)
+	// Identify answers GitHub's number of the repository the owner
+	// picked by that name, for a bot given the connector.
+	Identify(ctx context.Context, bot, repository string) (int64, error)
 	// WritePull makes a pull request, or changes the one of w.Number.
 	WritePull(ctx context.Context, bot string, w PullWrite) (Written, error)
 	// WriteIssue makes an issue, or changes the one of w.Number.
@@ -424,4 +427,13 @@ func (s *service) ControlRun(ctx context.Context, bot string, c RunControl) (Wri
 		return Written{}, err
 	}
 	return Written{URL: "https://github.com/" + j.pick.Repository + "/actions/runs/" + run}, nil
+}
+
+// Identify implements Writes.
+func (s *service) Identify(ctx context.Context, bot, repository string) (int64, error) {
+	j, err := s.open(ctx, bot, repository)
+	if err != nil {
+		return 0, err
+	}
+	return j.pick.ID, nil
 }

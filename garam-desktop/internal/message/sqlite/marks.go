@@ -11,7 +11,9 @@ import (
 
 // MarkTurn implements message.Repository.
 func (r *Repository) MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error {
-	marked, err := r.changed(ctx, "UPDATE tasks SET marks = marks | ?3 WHERE bot = ?1 AND message = ?2", bot, task, marks)
+	marked, err := r.changed(ctx, // A mark of outside words put on a turn so is not narrow.
+		"UPDATE tasks SET writers = CASE WHEN ?3 & ?4 THEN 0 ELSE writers END, marks = marks | ?3 "+
+			"WHERE bot = ?1 AND message = ?2", bot, task, marks, message.MarkOutside)
 	if err != nil {
 		return errorx.Wrap(err, "mark the turn")
 	}
@@ -19,6 +21,36 @@ func (r *Repository) MarkTurn(ctx context.Context, bot, task string, marks messa
 		return message.ErrNoTask
 	}
 	return nil
+}
+
+// MarkWriters implements message.Repository.
+func (r *Repository) MarkWriters(ctx context.Context, bot, task string, repository int64) error {
+	// The values set are read from the row as it was.
+	marked, err := r.changed(ctx,
+		"UPDATE tasks SET writers = CASE WHEN marks & ?4 = 0 OR writers = ?3 THEN ?3 ELSE 0 END, "+
+			"marks = marks | ?4 WHERE bot = ?1 AND message = ?2", bot, task, repository, message.MarkOutside)
+	if err != nil {
+		return errorx.Wrap(err, "mark the turn")
+	}
+	if !marked {
+		return message.ErrNoTask
+	}
+	return nil
+}
+
+// TurnSaid implements message.Repository.
+func (r *Repository) TurnSaid(ctx context.Context, bot, task string) (message.Said, error) {
+	var began, took message.Said
+	err := r.db.QueryRowContext(ctx,
+		"SELECT "+messageMarks+", m.writers, t.marks, t.writers FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE t.bot = ?1 AND t.message = ?2", bot, task).Scan(&began.Marks, &began.Writers, &took.Marks, &took.Writers)
+	if errors.Is(err, sql.ErrNoRows) {
+		return message.Said{}, message.ErrNoTask
+	}
+	if err != nil {
+		return message.Said{}, errorx.Wrap(err, "read the turn's marks")
+	}
+	return began.And(took), nil
 }
 
 // TurnMarks implements message.Repository.

@@ -228,6 +228,9 @@ type Worker struct {
 	// Marks are its marks of outside words (decision 17). They are only
 	// ever added to.
 	Marks message.Marks
+	// Writers narrows the mark of outside words among Marks, as
+	// message.Said says.
+	Writers int64
 
 	// What follows is as the worker started and is never changed.
 

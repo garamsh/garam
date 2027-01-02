@@ -169,6 +169,9 @@ type Origin struct {
 	Chain string `json:"chain"`
 	Depth int    `json:"depth"`
 	Marks Marks  `json:"marks"`
+	// Writers narrows the mark of outside words among Marks. Only a wait
+	// keeps it.
+	Writers int64 `json:"-"`
 }
 
 // WithWaking has a message between bots wake its recipient. may says
@@ -557,9 +560,16 @@ func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
 // hold it back.
 func (s *service) mayWake(ctx context.Context, e WakeEvent, stands isolationAnswer) (Message, bool, error) {
 	m, known, err := s.happened(ctx, e)
-	// Only the owner's press starts what is marked (ADR-0451 decision 15).
-	if err != nil || !known || m.Marks.Outside() && !e.Pressed {
+	if err != nil || !known {
 		return m, false, err
+	}
+	// Only the owner's press starts what is marked (ADR-0451 decision
+	// 15), a wait with a narrow mark of a bot with a sandbox aside.
+	if m.Marks.Outside() && !e.Pressed {
+		narrow, err := s.narrow(ctx, e.Bot, Said{m.Marks, m.Writers})
+		if err != nil || !narrow || e.Due.IsZero() {
+			return m, false, err
+		}
 	}
 	// A bot with no sandbox is given nothing that began away from this PC
 	// (ADR-0457 decision 22), and a wake that carried it would hold back
@@ -632,7 +642,9 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent, stands isolationAnsw
 // its origin with what the task's page is marked.
 func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, error) {
 	if !e.Due.IsZero() {
-		return Message{Chain: e.Origin.Chain, Depth: e.Origin.Depth, Marks: e.Origin.Marks}, true, nil
+		return Message{
+			Chain: e.Origin.Chain, Depth: e.Origin.Depth, Marks: e.Origin.Marks, Writers: e.Origin.Writers,
+		}, true, nil
 	}
 	if e.Task {
 		marks, err := s.repository.ItemsMarked(ctx, []string{e.Ref})
@@ -649,13 +661,13 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
-	var marks Marks
+	var said Said
 	var senders []string
 	var ids []int64
 	var ended []string
 	tasks, owners := 0, 0
 	for _, a := range named {
-		marks |= a.message.Marks
+		said = said.And(Said{a.message.Marks, a.message.Writers})
 		ids = append(ids, a.event.ID)
 		switch {
 		case !a.event.Due.IsZero():
@@ -681,7 +693,8 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	// What the owner pressed has a turn to itself, and is their start.
-	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
+	m.ByItself, m.Wake = !named[0].event.Pressed, true
+	m.Marks, m.Writers = said.Marks, said.Writers
 	m.Beginner = oneBeginner(named)
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: s.shownNames(ctx, senders, names)}
 	// The hour's limit counts the senders a wake names, and a wake of

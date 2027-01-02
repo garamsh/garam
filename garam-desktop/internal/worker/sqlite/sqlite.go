@@ -24,7 +24,7 @@ const (
 	// asStarted are the columns a new worker is kept with, and columns
 	// those it is read by.
 	asStarted = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
-		"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
+		"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes, writers"
 	columns = asStarted + ", kept_unknown, files_seen_at, removing, idle_from, dismissal_untold"
 )
 
@@ -95,7 +95,7 @@ func scanWorker(s scanner) (worker.Worker, error) {
 	)
 	err := s.Scan(&w.ID, &w.Bot, &w.Chat, &w.SideBot, &w.Name, &w.Work, &w.Model, &w.State, &w.Why, &until, &since, &w.Marks,
 		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &kept,
-		&w.Unread, &seen, &w.Removing, &idle, &w.Untold)
+		&w.Writers, &w.Unread, &seen, &w.Removing, &idle, &w.Untold)
 	if err != nil {
 		return worker.Worker{}, err
 	}
@@ -151,9 +151,10 @@ func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.T
 		if taken {
 			return worker.ErrNameTaken
 		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+asStarted+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)",
 			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
-			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created))
+			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created),
+			w.Writers)
 		if err != nil {
 			return err
 		}
@@ -293,7 +294,11 @@ func one(ctx context.Context, q queryer, missing error, query string, args ...an
 
 // Mark implements worker.Repository.
 func (r *Repository) Mark(ctx context.Context, id string, marks message.Marks) error {
-	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE workers SET marks = marks | ? WHERE id = ?", marks, id); err != nil {
+	if err := one(ctx, r.db, worker.ErrUnknown, 
+		// A mark of outside words a worker is given after it started is not
+		// narrow.
+		"UPDATE workers SET writers = CASE WHEN ?1 & ?3 THEN 0 ELSE writers END, marks = marks | ?1 WHERE id = ?2",
+		marks, id, message.MarkOutside); err != nil {
 		return errorx.Wrap(err, "mark a worker")
 	}
 	return nil

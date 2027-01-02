@@ -93,7 +93,12 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		isolation, unread = running.Under, nil
 	}
 	// A wait that could wake nobody is refused and not kept.
-	if running.Sends().Outside() {
+	said := running.Said()
+	narrow, err := s.narrow(ctx, bot, said)
+	if err != nil {
+		return Wait{}, err
+	}
+	if said.Marks.Outside() && !narrow {
 		return Wait{}, errorx.New(errorx.KindPermissionDenied,
 			"a turn that read outside content cannot make a wait")
 	}
@@ -147,7 +152,10 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
 		Note: w.Note, Made: w.Made, Isolation: w.Isolation, Beginner: running.Message.beginner(),
 		// The turn's marks go on to the wake it asked for (decision 13).
-		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
+		Origin: Origin{
+			Chain: running.Message.Chain, Depth: running.Message.Depth + 1,
+			Marks: said.Marks, Writers: said.Writers,
+		},
 	})
 }
 

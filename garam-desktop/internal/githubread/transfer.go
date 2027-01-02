@@ -43,6 +43,8 @@ type Push struct {
 	Repository, Folder string
 	Branch, Commit     string
 	Replaces           string
+	// OwnOnly refuses a branch that is there and is not the bot's own.
+	OwnOnly bool
 }
 
 // Pushed is where a pushed branch is now.
@@ -62,6 +64,8 @@ var (
 	errDefaultPush = errorx.New(errorx.KindPermissionDenied, "nothing is pushed to the default branch")
 	errForce       = errorx.New(errorx.KindPermissionDenied,
 		"a forced push goes only to a branch that you made by push_branch and that is still where you left it")
+	errOthersBranch = errorx.New(errorx.KindPermissionDenied,
+		"this turn pushes only to a new branch, or one you made by push_branch that nobody else moved")
 	errProtected = errorx.New(errorx.KindPermissionDenied, "a protected branch is not pushed to by force")
 	errNoDaemon  = errorx.New(errorx.KindUnavailable, "this computer cannot fetch or push")
 )
@@ -142,6 +146,9 @@ func (s *service) Push(ctx context.Context, bot string, p Push) (Pushed, error) 
 		return Pushed{}, err
 	}
 	mine := own != "" && own == head
+	if p.OwnOnly && head != "" && !mine {
+		return Pushed{}, errOthersBranch
+	}
 	if p.Replaces != "" {
 		if !mine || p.Replaces != head {
 			return Pushed{}, errForce

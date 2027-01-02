@@ -32,6 +32,8 @@ type Draft struct {
 	StartedBy string
 	Beginner  Beginner
 	Marks     message.Marks
+	// Writers narrows the mark of outside words among Marks.
+	Writers   int64
 	Isolation string
 	Given     []Item
 	// Clones are the repositories of the lead's to copy, by folder,
@@ -162,7 +164,7 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	now := s.now()
 	w := Worker{
 		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
-		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, Given: d.Given, Created: now,
+		Marks: d.Marks, Writers: d.Writers, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, Given: d.Given, Created: now,
 		Clones: d.Clones,
 	}
 	// A bot at a limit has nothing made for it.

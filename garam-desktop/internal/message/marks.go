@@ -14,6 +14,22 @@ func (s *service) MarkTurn(ctx context.Context, bot, task string, marks Marks) e
 	return s.repository.MarkTurn(ctx, bot, task, marks)
 }
 
+// MarkWriters implements Service.
+func (s *service) MarkWriters(ctx context.Context, bot, task string, repository int64) error {
+	// A narrow mark is one of outside words to garam too.
+	if s.runs != nil {
+		if err := s.runs.Outside(ctx, bot, task); err != nil {
+			return err
+		}
+	}
+	return s.repository.MarkWriters(ctx, bot, task, repository)
+}
+
+// TurnSaid implements Service.
+func (s *service) TurnSaid(ctx context.Context, bot, task string) (Said, error) {
+	return s.repository.TurnSaid(ctx, bot, task)
+}
+
 // TurnMarked implements Service.
 func (s *service) TurnMarked(ctx context.Context, bot, task string) (Marks, error) {
 	return s.repository.TurnMarks(ctx, bot, task)

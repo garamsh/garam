@@ -166,6 +166,27 @@ func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks, f
 	return s.gave(ctx, c, marks)
 }
 
+// tookWriters is tookMarked of what the writers of the picked repository
+// of GitHub's number wrote, which a wake is given too.
+func (s *service) tookWriters(ctx context.Context, c Call, repository int64) error {
+	if open, err := s.open(ctx, c); err != nil {
+		return err
+	} else if open {
+		return errWaiting
+	}
+	given, err := s.messages.GivenWork(ctx, c.Bot, c.Task)
+	if err != nil {
+		return err
+	}
+	if given {
+		return errGiven
+	}
+	if err := s.messages.MarkWriters(ctx, c.Bot, c.Task, repository); err != nil {
+		return fmt.Errorf("mark the turn: %w", err)
+	}
+	return nil
+}
+
 // echoed is took for what a write of c's was answered with.
 func (s *service) echoed(ctx context.Context, c Call, outside bool, items ...string) error {
 	marks, err := s.marksOf(ctx, outside, items)

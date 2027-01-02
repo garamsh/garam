@@ -95,7 +95,7 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation, beginner_kind, beginner, worker"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation, beginner_kind, beginner, worker, writers"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
@@ -103,7 +103,7 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
 		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet, &e.Isolation,
-		&e.Beginner.Kind, &e.Beginner.ID, &e.Worker)
+		&e.Beginner.Kind, &e.Beginner.ID, &e.Worker, &e.Origin.Writers)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -134,10 +134,11 @@ func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.Wake
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation, beginner_kind, beginner) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation, beginner_kind, beginner, writers) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
-		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation, e.Beginner.Kind, e.Beginner.ID); err != nil {
+		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation, e.Beginner.Kind, e.Beginner.ID,
+		e.Origin.Writers); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
 	return nil

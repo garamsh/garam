@@ -47,6 +47,7 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenChat,
     required this.onOpenSend,
     this.onLink,
+    this.linkPrompt,
     required this.onOpenSettings,
     this.tasks = const [],
     this.tasksUnread = false,
@@ -97,6 +98,10 @@ class HomeScreen extends StatelessWidget {
 
   /// Null where this build links no PC.
   final VoidCallback? onLink;
+
+  /// The way to link a PC, shown where there is none. Null where this
+  /// build links no PC, which is then only said.
+  final Widget? linkPrompt;
   final VoidCallback onOpenSettings;
 
   /// The tasks in the person's turn; null until they are read.
@@ -181,14 +186,19 @@ class HomeScreen extends StatelessWidget {
             ]),
             null => const SizedBox.shrink(),
             // The tasks and the Inbox are garam's and need no PC.
-            NoHomeHost() when _nothing(sections) => Notice(words.noHost),
+            NoHomeHost() when _nothing(sections) => switch (linkPrompt) {
+              final prompt? => Center(
+                child: SingleChildScrollView(child: prompt),
+              ),
+              null => Notice(words.noHost),
+            },
             OtherListHome() when _nothing(sections) => Align(
               alignment: Alignment.topCenter,
               child: ListDiffers(onRelink: onLink),
             ),
             NoHomeHost() => _list(context, [
               ..._turn(context, sections, const []),
-              () => _Aside(words.noHost),
+              () => linkPrompt ?? _Aside(words.noHost),
               ..._news(context, sections),
             ]),
             OtherListHome() => _list(context, [

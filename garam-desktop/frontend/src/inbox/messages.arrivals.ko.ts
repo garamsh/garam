@@ -1,7 +1,7 @@
 import type { arrivalsEn } from "./messages.arrivals.en";
 
 export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
-  "arrivals.title": "받은 편지함",
+  "arrivals.title": "인박스",
   "arrivals.box.unread": "읽지 않음",
   "arrivals.box.earlier": "이전",
   "arrivals.box.empty": "아직 온 메일이 없습니다",
@@ -33,8 +33,8 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.empty": "받은 것이 없습니다",
   "arrivals.opened": "열린 항목",
   "arrivals.choose": "읽을 줄을 고르세요",
-  "arrivals.loading": "받은 편지함을 읽는 중",
-  "arrivals.failed": "받은 편지함을 읽지 못했습니다",
+  "arrivals.loading": "인박스를 읽는 중",
+  "arrivals.failed": "인박스를 읽지 못했습니다",
   "arrivals.retry": "다시 시도",
   "arrivals.more": "더 보기",
   "arrivals.orgFilter": "조직",
@@ -100,7 +100,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.doc.loading": "문서를 읽는 중",
   "arrivals.menu.more": "더 보기",
   "arrivals.menu.done": "완료로 옮기기",
-  "arrivals.menu.undone": "다시 받은 편지함으로",
+  "arrivals.menu.undone": "다시 인박스로",
   "arrivals.menu.tomorrow": "내일 다시 보기",
   "arrivals.menu.nextWeek": "다음 주에 다시 보기",
   "arrivals.menu.now": "지금 다시 보기",

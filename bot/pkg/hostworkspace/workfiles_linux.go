@@ -543,6 +543,16 @@ func refused(r guest.Refusal) error {
 		return fmt.Errorf("%w: no name of a branch", v1alpha1.ErrInvalid)
 	case guest.RefusedBadObject:
 		return ErrBadObject
+	case guest.RefusedGitHubRefused:
+		return ErrGitHubRefused
+	case guest.RefusedGitHubNotFound:
+		return ErrGitHubNotFound
+	case guest.RefusedGitHubUnreachable:
+		return ErrGitHubUnreachable
+	case guest.RefusedGitHubDefaultBranch:
+		return ErrGitHubDefaultBranch
+	case guest.RefusedGitHubPushRejected:
+		return ErrGitHubPushRejected
 	default:
 		return fmt.Errorf("the copy was refused: %s", r)
 	}

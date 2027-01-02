@@ -144,6 +144,26 @@ func (c *copies) begin(ctx context.Context, worker v1alpha1.Name, from *copies, 
 	return ctx, done, nil
 }
 
+// alone holds the folder of name against every copy and its removal. The context ends when it is to
+// be removed.
+func (c *copies) alone(ctx context.Context, name v1alpha1.Name) (context.Context, func(), error) {
+	l := c.of(name)
+	l.Lock()
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(l.removed, cancel)
+	done := func() {
+		stop()
+		cancel()
+		l.Unlock()
+	}
+	if l.removed.Err() != nil {
+		done()
+		return nil, nil, v1alpha1.ErrNotFound
+	}
+
+	return ctx, done, nil
+}
+
 // remove cancels the copies of name and waits for them to end. The caller
 // removes the folder and then calls what remove answers.
 func (c *copies) remove(name v1alpha1.Name) func() {

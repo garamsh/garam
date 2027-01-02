@@ -1,6 +1,6 @@
 # ADR 0514: A signed-in phone can ask one of the owner's PCs to show its approval code
 
-> Status: proposed; supersedes in part
+> Status: accepted, not built; supersedes in part
 > [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 > §1: the first sentence of decision 8, and the last sentence but two of
 > decision 11 in the one case of decision 5 below
@@ -33,7 +33,11 @@ it is on.
 3. **Who may ask and be asked.** A session of the same account that has
    claimed no listed device, from the apps. It asks one PC. Garam sends
    the request once on the stream that PC holds and keeps no copy of it:
-   a PC that holds none is answered as off, and nothing waits for it.
+   a PC that holds none is answered as off, and nothing waits for it. The
+   PC answers shortly, to the asking session alone: the window is open,
+   the screen is locked, or it takes no request, because its switch is off
+   or its hour is used up. With no answer in a few seconds the phone shows
+   the PC as off.
 4. **Only the asker answers.** The approval a PC begins for a request is
    bound at garam to the session that asked, and garam takes the other
    side's parts from that session alone. This only refuses. Against a
@@ -49,8 +53,11 @@ it is on.
    kind and takes the system's identity check. There is no "always
    allow", and every device still tells of a new one.
 7. **The window.** The asking device's name, one line ("Scan it with your
-   own phone. Do not send a picture of it to anyone."), closed after 2
-   minutes or by its button. It covers no work and takes no cursor from
+   own phone. Do not send a picture of it to anyone."), closed by its
+   button or 2 minutes after the code showed, which leaves out the time
+   the identity check to turn remote use on took. There is one window at
+   a time, and a request that comes while it is open is refused: a window
+   that changed would put another device's code before the person. It covers no work and takes no cursor from
    what is being written. None opens while the screen is locked. A code
    on a shared screen can be read by who watches, which decision 6
    stands against.
@@ -66,9 +73,15 @@ it is on.
     is on, the app holds one stream for requests alone. It tells garam
     the PC's name and that it is on, and nothing of any bot or chat: no
     name, count or state. A request opens a window that asks the person
-    to turn remote use on, with the system's password, and then shows the
+    to turn remote use on, with the system's identity check, and then shows the
     code. The PC makes its keys and its list only then. A PC with remote
     use on takes requests on the stream it already holds.
+    - The stream closes at once at sign-out, as the switch is turned off,
+      as garam stops offering the account remote use, and as remote use is
+      turned on, when the device's stream takes over.
+    - All that comes on it but a request is dropped. The asking device's
+      name is outside words: it is cut to a length, and line breaks and
+      characters that turn the direction of text are taken out.
 11. **Where the account has a list and the PC is not in it,** the PC
     approves nothing and shows no code. The phone says to add it from a
     device in the list.

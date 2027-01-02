@@ -39,7 +39,7 @@ format names no browser.
   made on a PC proves less.
 - **A signed-in phone is to ask a PC to show its code**
   ([ADR-0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md),
-  proposed, not built). The request opens a window there and does
+  not built). The request opens a window there and does
   nothing else; the approval is the one above.
 - **A receiving key is vouched for by its device's signature** and
   changes weekly. A phone's is X25519, for suite 1; a host has a

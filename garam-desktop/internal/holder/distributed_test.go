@@ -205,3 +205,17 @@ func TestDistributed_StartsNothingWhereTheDiskIsAlmostFull(t *testing.T) {
 	assert.Empty(t, d.starts())
 	assert.Empty(t, d.made.imported)
 }
+
+// Another that runs the Linux is no fault of the app's programs.
+func TestDistributed_TriesNoOtherProgramsWhereAnotherRunsTheLinux(t *testing.T) {
+	d := distributedOf(t, func(string, *linux) {})
+	d.of.older = true
+	require.NoError(t, os.WriteFile(d.Holder.Work, nil, 0o600))
+	off, err := d.Holder.Folder.Runs(t.Context(), d.Holder.Work)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, off()) }()
+
+	require.ErrorIs(t, d.Run(t.Context()), bridge.ErrRuns)
+
+	assert.Len(t, d.starts(), 1)
+}

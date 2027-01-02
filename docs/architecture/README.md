@@ -3633,9 +3633,3 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
-- [0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)
-  — a task has up to five helpers beside its assignee, who comment, write
-  progress and ask and never finish it, each bot in a turn of its own;
-  a page's readers see the line of a task made in it; and every
-  organization has Cowork with no switch; supersedes 0475 in part;
-  accepted, not built

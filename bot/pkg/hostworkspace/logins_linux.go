@@ -610,7 +610,7 @@ func (p *Provider) engineSandbox(c EngineCommand, account AccountLogin, dir, scr
 	if e := p.engine(spec); e != nil && len(e.Command) > 0 {
 		program = e.Command
 	}
-	if c.Harness == CodexHarness && (p.engine(spec) == nil || len(p.engine(spec).Command) == 0) {
+	if c.Harness == CodexHarness && p.cfg.Fetched == nil && (p.engine(spec) == nil || len(p.engine(spec).Command) == 0) {
 		if file := p.outOfView("codex", false); file != "" {
 			s.binds = append(s.binds, "--ro-bind", file, file)
 			program = []string{file}
@@ -624,6 +624,14 @@ func (p *Provider) engineSandbox(c EngineCommand, account AccountLogin, dir, scr
 		if own := s.environment()[claudeCommandVariable]; own != "" {
 			program = []string{own}
 		}
+	}
+	// The fetched programs are the only ones a place that fetches engines runs.
+	fetched, err := p.fetchedMount(&s, c.Harness)
+	if err != nil {
+		return sandboxSpec{}, err
+	}
+	if file := fetched[c.Harness]; file != "" {
+		program = []string{file}
 	}
 	if c.Adapter {
 		program = p.entrypoint(spec)

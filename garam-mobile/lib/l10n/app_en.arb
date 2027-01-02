@@ -1064,5 +1064,53 @@
   "messageTooLong": "This message is too long. Send it in parts.",
   "messageFailed": "Couldn’t send. Try again.",
   "messageUnread": "Could not read the messages.",
-  "messageGone": "This message cannot be opened."
+  "messageGone": "This message cannot be opened.",
+  "chatsCount": "{count} chats",
+  "@chatsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newChat": "New chat",
+  "archivedChats": "Archived chats",
+  "archivedCount": "Archived chats: {count}",
+  "@archivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameChat": "Rename",
+  "archiveChat": "Archive",
+  "unarchiveChat": "Unarchive",
+  "deleteChat": "Delete",
+  "chatWorking": "Working",
+  "chatYours": "Waiting for your answer",
+  "stopBot": "Stop",
+  "stopAsk": "Stop {name}?",
+  "@stopAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopMeans": "The workers {name} started stop too.\nThe files they made stay.",
+  "@stopMeans": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopKeep": "Keep going"
 }

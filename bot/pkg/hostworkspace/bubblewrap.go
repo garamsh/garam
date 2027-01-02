@@ -125,6 +125,8 @@ type sandboxSpec struct {
 	writable []string
 	// argv is the command the stage runs.
 	argv []string
+	// programs are the host files of the fetched programs it is given (Config.Fetched).
+	programs map[string]string
 	// shell shows the helper at guest.ShellPath too, where it moves each
 	// command to a group of its own, and as guest.BigName.
 	shell bool

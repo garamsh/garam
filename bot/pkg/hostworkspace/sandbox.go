@@ -105,7 +105,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.cfg.Env, gitName(spec), spec.Env},
+		env:       []map[string]string{p.cfg.Env, gitName(spec), worker(spec), spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -150,6 +150,9 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		s.err = err
 	}
 	if err := p.claudeCommand(&s, spec); err != nil {
+		s.err = err
+	}
+	if _, err := p.fetchedMount(&s, harnessOf(spec)); err != nil {
 		s.err = err
 	}
 	p.opencodeCommand(&s, spec)
@@ -198,6 +201,10 @@ const claudeCommandVariable = "CLAUDE_COMMAND"
 // of it. The adapters spell it for themselves.
 const GitNameVariable = "GARAM_BOT_GIT_NAME"
 
+// WorkerVariable is the variable in which a workspace tells its adapter that
+// its Bot works for another as a worker, which has no memory.
+const WorkerVariable = "GARAM_BOT_WORKER"
+
 // claudeCommand gives a claude-code workspace the claude it would otherwise not find: the file the
 // system's paths link to where the sandbox does not show it (outOfView), and, where they hold none, the
 // person's own, the file Config.ClaudeCommand names or links to. It is bound read-only at its own path
@@ -205,7 +212,7 @@ const GitNameVariable = "GARAM_BOT_GIT_NAME"
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.engine(spec) != nil {
+	if p.engine(spec) != nil || p.cfg.Fetched != nil {
 		return nil
 	}
 	file := p.outOfView("claude", s.unsandboxed)
@@ -246,8 +253,12 @@ func (p *Provider) opencodeCommand(s *sandboxSpec, spec v1alpha1.Spec) {
 // giveOpencode gives a sandbox that runs opencode the person's own, the file Config.OpencodeCommand names
 // where engineprograms.OwnOpencode takes it, where the system's paths hold none the sandbox sees: that file
 // alone, read-only, first on the sandbox's PATH (bot ADR 0157). A sandbox built after opencode updated itself
-// runs the new file, and one that runs keeps the file it was bound.
+// runs the new file, and one that runs keeps the file it was bound. It gives none where the place fetches
+// engines (Config.Fetched), whose opencode is the only one a sandbox has.
 func (p *Provider) giveOpencode(s *sandboxSpec) {
+	if p.cfg.Fetched != nil {
+		return
+	}
 	if p.onCommandPath("opencode") != "" && p.outOfView("opencode", s.unsandboxed) == "" {
 		return
 	}
@@ -290,8 +301,16 @@ func (p *Provider) outOfView(name string, open bool) string {
 // finds no command of, none where the place names the engine's own
 // program (Engine.Command). The one the adapter starts is missing too
 // where it links to a file the workspace does not see (outOfView). What
-// runs Claude Code and a sign-in of Codex is given such a file.
+// runs Claude Code and a sign-in of Codex is given such a file. Where the
+// place fetches engines (Config.Fetched), a program is missing where it has
+// not been fetched, whatever the system holds.
 func (p *Provider) MissingPrograms(harness string) []string {
+	if p.cfg.Fetched != nil {
+		return slices.DeleteFunc(engineprograms.Of(harness), func(program string) bool {
+			file, _ := p.cfg.Fetched(program)
+			return file != ""
+		})
+	}
 	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
 		return nil
 	}
@@ -319,7 +338,12 @@ func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspaceP
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
-	path := engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	var path string
+	if p.cfg.Fetched != nil {
+		path, _ = p.cfg.Fetched("claude")
+	} else {
+		path = engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	}
 	if path == "" {
 		return "", nil, ErrNoProgram
 	}
@@ -461,6 +485,15 @@ func (p *Provider) entrypoint(spec v1alpha1.Spec) []string {
 func gitName(spec v1alpha1.Spec) map[string]string {
 	if name := spec.Labels[LabelBotName]; name != "" {
 		return map[string]string{GitNameVariable: name}
+	}
+
+	return nil
+}
+
+// worker tells the adapter that the spec's Bot works for another as a worker.
+func worker(spec v1alpha1.Spec) map[string]string {
+	if spec.Labels[LabelWorker] != "" {
+		return map[string]string{WorkerVariable: "true"}
 	}
 
 	return nil

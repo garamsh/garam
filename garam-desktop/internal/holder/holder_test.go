@@ -644,7 +644,8 @@ func TestRun_LeavesTheLinuxOffWhereItDoesNotStart(t *testing.T) {
 	assert.True(t, h.Folder.Off())
 }
 
-// The logins of a holder that was made without a key would lie in the open.
+// The logins of a holder that was made without a key would lie in the
+// open.
 func TestRun_StartsNothingWithoutAKeyButWhereThePCHasNoDiskOfLogins(t *testing.T) {
 	h, m := holds(t), newLinux(t)
 	h.Key = nil

@@ -13,8 +13,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// kept is a folder of the test's that the accounts of sids may open, each
-// as the account that runs it may.
+// kept is a folder of the test's that the accounts of sids may open,
+// each as the account that runs it may.
 func kept(t *testing.T, others ...string) string {
 	t.Helper()
 	dir := t.TempDir()

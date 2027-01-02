@@ -8,8 +8,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// ours reads who owns folder and who may open it, which Windows says in an
-// access list and not in a mode. The account, the system and its
+// ours reads who owns folder and who may open it, which Windows says in
+// an access list and not in a mode. The account, the system and its
 // administrators stand where an account and root do elsewhere. With any
 // right closed, no other account is let in at all.
 func ours(folder string, closed fs.FileMode) error {

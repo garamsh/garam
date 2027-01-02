@@ -14,8 +14,8 @@ const (
 	together = 0
 )
 
-// beyond is where the locked byte lies, past all that a lock's file says: a
-// lock of Windows keeps others from reading what it covers.
+// beyond is where the locked byte lies, past all that a lock's file
+// says: a lock of Windows keeps others from reading what it covers.
 const beyond = 1 << 30
 
 // tryLock locks file until it is closed, and is false where another has
@@ -28,8 +28,8 @@ func tryLock(file *os.File, how int) (bool, error) {
 	return err == nil, err
 }
 
-// openItself opens the file at path, and refuses a link of its name. The
-// folder it lies in is the account's alone.
+// openItself opens the file at path, and refuses a link of its name.
+// The folder it lies in is the account's alone.
 func openItself(path string, how int) (*os.File, error) {
 	info, err := os.Lstat(path)
 	if err == nil && !info.Mode().IsRegular() {
@@ -41,8 +41,9 @@ func openItself(path string, how int) (*os.File, error) {
 	return os.OpenFile(path, how, 0o600) //nolint:gosec // a lock in the holder's folder
 }
 
-// freeAt says whether nobody has the file at path open. The machine of WSL
-// holds the disk it runs from open, and takes no lock of this program's.
+// freeAt says whether nobody has the file at path open. The machine of
+// WSL holds the disk it runs from open, and takes no lock of this
+// program's.
 func freeAt(path string) (bool, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {

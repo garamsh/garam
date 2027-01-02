@@ -15,8 +15,8 @@ import (
 const getPeerPID = 0x58000100
 
 // peerUID is os.Geteuid where the process at the other end is this
-// account's, as accounts of Windows have no number, and an error otherwise.
-// It is a variable for the tests.
+// account's, as accounts of Windows have no number, and an error
+// otherwise. It is a variable for the tests.
 var peerUID = func(c net.Conn) (int, error) {
 	pid, err := peerPID(c)
 	if err == nil {

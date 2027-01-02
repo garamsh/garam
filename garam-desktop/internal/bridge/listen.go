@@ -11,8 +11,8 @@ import (
 	"strconv"
 )
 
-// Ours is why folder is not one of the system's or this account's own that
-// gives others none of the rights in closed.
+// Ours is why folder is not one of the system's or this account's own
+// that gives others none of the rights in closed.
 func Ours(folder string, closed fs.FileMode) error { return ours(folder, closed) }
 
 // Listen serves a Unix socket at path, in a folder that this account

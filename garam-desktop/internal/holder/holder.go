@@ -82,9 +82,9 @@ type Holder struct {
 	Sleeps func(will, woke func()) (stop func(), err error)
 	// Key opens the disk of the logins.
 	Key *Key
-	// keyless is a Linux with no disk of logins, which a Windows PC alone
-	// says of its own (holder_windows.go). Elsewhere a holder without a key
-	// starts nothing.
+	// keyless is a Linux with no disk of logins, which a Windows PC
+	// alone says of its own (holder_windows.go). Elsewhere a holder
+	// without a key starts nothing.
 	keyless bool
 	Log     *slog.Logger
 
@@ -128,7 +128,8 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	}
 	if !h.keyless {
 		if err := h.Key.open(ctx, m); err != nil {
-			// No bot is there yet, so nothing is lost by ending it at once.
+			// No bot is there yet, so nothing is lost by ending it at
+			// once.
 			return failed(err)
 		}
 	}

@@ -172,6 +172,15 @@ func TestSkillAdmin_SendsEachStep(t *testing.T) {
 			want: seatCall{method: "PATCH", path: "skills/k1", body: `{"seen":2,"target":{"teams":[]}}`},
 			code: http.StatusOK, body: applied,
 		},
+		"choose teams keeping named bots": {
+			do: func(t *testing.T, a account.SkillAdmin) error {
+				return a.ChangeSkill(t.Context(), kim, "acme", "k1", organization.SkillChange{
+					Seen: &seen, Target: &organization.SkillTarget{Bots: []string{"grn:acme/iam/bot/ada"}}})
+			},
+			want: seatCall{method: "PATCH", path: "skills/k1",
+				body: `{"seen":2,"target":{"bots":["grn:acme/iam/bot/ada"],"teams":[]}}`},
+			code: http.StatusOK, body: applied,
+		},
 		"remove": {
 			do: func(t *testing.T, a account.SkillAdmin) error {
 				return a.RemoveSkill(t.Context(), kim, "acme", "k1")

@@ -1,13 +1,17 @@
 import type { SkillTarget, Named } from "./port";
 import { useEnv } from "./env";
 
-// How many teams a skill may name.
-const MOST = 20;
+// How many teams and bots together a skill may name.
+const MOST = 50;
 
 // Whether a choice of who gets a skill names someone. No team does
 // where there are others the caller may not read.
 export const chosen = (target: SkillTarget | undefined): boolean =>
-  !!target && (!!target.all || !!target.teams?.length || !!target.others);
+  !!target &&
+  (!!target.all ||
+    !!target.teams?.length ||
+    !!target.bots?.length ||
+    !!target.others);
 
 // Who gets a skill, in one line. A team is called deleted only where the
 // teams were read and it is not among them: before that it has no name,
@@ -31,6 +35,10 @@ export function useTargetWords(
           : [];
     if (!teams && ids.length && !failed) return "";
     if (target.others) named.push(t("skills.otherTeams"));
+    if (target.bots?.length)
+      named.push(
+        t("skills.botsNamed", { count: String(target.bots.length) }),
+      );
     return named.join(", ") || t("skills.noTeam");
   };
   return { words, name };
@@ -52,6 +60,8 @@ export function TargetPicker({
   const { t } = useEnv();
   const picked = value?.teams ?? [];
   const others = value?.others;
+  const bots = value?.bots;
+  const named = picked.length + (bots?.length ?? 0);
   const radio = (label: string, checked: boolean, pick: () => void) => (
     <label className="flex min-h-10 items-center gap-3 text-sm">
       <input
@@ -71,7 +81,7 @@ export function TargetPicker({
         choose({ all: true }),
       )}
       {radio(t("skills.who.teams"), !!value && !value.all, () =>
-        choose({ teams: [] }),
+        choose({ teams: [], bots }),
       )}
       {value && !value.all && !teams?.length && (
         <p className="text-sm text-muted-foreground">
@@ -95,10 +105,11 @@ export function TargetPicker({
                     type="checkbox"
                     className="size-4 shrink-0 accent-primary"
                     checked={on}
-                    disabled={!on && picked.length >= MOST}
+                    disabled={!on && named >= MOST}
                     onChange={() =>
                       choose({
                         others,
+                        bots,
                         teams: on
                           ? picked.filter((id) => id !== team.id)
                           : [...picked, team.id],
@@ -118,4 +129,6 @@ export function TargetPicker({
 
 // What a change sends of a choice: `others` is the server's to keep.
 export const sent = (target: SkillTarget): SkillTarget =>
-  target.all ? { all: true } : { teams: target.teams ?? [] };
+  target.all
+    ? { all: true }
+    : { teams: target.teams ?? [], bots: target.bots ?? [] };

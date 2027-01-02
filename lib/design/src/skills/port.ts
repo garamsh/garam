@@ -5,6 +5,8 @@
 export interface SkillTarget {
   all?: boolean;
   teams?: string[];
+  // The bots named by themselves.
+  bots?: string[];
   // There are teams the caller may not read, which a change leaves.
   others?: boolean;
 }

@@ -136,6 +136,7 @@ export function SkillPage({
   const waiting =
     may && skill.page === "here" && draft && (!applied || skill.changed);
   const teamIds = target?.teams ?? [];
+  const named = target?.bots ?? [];
   const changer = who(skill.changedBy);
   return (
     <div className="mx-auto w-full max-w-220">
@@ -219,7 +220,8 @@ export function SkillPage({
               )
             }
           >
-            {target.all || (!teamIds.length && !target.others) ? (
+            {target.all ||
+            (!teamIds.length && !named.length && !target.others) ? (
               <SettingsList label={t("skills.who")}>
                 <li>
                   <SettingsRow title={words(target)} />
@@ -251,7 +253,10 @@ export function SkillPage({
                       }
                     >
                       {/* A change may not leave the skill no team. */}
-                      {may && (teamIds.length > 1 || target.others) && (
+                      {may &&
+                        (teamIds.length > 1 ||
+                          !!named.length ||
+                          target.others) && (
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -264,6 +269,7 @@ export function SkillPage({
                             change({
                               target: {
                                 teams: teamIds.filter((one) => one !== team),
+                                bots: named,
                               },
                             });
                           }}
@@ -274,6 +280,15 @@ export function SkillPage({
                     </SettingsRow>
                   </li>
                 ))}
+                {!!named.length && (
+                  <li>
+                    <SettingsRow
+                      title={t("skills.botsNamed", {
+                        count: String(named.length),
+                      })}
+                    />
+                  </li>
+                )}
                 {target.others && (
                   <li>
                     <SettingsRow

@@ -94,7 +94,7 @@ async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
 }
 
 // What the organization gave the bot: what is on and applied to all of
-// it or to a team the bot is in, and for a seat's bot what its owner
+// it, to the bot by name or to a team the bot is in, and for a seat's bot what its owner
 // accepted (ADR-0429 decision 7).
 async function givenSkills(
   from: Required<BotSkillsSource>,
@@ -131,7 +131,9 @@ async function givenSkills(
     name: one.name,
     summary: one.summary,
   });
-  const whole = applied.filter((one) => one.target?.all);
+  const whole = applied.filter(
+    (one) => one.target?.all || one.target?.bots?.includes(at.grn),
+  );
   // A skill of several of the bot's teams is listed under the first.
   const listed = new Set(whole.map((one) => one.id));
   return {

@@ -849,6 +849,7 @@ export const settingsEn = {
   "skills.unused": "Not used yet",
   "skills.all": "All bots",
   "skills.otherTeams": "Other teams",
+  "skills.botsNamed": "Bots chosen by name: {count}",
   "skills.noTeam": "No team gets it",
   "skills.unknownTeam": "A missing team",
   "skills.unreadable": "Could not be read",

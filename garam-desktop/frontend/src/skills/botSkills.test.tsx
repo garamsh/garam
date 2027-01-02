@@ -77,6 +77,7 @@ const org = {
     items: [
       applied("whole", { all: true }),
       applied("devs", { teams: [DEV] }),
+      applied("named", { bots: ["grn:acme/iam/bot/ada-slug"] }),
       applied("ops", { teams: ["grn:acme/iam/group/ops"] }),
       applied("off", { all: true }, { on: false }),
       applied("draft", undefined, { version: undefined }),
@@ -147,6 +148,7 @@ test("gives a seat's bot what its organization applied to it and its owner accep
   expect(read.organization?.name).toBe("Acme");
   expect(read.organization?.skills.map((one) => one.id)).toEqual([
     "whole",
+    "named",
     "newer-waits",
   ]);
   expect(

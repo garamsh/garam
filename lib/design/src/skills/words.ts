@@ -106,6 +106,7 @@ export type Word =
   | "skills.unused"
   | "skills.all"
   | "skills.otherTeams"
+  | "skills.botsNamed"
   | "skills.noTeam"
   | "skills.unknownTeam"
   | "skills.unreadable"

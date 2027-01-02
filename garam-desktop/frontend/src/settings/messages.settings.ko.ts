@@ -845,6 +845,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "skills.unused": "아직 안 씀",
   "skills.all": "모든 봇",
   "skills.otherTeams": "다른 팀",
+  "skills.botsNamed": "직접 고른 봇 {count}개",
   "skills.noTeam": "받는 팀 없음",
   "skills.unknownTeam": "없는 팀",
   "skills.unreadable": "읽지 못함",

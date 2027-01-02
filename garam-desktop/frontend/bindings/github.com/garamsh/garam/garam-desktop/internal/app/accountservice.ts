@@ -118,10 +118,11 @@ export function SetNotification(kind: account$0.NotificationKind, on: boolean): 
 }
 
 /**
- * SignInEnded reports whether garam ended the sign-in of this PC, which
- * is not the same as garam being out of reach. Asking renews a token
- * that garam refused, which is how that is found out. Nothing kept on
- * this PC is deleted for it.
+ * SignInEnded reports whether the sign-in of this PC is over with no
+ * sign-out here: garam ended it, which is not the same as garam being out
+ * of reach, or what kept it is gone while the app ran. Asking renews a
+ * token that garam refused, which is how the first is found out. Nothing
+ * kept on this PC is deleted for it.
  */
 export function SignInEnded(): $CancellablePromise<boolean> {
     return $Call.ByID(3481325004);

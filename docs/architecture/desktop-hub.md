@@ -859,8 +859,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the bot's list of hosts. The value and the models are read from the
   owner's settings of Claude Code, or the value from
   `internal/cloudkey/`, each time the table is set. `hub.db` keeps the
-  host and Vertex AI's project alone, with the models of when it was
-  chosen; the keyring holds none. Its row is an `anthropic` key's whose
+  host and the AWS profile's name or Vertex AI's project alone, with the
+  models of when it was chosen; the keyring holds none. Its row is an `anthropic` key's whose
   `cloud` names the cloud, so that a version that knows none has its
   bots wait for the value. `UseCloud` makes and gives it, and of another
   cloud changes the row in place, `Add` refuses it, and `LeaveCloud`

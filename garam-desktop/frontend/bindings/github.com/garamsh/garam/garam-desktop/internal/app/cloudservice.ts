@@ -17,7 +17,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * Leave has every bot run on the logins again.
+ * Leave has every bot run on the logins again. The key is dropped
+ * whether or not that succeeds.
  */
 export function Leave(): $CancellablePromise<$models.CloudAccount[] | null> {
     return $Call.ByID(2606960387);

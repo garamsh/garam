@@ -137,15 +137,21 @@ func (s *CloudService) Use(ctx context.Context) ([]CloudAccount, error) {
 	if err := s.secrets.UseCloud(ctx, bots); err != nil {
 		return nil, err
 	}
+	// The app's own tick drops a key while its cloud is not yet in use.
+	if err := s.keys.Renew(ctx); err != nil {
+		slog.WarnContext(ctx, "the key of Claude Code's cloud was not renewed", "error", err)
+	}
 	return s.List(ctx)
 }
 
-// Leave has every bot run on the logins again.
+// Leave has every bot run on the logins again. The key is dropped
+// whether or not that succeeds.
 func (s *CloudService) Leave(ctx context.Context) ([]CloudAccount, error) {
-	if err := s.secrets.LeaveCloud(ctx); err != nil {
+	err := s.secrets.LeaveCloud(ctx)
+	s.keys.Drop()
+	if err != nil {
 		return nil, err
 	}
-	s.keys.Drop()
 	return s.List(ctx)
 }
 
@@ -174,17 +180,23 @@ func FollowCloud(ctx context.Context, secrets secret.Service, keys CloudKeys, ti
 
 func followCloud(ctx context.Context, secrets secret.Service, keys CloudKeys) {
 	used, err := secrets.Cloud(ctx)
-	if err == nil && used.InUse && !used.Gone {
+	if err == nil && wantsKey(used) {
 		if err = keys.Renew(ctx); err == nil {
 			// The owner may have left it while its key was made.
-			if used, err = secrets.Cloud(ctx); err == nil && !used.InUse {
-				keys.Drop()
-			}
+			used, err = secrets.Cloud(ctx)
 		}
+	}
+	if err == nil && !wantsKey(used) {
+		keys.Drop()
 	}
 	if err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "the key of Claude Code's cloud was not renewed", "error", err)
 	}
+}
+
+// wantsKey reports whether c is in use and the settings still name it.
+func wantsKey(c secret.Cloud) bool {
+	return c.InUse && !c.Gone && c.Unusable == ""
 }
 
 // onClaudeCode reports whether p is a bot that runs on Claude Code.
@@ -196,8 +208,8 @@ func onClaudeCode(p participant.Participant) bool {
 const claudeCode = "claude-code"
 
 // CloudOf reads the cloud of the settings in home, and of keys, as the
-// secrets take it. A Foundry that is whole is taken before another
-// cloud the settings switch on beside it.
+// secrets take it. Another cloud switched on beside a Foundry is taken
+// in its place, as one the settings do not choose among.
 func CloudOf(home func() (string, error), keys CloudKeys) func() (*secret.CloudSettings, error) {
 	return func() (*secret.CloudSettings, error) {
 		dir, err := home()
@@ -208,13 +220,16 @@ func CloudOf(home func() (string, error), keys CloudKeys) func() (*secret.CloudS
 		if err != nil {
 			return nil, err
 		}
-		if foundry != nil {
+		found, err := keys.Read()
+		if err != nil {
+			return nil, err
+		}
+		if found == nil {
+			if foundry == nil {
+				return nil, nil
+			}
 			return &secret.CloudSettings{Provider: secret.ProviderFoundry, Resource: foundry.Resource,
 				Key: secret.Value(foundry.Key), Models: foundry.Models}, nil
-		}
-		found, err := keys.Read()
-		if err != nil || found == nil {
-			return nil, err
 		}
 		c := &secret.CloudSettings{Provider: secret.Provider(found.Kind), Region: found.Region, Project: found.Project,
 			Profile: found.Profile, Key: secret.Value(found.Key), Models: found.Models}

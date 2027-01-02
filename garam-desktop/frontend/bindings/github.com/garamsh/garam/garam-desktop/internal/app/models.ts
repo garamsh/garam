@@ -214,7 +214,8 @@ export interface CloudAccount {
     "id": string;
 
     /**
-     * Where names which of the owner's it is, as secret.Cloud.Where does.
+     * Where names which of the owner's it is, as secret.Cloud.Where
+     * does.
      */
     "where": string;
     "inUse": boolean;
@@ -225,26 +226,28 @@ export interface CloudAccount {
     "gone": boolean;
 
     /**
-     * Next names what of the owner's the settings name instead, which the
-     * bots move to by the owner's press alone.
+     * Next names what of the owner's the settings name instead, which
+     * the bots move to by the owner's press alone.
      */
     "next": string;
 
     /**
-     * Unusable is why no bot can run on it (claudesettings.Reason), empty
-     * where one can, and Setting the name of the setting it is about.
+     * Unusable is why no bot can run on it (claudesettings.Reason),
+     * empty where one can, and Setting the name of the setting it is
+     * about.
      */
     "unusable": string;
     "setting": string;
 
     /**
-     * SignIn says that no bot works on it until the owner signs in to it,
-     * while it is in use.
+     * SignIn says that no bot works on it until the owner signs in to
+     * it, while it is in use.
      */
     "signIn": boolean;
 
     /**
-     * Refresh says that the settings name a command that signs in to it.
+     * Refresh says that the settings name a command that signs in to
+     * it.
      */
     "refresh": boolean;
 

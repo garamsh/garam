@@ -118,10 +118,11 @@ export enum Provider {
     ProviderOpenAI = "openai",
 
     /**
-     * ProviderFoundry, ProviderBedrock and ProviderVertex are the cloud the
-     * owner runs Claude Code on, whose key is no one's to add: it is in the
-     * owner's settings of Claude Code or made of their sign-in to the cloud,
-     * and UseCloud has the bots run on it (bot ADR 0137).
+     * ProviderFoundry, ProviderBedrock and ProviderVertex are the cloud
+     * the owner runs Claude Code on, whose key is no one's to add: it
+     * is in the owner's settings of Claude Code or made of their
+     * sign-in to the cloud, and UseCloud has the bots run on it (bot
+     * ADR 0137).
      */
     ProviderFoundry = "foundry",
     ProviderBedrock = "bedrock",

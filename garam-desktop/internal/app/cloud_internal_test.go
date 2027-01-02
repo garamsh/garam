@@ -3,10 +3,16 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
+	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
@@ -35,4 +41,55 @@ func TestCloudParticipants_ABotWhoseSecretsStayGivenIsNotRetired(t *testing.T) {
 
 	assert.ErrorContains(t, err, "the gateway keeps it")
 	assert.Empty(t, bots.bots)
+}
+
+// leftSecrets is the secrets of a cloud in use, which fail to leave it.
+type leftSecrets struct {
+	secret.Service
+	used secret.Cloud
+}
+
+func (s leftSecrets) Cloud(context.Context) (secret.Cloud, error) { return s.used, nil }
+
+func (leftSecrets) LeaveCloud(context.Context) error { return errors.New("the gateway keeps it") }
+
+type droppedKeys struct {
+	CloudKeys
+	drops int
+}
+
+func (k *droppedKeys) Drop() { k.drops++ }
+
+func TestCloud_TheKeyIsDroppedWhereNoBotWantsIt(t *testing.T) {
+	keys := &droppedKeys{}
+	_, err := NewCloudService(leftSecrets{}, nil, keys, nil).Leave(t.Context())
+	assert.ErrorContains(t, err, "the gateway keeps it")
+	assert.Equal(t, 1, keys.drops, "a leave that fails")
+
+	for name, used := range map[string]secret.Cloud{
+		"not in use":          {},
+		"gone from settings":  {InUse: true, Gone: true},
+		"unusable as set now": {InUse: true, Unusable: "signsInAnotherWay"},
+	} {
+		keys := &droppedKeys{}
+		followCloud(t.Context(), leftSecrets{used: used}, keys)
+		assert.Equal(t, 1, keys.drops, name)
+	}
+}
+
+func TestCloudOf_AFoundryBesideAnotherCloudIsOneOfSeveral(t *testing.T) {
+	home := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(home, ".claude"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"env": {
+		"CLAUDE_CODE_USE_FOUNDRY": "1", "ANTHROPIC_FOUNDRY_RESOURCE": "team-east", "ANTHROPIC_FOUNDRY_API_KEY": "made-up",
+		"ANTHROPIC_DEFAULT_OPUS_MODEL": "our-opus", "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1",
+		"AWS_BEARER_TOKEN_BEDROCK": "made-up"}}`), 0o600))
+	of := func() (string, error) { return home, nil }
+
+	found, err := CloudOf(of, cloudkey.New(of, time.Now))()
+
+	require.NoError(t, err)
+	require.NotNil(t, found)
+	assert.Equal(t, secret.ProviderBedrock, found.Provider)
+	assert.Equal(t, string(claudesettings.SeveralClouds), found.Unusable)
 }

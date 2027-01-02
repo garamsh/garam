@@ -55,6 +55,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
@@ -388,6 +390,7 @@ func main() {
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
+			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{

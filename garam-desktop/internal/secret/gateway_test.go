@@ -37,10 +37,15 @@ type kept struct {
 // refuse fails every Set; off is a PC whose gateway is not ready;
 // deletes are the names each Set dropped, in order.
 type gateway struct {
-	held    map[string]kept
-	refuse  bool
-	off     bool
-	deletes []string
+	held     map[string]kept
+	refuse   bool
+	off      bool
+	deletes  []string
+	unlisted int
+	// earlier says that held is what an app before this one gave, which
+	// Leave forgets all of where it names not each.
+	earlier               bool
+	dropFails, leaveFails error
 	// noKeys counts the times it was told no bot has a model key.
 	noKeys int
 	// errands are the bots that do errands it was last given.
@@ -53,6 +58,9 @@ func (g *gateway) HoldNoModelKeys(context.Context) error {
 }
 
 func (g *gateway) Drop(_ context.Context, id, bot string) (bool, error) {
+	if g.dropFails != nil {
+		return false, g.dropFails
+	}
 	if g.held == nil || g.off || g.refuse {
 		return false, nil
 	}
@@ -64,7 +72,17 @@ func (g *gateway) Drop(_ context.Context, id, bot string) (bool, error) {
 	return true, nil
 }
 
-func (g *gateway) Leave(context.Context, []string, map[string]time.Time) error { return nil }
+func (g *gateway) Leave(_ context.Context, names []string, _ map[string]time.Time) error {
+	if g.leaveFails != nil || !g.earlier {
+		return g.leaveFails
+	}
+	for name := range g.held {
+		if !slices.Contains(names, name) {
+			clear(g.held)
+		}
+	}
+	return nil
+}
 
 func (g *gateway) Pause(_ context.Context, spent map[string]time.Time) error {
 	for name, k := range g.held {
@@ -77,6 +95,12 @@ func (g *gateway) Pause(_ context.Context, spent map[string]time.Time) error {
 func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
+
+// SetUnlisted is Set, counted.
+func (g *gateway) SetUnlisted(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
+	g.unlisted++
+	return g.Set(ctx, copies, errands)
+}
 
 func (g *gateway) Set(_ context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	if g.refuse {
@@ -94,7 +118,7 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy, errands map[strin
 			g.deletes = append(g.deletes, name)
 		}
 	}
-	g.held, g.errands = next, errands
+	g.held, g.errands, g.earlier = next, errands, false
 	return nil, nil
 }
 
@@ -118,6 +142,14 @@ func withGatewayRepository(t *testing.T, g secret.Gateway, opts ...secret.Option
 // starts anew, as a start of the app does.
 func restartable(t *testing.T) (open func(secret.Gateway, ...secret.Option) secret.Service, _ *keyring, _ secret.Repository) {
 	t.Helper()
+	return restartableOver(t, func(r secret.Repository, g secret.Grants) (secret.Repository, secret.Grants) { return r, g })
+}
+
+// restartableOver is restartable whose hub reads through what wrap makes
+// of its repository and grants.
+func restartableOver(t *testing.T, wrap func(secret.Repository, secret.Grants) (secret.Repository, secret.Grants)) (
+	open func(secret.Gateway, ...secret.Option) secret.Service, _ *keyring, _ secret.Repository) {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -131,8 +163,9 @@ func restartable(t *testing.T) (open func(secret.Gateway, ...secret.Option) secr
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	k := &keyring{values: map[string]string{}}
 	repository := sqlite.New(db)
+	read, grants := wrap(repository, permissions)
 	return func(g secret.Gateway, opts ...secret.Option) secret.Service {
-		return secret.NewService(repository, k, permissions, messages, nil, append([]secret.Option{secret.WithGateway(g)}, opts...)...)
+		return secret.NewService(read, k, grants, messages, nil, append([]secret.Option{secret.WithGateway(g)}, opts...)...)
 	}, k, repository
 }
 

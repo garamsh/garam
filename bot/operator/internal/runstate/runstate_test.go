@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/operator/internal/runstate"
 )
 
@@ -30,10 +31,12 @@ var mira = runstate.Bot{Namespace: "bots", Name: named, UID: "uid-1", GRN: "grn:
 type world struct {
 	mu sync.Mutex
 	// says is garam's word on each run, and fails how many askings more it answers nothing to.
-	says  map[string]bool
-	fails int
-	takes time.Duration
-	asked []string
+	says map[string]bool
+	// allows is what it lets each run use, where anything bounds it.
+	allows map[string]*hubtool.Allow
+	fails  int
+	takes  time.Duration
+	asked  []string
 	// open are the runs that have a way open, dropped and stopped what was told of whom.
 	open             map[string]bool
 	dropped, stopped []string
@@ -44,10 +47,10 @@ type world struct {
 	looks    map[string]func() bool
 }
 
-func (w *world) Stands(ctx context.Context, bot, run string) (bool, error) {
+func (w *world) State(ctx context.Context, bot, run string) (runstate.State, error) {
 	select {
 	case <-ctx.Done():
-		return false, ctx.Err()
+		return runstate.State{}, ctx.Err()
 	case <-time.After(w.takes):
 	}
 	w.mu.Lock()
@@ -55,9 +58,9 @@ func (w *world) Stands(ctx context.Context, bot, run string) (bool, error) {
 	w.asked = append(w.asked, bot+" "+run)
 	if w.fails != 0 {
 		w.fails--
-		return false, assert.AnError
+		return runstate.State{}, assert.AnError
 	}
-	return w.says[run], nil
+	return runstate.State{Stands: w.says[run], Allow: w.allows[run]}, nil
 }
 
 // runs is the Runs over w, which look at what is left until the test ends.
@@ -286,6 +289,104 @@ func TestRuns_TakeNoAnswerForNo(t *testing.T) {
 	})
 }
 
+func TestRuns_SayWhatARunMayUseByTheWordItStandsBy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bound := &hubtool.Allow{Tools: []string{hubtool.ReadNode}}
+		w := &world{
+			says: map[string]bool{runOne: true, runTwo: true}, allows: map[string]*hubtool.Allow{runOne: bound},
+			open: map[string]bool{runOne: true, runTwo: true},
+		}
+		runs := w.runs(t)
+		allow, err := runs.Allow(t.Context(), mira, runOne)
+		require.NoError(t, err)
+		assert.Equal(t, bound, allow)
+		assert.True(t, runs.Stands(t.Context(), mira, runOne))
+		assert.Len(t, w.asked, 1, "one word for both")
+
+		// What its maker takes back holds ten seconds on.
+		w.allows[runOne] = &hubtool.Allow{}
+		time.Sleep(10*time.Second - time.Millisecond)
+		allow, err = runs.Allow(t.Context(), mira, runOne)
+		require.NoError(t, err)
+		assert.Equal(t, bound, allow)
+		time.Sleep(time.Millisecond)
+		allow, err = runs.Allow(t.Context(), mira, runOne)
+		require.NoError(t, err)
+		assert.Equal(t, &hubtool.Allow{}, allow)
+
+		allow, err = runs.Allow(t.Context(), mira, runTwo)
+		require.NoError(t, err)
+		assert.Nil(t, allow, "nothing bounds it, and no other run's list does")
+
+		w.says[runTwo] = false
+		time.Sleep(10 * time.Second)
+		_, err = runs.Allow(t.Context(), mira, runTwo)
+		require.ErrorIs(t, err, runstate.ErrOver)
+		assert.False(t, w.open[runTwo])
+		_, err = runs.Allow(t.Context(), mira, runTwo)
+		require.ErrorIs(t, err, runstate.ErrOver)
+	})
+}
+
+// A bot's own tools are refused while garam says nothing, and its run goes on. A use that needs it to stand ends it.
+func TestRuns_EndNoRunForWhatItMayUse(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: -1}
+		runs := w.runs(t)
+		from := time.Now()
+		_, err := runs.Allow(t.Context(), mira, runOne)
+		require.ErrorIs(t, err, runstate.ErrUnsaid)
+		assert.LessOrEqual(t, time.Since(from), 8*time.Second)
+		assert.True(t, w.open[runOne])
+		asked := len(w.asked)
+		_, err = runs.Allow(t.Context(), mira, runOne)
+		require.ErrorIs(t, err, runstate.ErrUnsaid)
+		assert.Len(t, w.asked, asked, "not each call waits for it")
+
+		time.Sleep(5 * time.Second)
+		var both sync.WaitGroup
+		both.Go(func() {
+			_, err := runs.Allow(t.Context(), mira, runOne)
+			assert.Error(t, err)
+		})
+		synctest.Wait()
+		both.Go(func() { assert.False(t, runs.Stands(t.Context(), mira, runOne)) })
+		both.Wait()
+		assert.False(t, w.open[runOne], "a use of a connection waited for the same word")
+	})
+}
+
+// A token that is held is a use of the run, so garam saying nothing ends it with no use here.
+func TestRuns_EndARunWhoseTokenIsHeldWhereGaramSaysNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: -1}
+		runs := w.runs(t)
+		_, err := runs.Allow(t.Context(), mira, runOne)
+		require.ErrorIs(t, err, runstate.ErrUnsaid)
+		runs.Held(mira, runOne, time.Now().Add(time.Minute))
+		time.Sleep(14 * time.Second)
+		synctest.Wait()
+		w.mu.Lock()
+		assert.False(t, w.open[runOne])
+		w.fails = 0
+		w.mu.Unlock()
+		time.Sleep(time.Minute)
+	})
+}
+
+func TestRuns_AskAgainForAUseWhereGaramSaidNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: -1}
+		runs := w.runs(t)
+		_, err := runs.Allow(t.Context(), mira, runOne)
+		require.ErrorIs(t, err, runstate.ErrUnsaid)
+		w.fails = 0
+		assert.True(t, runs.Stands(t.Context(), mira, runOne))
+		_, err = runs.Allow(t.Context(), mira, runOne)
+		require.NoError(t, err)
+	})
+}
+
 // A garam that hangs is no answer either, and keeps nobody longer.
 func TestRuns_BoundAnAskingThatHangs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -373,7 +474,16 @@ func TestHTTPGaram_ReadsAnythingButStandsAsNo(t *testing.T) {
 		status         int
 		body           string
 		stands, silent bool
+		allow          *hubtool.Allow
 	}{
+		"an automation's": {
+			status: 200, body: `{"stands":true,"allow":{"tools":["read_node"],"outputs":["mail"]}}`, stands: true,
+			allow: &hubtool.Allow{Tools: []string{"read_node"}, Outputs: []string{"mail"}},
+		},
+		"one that lets nothing": {
+			status: 200, body: `{"stands":true,"allow":{"tools":[],"outputs":[]}}`, stands: true,
+			allow: &hubtool.Allow{Tools: []string{}, Outputs: []string{}},
+		},
 		"stands":          {status: 200, body: `{"stands":true}`, stands: true},
 		"ended":           {status: 200, body: `{"stands":false}`},
 		"no run of its":   {status: 404, body: `{"kind":"not_found","message":"no such run"}`},
@@ -400,9 +510,9 @@ func TestHTTPGaram_ReadsAnythingButStandsAsNo(t *testing.T) {
 			}))
 			defer garam.Close()
 
-			stands, err := runstate.HTTPGaram{BaseURL: garam.URL + "/", Client: garam.Client()}.Stands(t.Context(), mira.GRN, runOne)
+			said, err := runstate.HTTPGaram{BaseURL: garam.URL + "/", Client: garam.Client()}.State(t.Context(), mira.GRN, runOne)
 
-			assert.Equal(t, c.stands, stands)
+			assert.Equal(t, runstate.State{Stands: c.stands, Allow: c.allow}, said)
 			assert.Equal(t, c.silent, err != nil, "%v", err)
 			assert.Equal(t, "GET /bots/grn:acme%2Fiam%2Fbot%2Fmira/runs/run-1", asked)
 		})

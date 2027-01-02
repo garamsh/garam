@@ -34,6 +34,12 @@ export interface Connector {
      * they were given it: an organization's doing.
      */
     "blocked"?: string[] | null;
+
+    /**
+     * KeptFromWorkers are the bots of Bots whose switch "Give to workers
+     * too" is off (ADR-0505 decision 15).
+     */
+    "keptFromWorkers"?: string[] | null;
 }
 
 /**

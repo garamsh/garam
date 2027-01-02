@@ -43,11 +43,18 @@ type Repository interface {
 	// where it failed. A worker with a turn still queued waits for it.
 	// It answers ErrState where the turn is not given.
 	EndTurn(ctx context.Context, turn, result string, failed Why, at time.Time) (Worker, error)
+	// RequeueTurn takes a given turn back, to go on later, adds what it
+	// ran to its Ran and keeps what held, a held event, says holds it. It
+	// answers ErrState where the turn is not given.
+	RequeueTurn(ctx context.Context, turn string, held Event, at time.Time) (Worker, error)
 	// Turns answers the worker's turns, the first queued first.
 	Turns(ctx context.Context, id string) ([]Turn, error)
 	// TurnsIn answers every worker's turns in state, the first queued
 	// first.
 	TurnsIn(ctx context.Context, state TurnState) ([]Turn, error)
+	// Untold answers every worker's ended turns the lead was not told
+	// of, the first ended first. One that was stopped is none of them.
+	Untold(ctx context.Context) ([]Turn, error)
 	// Told keeps that the lead was told how the turn ended.
 	Told(ctx context.Context, turn string) error
 

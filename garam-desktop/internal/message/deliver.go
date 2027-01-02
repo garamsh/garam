@@ -265,7 +265,7 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if _, held := s.switching.Load(task.Bot); held {
 		return nil
 	}
-	if task.Message.Woke != nil && task.Message.given() == nil {
+	if m := task.Message; m.Woke != nil && (m.given() == nil || m.byWorkers() != nil) {
 		may, err := s.stillWakes(ctx, task)
 		if err != nil || !may {
 			return err
@@ -324,13 +324,20 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if begins, err := s.begins(ctx, task); err != nil || !begins {
 		return err
 	}
+	var over []int64
+	if given.Content, over, err = s.withWorkersTold(ctx, task, given.Content); err != nil {
+		return err
+	}
 	given.Content = s.telling(task.Bot, id, given.Content)
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.
 	case err == nil, errors.Is(err, ErrGiven):
-		return s.repository.Given(ctx, id)
+		if err := s.repository.Given(ctx, id); err != nil {
+			return err
+		}
+		return s.repository.DropWakeEvents(ctx, over)
 	case errors.Is(err, ErrNoSandboxOnly):
 		return s.notRun(ctx, id, ReasonNotBegun)
 	case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
@@ -381,11 +388,19 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	if m.Outside != "" {
 		return outsideInput(m.Sender, m.Body, m.Outside, m.OutsideCut), nil
 	}
+	if by := m.byWorkers(); by != nil {
+		return s.workersContent(ctx, m, by, unread)
+	}
 	body, err := s.quoting(ctx, m)
 	if err != nil {
 		return "", err
 	}
-	said := m.Body
+	about, err := s.aboutWorker(ctx, m.AboutWorker)
+	if err != nil {
+		return "", err
+	}
+	own := about + m.Body
+	body, said := about+body, own
 	note := m.CardNote
 	// A message that answers no card may carry garam's line on earlier
 	// ones, and is still told of the card that is open.
@@ -399,7 +414,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		}
 	}
 	if note != "" {
-		body, said = note+"\n\n"+body, note+"\n\n"+m.Body
+		body, said = note+"\n\n"+body, note+"\n\n"+own
 	}
 	sender := m.Sender
 	if m.Woke != nil {
@@ -412,7 +427,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(sender, m.Body, unread)
+		content = input(sender, own, unread)
 	}
 	return content, nil
 }

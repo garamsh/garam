@@ -624,6 +624,31 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and nothing falls back to a file. A token goes only to an `https`
   server, and a URL holding a user, a password, a query or a fragment
   is refused.
+- Each HTTP secret and connector a bot is given, and each connection of
+  its organization, has a switch, "Give to workers too" (ADR-0505
+  decision 15): whether the bot may pick it for a worker of its own. It
+  is on at first, and `hub.db` keeps only those turned off
+  (`bot_worker_items`). The database drops that row with the grant, so a
+  secret or connector given again starts on. A connection has no grant
+  on this PC, so its switch stays as it was set. A model key has no
+  switch. `internal/app/` binds reading and setting it; no screen sets it
+  yet. What the permission check refuses the bot is not listed for its
+  workers. A connection's switch is read only for a bot registered with
+  an organization, and set only for a name its organization has a
+  connection of, which takes garam answering.
+- A worker is lent an HTTP secret (ADR-0505 decision 15) while four
+  things hold: its bot is given the secret and allowed it now, it was
+  picked for the worker, the switch is on, and a turn of the worker is in
+  hand. Its copy in the gateway and its stand-in are its own. A take-back
+  or a switch turned off drops the copy at once; the end of a turn drops
+  it with the next sync. Where the workers, their grants or their names
+  cannot be read, every worker's copy goes and the bots keep theirs; a
+  worker whose name is not its own is lent nothing. The worker's record
+  keeps identifiers and names alone, and no removed secret's identifier
+  is used again, so a secret added later is not the one picked. It is lent
+  no model key: as long as it is there it reaches its bot's model by its
+  bot's LLM socket, as an errand does, and its use counts as the bot's.
+  **Not built:** workers, so the hub is told of none and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1840,6 +1865,26 @@ organization's call into the chat that asked for it. The app begins none.
 - **A worker is started, spoken to, stopped and dismissed by its lead
   bot.** Its turn's end, a failure and a question wake the lead in the
   chat that started it. A person speaks to the lead. It starts no worker.
+  - **The wake is built, and nothing starts a worker yet.** garam's line
+    names the worker and says how its turn ended, and the worker's words
+    follow as material. `internal/worker` tells each ended turn once, and
+    `internal/message` holds the one rule of which reaches the lead: one
+    of this very bot, under the isolation it started under. What other
+    bots may wake does not bear on it, so a registered bot is woken too.
+  - It is a wake by every rule of one, and bound as the turn that started
+    the worker was: to its automation, or to the work it was given, whose
+    conversation it goes on in and whose answer reaches no chat. Given
+    work goes before it for 30 minutes at most.
+  - One wake joins workers that the same one began. Who began a turn is
+    kept with a wake and with a wait, and a turn that more than one
+    began, as by letters of two bots, is nobody's.
+  - 200 such wakes a chat since the owner last wrote in it, counted in
+    no other limit. What is past them waits, and the owner is told once.
+  - A worker a person stopped wakes nobody, and the next turn of the chat
+    is told. So is a bot with no sandbox of a worker whose words came
+    from outside, without them.
+  - What the owner writes about a worker names it to the lead. A worker
+    of another bot is refused.
 - **Turns wait for room:** a place for each 2 GiB of the limit of all
   bots, one of them left to chats. A chat's turn never waits for one.
 - **A worker has a clone and not a worktree.** One with work that is

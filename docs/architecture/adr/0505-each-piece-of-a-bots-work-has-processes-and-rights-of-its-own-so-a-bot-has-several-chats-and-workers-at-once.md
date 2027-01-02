@@ -10,7 +10,10 @@
 > [ADR-0302](./0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md)
 > (what a worker is) and
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-> (decisions 1, 14, 17 and 18, for a bot's own workers)
+> (decisions 1, 14, 17 and 18, for a bot's own workers); decision 8
+> amended by
+> [ADR-0506](./0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
+> (a worker's shell reaches no GitHub)
 > Date: 2027-01-02
 
 Decided by the owner (sauce) and the COO on 2027-01-01 and 02: a bot on

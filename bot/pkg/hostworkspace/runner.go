@@ -130,6 +130,9 @@ type runnerMade struct {
 	Version string `json:"version,omitempty"`
 	// Unsandboxed is set for one with no sandbox.
 	Unsandboxed bool `json:"unsandboxed,omitempty"`
+	// Turns is set for one whose proxy holds its connections to GitHub to the Bot's turn. A runner of a
+	// program before it drops what it is told of the turn, and says nothing here.
+	Turns bool `json:"turns,omitempty"`
 }
 
 // digest tells one value from another without saying it. A member of a struct that is empty counts as one the
@@ -209,6 +212,8 @@ type runnerEgress struct {
 	// GatewayDir and GatewayBot are the way through the PC's egress gateway (gatewayRoute).
 	GatewayDir hostText `json:"gatewayDir,omitempty"`
 	GatewayBot string   `json:"gatewayBot,omitempty"`
+	// Turns is the Bot's turn folder (egressRules.turns).
+	Turns hostText `json:"turns,omitempty"`
 }
 
 // optionsFD is the descriptor the inner bubblewrap reads its options at, after the helper's listener.
@@ -287,6 +292,8 @@ type runnerBrowser struct {
 	Hosts  []string  `json:"hosts"`
 	// PCTold is the place's own (egressRules.pcTold).
 	PCTold bool `json:"pcTold,omitempty"`
+	// Turns is the turn folder of its Bot (BrowserSpec.Turns).
+	Turns hostText `json:"turns,omitempty"`
 	// Label is its caller's, who reads by it whose browser it is.
 	Label json.RawMessage `json:"label"`
 	// Version is the program's that the runner was asked to run.
@@ -295,7 +302,7 @@ type runnerBrowser struct {
 
 // reaches is what runBrowser reads of the browser's spec, over network.
 func (l runnerBrowser) reaches(network hostnet.Net) BrowserSpec {
-	return BrowserSpec{Hosts: l.Hosts, pcTold: l.PCTold, Network: network}
+	return BrowserSpec{Hosts: l.Hosts, Turns: string(l.Turns), pcTold: l.PCTold, Network: network}
 }
 
 // runnerProcess is the process of a runner, as what started it or took it over holds it.

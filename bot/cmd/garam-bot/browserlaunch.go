@@ -146,6 +146,11 @@ func (l *browserLauncher) Running(ctx context.Context) []daemon.RunningScreen {
 	}
 	var running []daemon.RunningScreen
 	for _, held := range found {
+		// One of a program before turns holds none: the Bot's next call starts another.
+		if held.Turns() == "" {
+			_ = held.Close()
+			continue
+		}
 		var label browserLabel
 		_ = json.Unmarshal(held.Label(), &label) // one that does not read names no Bot
 		_, release, _ := l.hold(func() (string, string, error) { return "", label.Build, nil })
@@ -203,7 +208,9 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 		return nil, err
 	}
 	own := l.own(uid)
-	spec := hostworkspace.BrowserSpec{Executable: build, Profile: filepath.Join(own, "profile"), Downloads: filepath.Join(own, "downloads"), Hosts: hosts}
+	spec := hostworkspace.BrowserSpec{Executable: build, Profile: filepath.Join(own, "profile"), Downloads: filepath.Join(own, "downloads"), Hosts: hosts,
+		// Its connections to GitHub are held to the Bot's turn, as its workspaces' are.
+		Turns: hostworkspace.TurnDir(filepath.Join(l.cfg.options.StateDir, hostProvider), uid)}
 	for _, d := range []string{spec.Profile, spec.Downloads} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err

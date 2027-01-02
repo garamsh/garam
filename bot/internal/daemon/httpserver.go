@@ -162,6 +162,7 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	turns  Turns
 	// folders serves the Bots' folders, nil where there is no workspace.
 	folders Folders
 	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
@@ -470,6 +471,7 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 		message.MovedTo = ""
 	}
 	h.tellMemoryStops(r.PathValue("name"), &message)
+	h.tellGitHub(r.PathValue("name"), &message)
 	answer(w, http.StatusOK, message)
 }
 
@@ -519,6 +521,7 @@ func (h *handler) stopMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.tellGitHub(r.PathValue("name"), &message)
 	answer(w, http.StatusOK, message)
 }
 
@@ -958,6 +961,9 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithTurns tells which tasks reached GitHub from t (MSG-20).
+func WithTurns(t Turns) HandlerOption { return func(h *handler) { h.turns = t } }
 
 // WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
 func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }

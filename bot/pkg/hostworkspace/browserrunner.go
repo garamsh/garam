@@ -49,6 +49,10 @@ func (b *HeldBrowser) Version() string { return b.launch.Version }
 // Hosts are the names the browser reaches.
 func (b *HeldBrowser) Hosts() []string { return b.launch.Hosts }
 
+// Turns is the turn folder the browser's connections to GitHub are held to, empty for one started by a
+// program that held them to none.
+func (b *HeldBrowser) Turns() string { return string(b.launch.Turns) }
+
 // Note is what the place before last had the runner keep, empty for nothing.
 func (b *HeldBrowser) Note() json.RawMessage { return b.note }
 
@@ -81,9 +85,13 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	egress := filepath.Join(dir, runnerEgressName)
 	b.launch = runnerBrowser{
 		Argv: r.Sandbox.bubblewrap.args(r.Sandbox.browserSandbox(spec, egress, argv)), Egress: hostText(egress),
-		Hosts: spec.Hosts, PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
+		Hosts: spec.Hosts, Turns: hostText(spec.Turns), PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
 	}
-	if err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil); err == nil {
+	err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil)
+	if err == nil && b.launch.Turns != "" {
+		err = runner.holdsTurns(ctx)
+	}
+	if err == nil {
 		err = b.attach(ctx)
 	}
 	if err != nil {
@@ -91,6 +99,20 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	}
 
 	return b, nil
+}
+
+// holdsTurns fails unless the runner says that its browser is held to a turn folder. One of an earlier program
+// drops the folder it does not know.
+func (c *runnerClient) holdsTurns(ctx context.Context) error {
+	state, err := c.state(ctx)
+	if err != nil {
+		return err
+	}
+	if state.Browser == nil || state.Browser.Turns == "" {
+		return errors.New("its runner is of an earlier program, which holds no turns")
+	}
+
+	return nil
 }
 
 // Running takes the lease of each browser whose runner runs on since a place before. One that cannot be held

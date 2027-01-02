@@ -49,6 +49,9 @@ type BrowserSpec struct {
 	// Hosts are the names the browser reaches, on port 80 and 443 and at public addresses alone. The
 	// sandbox has no other way out, no secret, no sign-in host and no trusted root of its own.
 	Hosts []string
+	// Turns is the turn folder of the Bot the browser is of (TurnDir), which its connections to GitHub are held
+	// to as a workspace's are. Empty holds them to none.
+	Turns string
 	// pcTold is egressRules.pcTold.
 	pcTold bool
 	// RuntimeDir is an absolute folder, short enough for a socket's path, where the sandbox's egress

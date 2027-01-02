@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // stopSoon is how long a person's stop may take to end a task: far under the 30 seconds after which
@@ -103,21 +105,50 @@ func TestDriver_AsksAgainForAStopAfterAFailure(t *testing.T) {
 	}
 }
 
-// A refusal of the request is no failure of the turn: it runs on to its end, and a garam that has no such
-// request is not asked for the next turn either.
+// A refusal of the request is no failure of the turn: it runs on to its end. A garam that has no such
+// request is asked none for an hour.
 func TestDriver_AsksNoMoreWhereGaramRefusesTheHeldRequest(t *testing.T) {
-	for status, asked := range map[int]int{http.StatusNotFound: 1, http.StatusConflict: 2} {
-		g := startGaram(t)
-		out := &logs{}
-		source := chatBot(t, g, out)
-		g.chat.watchStatuses = []int{status, status}
-		driver := runDriverOn(t, startAdapter(t), driverBot(agentfake.Harness), source, &sleeps{}, out)
-		g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
-		require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return driver.Status().Completed == 1 && len(acked) == 1 }, stopSoon, time.Millisecond)
-		g.chatPost(turn{id: "turn-2", sender: person, body: "and again"})
-		require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, stopSoon, time.Millisecond)
+	tests := []struct {
+		name          string
+		status        int
+		after         time.Duration
+		asksNextTurns bool
+	}{
+		{name: "a hand-out that is not the turn's", status: http.StatusConflict, asksNextTurns: true},
+		{name: "a garam with no such request", status: http.StatusNotFound},
+		{name: "an hour after it had none", status: http.StatusNotFound, after: time.Hour, asksNextTurns: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g := startGaram(t)
+			source := chatBot(t, g, &logs{})
+			g.chat.watchStatuses = []int{tc.status}
+			p := startAdapter(t)
+			// The first turn waits until its request was refused.
+			p.ending.Store(true)
+			var passed atomic.Int64
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Messages: source, Sleep: (&sleeps{}).sleep,
+				Now: func() time.Time { return time.Now().Add(time.Duration(passed.Load())) },
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+			g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+			require.Eventually(t, func() bool { return len(g.chatWatches()) == 1 }, stopSoon, time.Millisecond)
+			p.ending.Store(false)
+			require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, stopSoon, time.Millisecond)
+			assert.Len(t, g.chatWatches(), 1, "the refused turn is asked of again")
 
-		assert.Never(t, func() bool { return len(g.chatWatches()) > asked }, 200*time.Millisecond, 10*time.Millisecond, "status %d", status)
+			passed.Store(int64(tc.after))
+			g.chatPost(turn{id: "turn-2", sender: person, body: agentfake.HoldText})
+			require.Eventually(t, func() bool { s, ok := p.session(); return ok && s.Task != "" }, stopSoon, time.Millisecond)
+
+			if tc.asksNextTurns {
+				require.Eventually(t, func() bool { return len(g.chatWatches()) == 2 }, stopSoon, time.Millisecond)
+				return
+			}
+			assert.Never(t, func() bool { return len(g.chatWatches()) > 1 }, 200*time.Millisecond, 10*time.Millisecond)
+		})
 	}
 }
 

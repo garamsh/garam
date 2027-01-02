@@ -13,8 +13,9 @@ import (
 // once, however long the harness says nothing.
 type stopHearer interface {
 	// awaitStop waits until the person stopped m or deleted its chat, and reports true. It reports false
-	// where it will hear nothing of m, ctx ending among the reasons. sleep waits between two asks.
-	awaitStop(ctx context.Context, m Message, sleep func(context.Context, time.Duration) error) bool
+	// where it will hear nothing of m, ctx ending among the reasons. now is the clock, and sleep waits between
+	// two asks.
+	awaitStop(ctx context.Context, m Message, now func() time.Time, sleep func(context.Context, time.Duration) error) bool
 }
 
 // hearing is the wait for a stop of the current message.
@@ -36,7 +37,7 @@ func (d *Driver) hear(ctx context.Context) {
 	m := *d.current
 	go func() {
 		defer close(h.done)
-		if source.awaitStop(ctx, m, d.cfg.Sleep) {
+		if source.awaitStop(ctx, m, d.cfg.Now, d.cfg.Sleep) {
 			close(h.stopped)
 		}
 	}()
@@ -84,10 +85,12 @@ const (
 
 // awaitStop holds watchBotChatTurn for m's turn, one request after another, until garam says that the
 // person stopped it or that it went with its chat's deletion. A turn that went is answered nothing.
-func (c *ChatSource) awaitStop(ctx context.Context, m Message, sleep func(context.Context, time.Duration) error) bool {
+func (c *ChatSource) awaitStop(
+	ctx context.Context, m Message, now func() time.Time, sleep func(context.Context, time.Duration) error,
+) bool {
 	c.mu.Lock()
 	held, ok := c.held[m.ID]
-	absent := time.Now().Before(c.unwatched)
+	absent := now().Before(c.unwatched)
 	c.mu.Unlock()
 	// A garam of before names no hand-out, and holds no request.
 	if !ok || held.handout == "" || absent {
@@ -114,7 +117,7 @@ func (c *ChatSource) awaitStop(ctx context.Context, m Message, sleep func(contex
 			}
 		case status == http.StatusNotFound:
 			c.mu.Lock()
-			c.unwatched = time.Now().Add(watchAbsent)
+			c.unwatched = now().Add(watchAbsent)
 			c.mu.Unlock()
 			c.warn("a stop is not heard of while the task runs", chatRefusal(status, body, "held request"))
 			return false

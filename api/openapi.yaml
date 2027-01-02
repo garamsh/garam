@@ -31187,9 +31187,8 @@ components:
           readOnly: true
           description: >-
             `true` where there are teams or bots the caller may not read,
-            which a change the caller makes leaves as they are, so a body
-            may name none where some of them stay. A body's `others` is
-            ignored.
+            which a change the caller makes leaves as they are. A body's
+            `others` is ignored.
     OrgSkillDraft:
       type: object
       required: [name, summary, body, pageVersion, left]

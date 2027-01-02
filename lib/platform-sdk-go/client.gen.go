@@ -13707,7 +13707,7 @@ type OrgSkillTarget struct {
 	// Bots The GRNs of bots named by themselves. Each is one the organization declared on a cluster or one in a seat of it, and one in a seat is still given only what its owner accepted. A bot is taken out when its declaration is deleted or it leaves its seat, and is not put back. An answer leaves out those the caller may not read.
 	Bots *[]string `json:"bots,omitempty"`
 
-	// Others `true` where there are teams or bots the caller may not read, which a change the caller makes leaves as they are, so a body may name none where some of them stay. A body's `others` is ignored.
+	// Others `true` where there are teams or bots the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored.
 	Others *bool `json:"others,omitempty"`
 
 	// Teams The teams' GRNs. An answer leaves out those the caller may not read and those deleted, so it may be empty.

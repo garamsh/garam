@@ -617,3 +617,7 @@ Each is filled in here before the part that first writes it is merged.
     `<name>-<digits>`, under `%USERPROFILE%\.garam\linux`. Only the
     person's account, the system and the administrators have access to
     that folder and what is in it.
+- 2027-01-02 — The row of the mark, as filled in above, does not say how
+  an import that was cut is told from a whole one: a cut at the end of
+  one file of the tar reads as its end. The last file of an import is
+  `/etc/garam/whole`, root's, mode 0644, holding `whole`.

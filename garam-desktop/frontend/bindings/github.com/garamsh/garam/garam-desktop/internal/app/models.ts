@@ -1999,6 +1999,15 @@ export interface Update {
 }
 
 /**
+ * WorkerConnection is a connection of a bot's organization that the
+ * bot's workers can be given.
+ */
+export interface WorkerConnection {
+    "name": string;
+    "provider": string;
+}
+
+/**
  * WorkerDetail is a worker with what it asked and answered.
  */
 export interface WorkerDetail {

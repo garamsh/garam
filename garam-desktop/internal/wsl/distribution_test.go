@@ -100,6 +100,9 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 		// The mark's script: it prints a file of root's with mode 644.
 		m, ok := f.distributions[args[1]]["/etc/garam/mark.json"]
 		if ok && m.uid == 0 && m.mode == 0o644 {
+			if _, whole := f.distributions[args[1]]["/etc/garam/whole"]; whole {
+				return append(slices.Clone(m.body), "\nwhole\n"...), nil
+			}
 			return m.body, nil
 		}
 		return nil, nil
@@ -141,7 +144,7 @@ func TestImport_MarksTheDistributionBeforeAnythingElseOfIt(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "garam-linux-"+snapshot, name)
-	assert.Equal(t, []string{"/etc", "/etc/garam", "/etc/garam/mark.json", "/etc/wsl.conf"}, f.order)
+	assert.Equal(t, []string{"/etc", "/etc/garam", "/etc/garam/mark.json", "/etc/wsl.conf", "/etc/garam/whole"}, f.order)
 	assert.Contains(t, string(f.distributions[name]["/etc/garam/mark.json"].body), `"build":"release"`)
 	made, err := d.Made(t.Context())
 	require.NoError(t, err)
@@ -409,4 +412,54 @@ func TestRemoveBroken_KeepsWhatItCannotTellIsOurs(t *testing.T) {
 	_, err = d.RemoveBroken(t.Context(), name)
 	require.ErrorIs(t, err, wsl.ErrNotOurs)
 	assert.Empty(t, f.unregistered)
+}
+
+// As where the holder was killed in its first import, whose tar was then
+// taken for whole.
+func TestImport_MakesAnewOneThatWasNotImportedToTheEnd(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	assert.Equal(t, "/etc/garam/whole", f.order[len(f.order)-1], "what says that it is whole is not the last file")
+	delete(f.distributions[name], "/etc/garam/whole")
+
+	made, err := d.Made(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, made)
+
+	again, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	assert.Equal(t, name, again)
+	assert.Equal(t, []string{name}, f.unregistered)
+
+	delete(f.distributions[name], "/etc/garam/whole")
+	require.NoError(t, d.Remove(t.Context(), name), "garam made it either way")
+}
+
+func TestImport_LeavesAWholeOneOfItsName(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	_, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+
+	_, err = d.Import(t.Context(), snapshot, system(t, "./a"))
+
+	require.ErrorIs(t, err, wsl.ErrExists)
+	assert.Empty(t, f.unregistered)
+}
+
+func TestMade_FailsWhereTheSetupsIdentityWasLost(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filepath.Join(d.Folder, "setup")))
+
+	made, err := d.Made(t.Context())
+
+	require.ErrorIs(t, err, wsl.ErrOtherSetup)
+	assert.Empty(t, made)
+	assert.Contains(t, f.distributions, name)
 }

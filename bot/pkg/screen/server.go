@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -71,6 +72,8 @@ type Manager struct {
 	// held is the targets the person has taken over, with when each lease ends: until a hand back, or
 	// until the lease is not renewed.
 	held map[string]time.Time
+	// opened holds the targets the person who holds them has put an input to.
+	opened map[string]bool
 	// lease is how long a take over lasts without the person's frame or input renewing it.
 	lease time.Duration
 }
@@ -118,7 +121,7 @@ func recordOf(ctx context.Context) *record {
 
 // NewManager returns a Manager over src, each call and round checked with permit.
 func NewManager(src Source, permit Permit) *Manager {
-	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, lease: HoldLease}
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, opened: map[string]bool{}, lease: HoldLease}
 }
 
 // Lease sets how long a take over lasts without being renewed (HoldLease where it is not set).
@@ -315,9 +318,54 @@ func (m *Manager) heldLocked(kind string) bool {
 
 func (m *Manager) releaseLocked(kind string) {
 	delete(m.held, kind)
+	delete(m.opened, kind)
 	if r, ok := m.running[kind]; ok {
 		r.refs = map[string]map[string]int64{}
 	}
+	m.handLocked(kind)
+}
+
+// shows fails where the Bot's task may not be answered what a page of host shows.
+func (m *Manager) shows(r *running, host string) error {
+	t, ok := r.target.(Showing)
+	if !ok {
+		return nil
+	}
+	if err := t.Shows(host); err != nil {
+		// The host is not named: a page's maker chose it, and the list of tabs withholds the address.
+		return refuse(CodeSiteRefused, "what a site of GitHub's shows is not open to this task: %v", err)
+	}
+
+	return nil
+}
+
+// showsTab is shows for every document tab shows now.
+func (m *Manager) showsTab(ctx context.Context, r *running, tab string) error {
+	t, ok := r.target.(Showing)
+	if !ok {
+		return nil
+	}
+	hosts, err := t.Drawn(ctx, tab)
+	if err != nil {
+		return err
+	}
+	for _, host := range hosts {
+		if err := m.shows(r, host); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// hostname is the host of a page's address, empty where it has none.
+func hostname(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+
+	return u.Hostname()
 }
 
 // tab is the tab of a call: the one named, or the one used last, or the first the browser has.

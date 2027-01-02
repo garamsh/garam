@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"strings"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -30,13 +34,18 @@ import (
 // it by its name: it holds the agent-sandbox place's, with a body beside each.
 const bodiesPlaceName = "bodies"
 
-// bodiesOptions turn bots on Adam on (bot ADR 0153). All are given together or none is.
+// bodiesOptions turn bots on Adam on (bot ADR 0153). All are given together or none is, but for where a
+// body lies: nodeSelector, tolerations and storageClass are each optional.
 type bodiesOptions struct {
 	namespace    string
 	adamImage    string
 	adapterImage string
 	routes       string
 	policyHash   string
+
+	nodeSelector string
+	tolerations  string
+	storageClass string
 }
 
 func (o *bodiesOptions) register(fs *flag.FlagSet) {
@@ -52,6 +61,44 @@ func (o *bodiesOptions) register(fs *flag.FlagSet) {
 			"maxTaskMicroUSD}.")
 	fs.StringVar(&o.policyHash, "bodies-policy-hash", "",
 		"The SHA-256 of the text of the bodies' admission policy, which the connector finds the policy by.")
+	fs.StringVar(&o.nodeSelector, "bodies-node-selector", "",
+		"The node labels a body's Pod is kept to, as a JSON object. Empty, every node.")
+	fs.StringVar(&o.tolerations, "bodies-tolerations", "",
+		"The tolerations of a body's Pod, as a JSON list of Kubernetes tolerations.")
+	fs.StringVar(&o.storageClass, "bodies-storage-class", "",
+		"The storage class of a new body's volume. Empty, the cluster's default. A volume that exists keeps its own.")
+}
+
+// placement is the node selector and the tolerations of a body's Pod, each nil where its option is empty.
+func (o bodiesOptions) placement() (map[string]string, []corev1.Toleration, error) {
+	var selector map[string]string
+	if err := strictJSON(o.nodeSelector, &selector); err != nil {
+		return nil, nil, fmt.Errorf("--bodies-node-selector: %w", err)
+	}
+	var tolerations []corev1.Toleration
+	if err := strictJSON(o.tolerations, &tolerations); err != nil {
+		return nil, nil, fmt.Errorf("--bodies-tolerations: %w", err)
+	}
+
+	return selector, tolerations, nil
+}
+
+// strictJSON decodes the one JSON value of text into into, refusing an unknown field, and leaves into as
+// it is where text is empty.
+func strictJSON(text string, into any) error {
+	if text == "" {
+		return nil
+	}
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("holds more than one JSON value")
+	}
+
+	return nil
 }
 
 // on is whether the options turn bodies on.
@@ -104,6 +151,10 @@ func bodiesOf(
 	if err != nil {
 		return nil, fmt.Errorf("--bodies-routes: %w", err)
 	}
+	nodeSelector, tolerations, err := o.bodies.placement()
+	if err != nil {
+		return nil, err
+	}
 	computers, ok := sandboxes.(bodyworkspace.Workspaces)
 	runs, keeps := sandboxes.(enginekube.Runs)
 	if !ok || !keeps {
@@ -138,6 +189,7 @@ func bodiesOf(
 		Namespace: o.bodies.namespace, ComputerNamespace: o.sandboxNamespace,
 		AdamImage: o.bodies.adamImage, AdapterImage: o.bodies.adapterImage, Routes: routes.Places(),
 		Policy: env.release.Namespace + "." + env.release.Name + "-bodies", PolicyHash: o.bodies.policyHash,
+		NodeSelector: nodeSelector, Tolerations: tolerations, StorageClass: o.bodies.storageClass,
 		Log: env.log,
 	})
 	if err != nil {

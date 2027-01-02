@@ -5,6 +5,7 @@ import {
   BotPermissionService,
   ChangeService,
   ConnectorService,
+  WorkerConnectionService,
   DocumentService,
   GivenWorkService,
   MaterialService,
@@ -451,6 +452,23 @@ export const hubCore = {
   },
   takeBackConnector: async (id: string, bot: string) => {
     await ConnectorService.TakeBack(id, bot);
+  },
+  // Whether a bot's workers are given a connector the bot has too.
+  setConnectorForWorkers: async (id: string, bot: string, on: boolean) => {
+    await ConnectorService.SetForWorkers(id, bot, on);
+  },
+  // The connections of its organization a bot's workers can be given,
+  // none for anyone but the bot's owner.
+  workerConnections: async (bot: string) =>
+    (await WorkerConnectionService.Allowed(bot)) ?? [],
+  connectionsKeptFromWorkers: async (bot: string) =>
+    (await ConnectorService.ConnectionsKeptFromWorkers(bot)) ?? [],
+  setConnectionForWorkers: async (
+    connection: string,
+    bot: string,
+    on: boolean,
+  ) => {
+    await ConnectorService.SetConnectionForWorkers(connection, bot, on);
   },
   // Starts signing in to a service, such as "github", for its connector.
   startConnectorSignIn: async (provider: string) =>

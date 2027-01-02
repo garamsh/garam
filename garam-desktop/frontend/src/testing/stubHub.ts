@@ -132,6 +132,10 @@ export const stubHub: HubCore = {
   }),
   giveConnector: async () => {},
   takeBackConnector: async () => {},
+  setConnectorForWorkers: async () => {},
+  workerConnections: async () => [],
+  connectionsKeptFromWorkers: async () => [],
+  setConnectionForWorkers: async () => {},
   startConnectorSignIn: async () => {
     throw new Error("no hub");
   },

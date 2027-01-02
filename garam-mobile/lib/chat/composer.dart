@@ -69,6 +69,13 @@ class ComposerState extends State<Composer> {
         MediaQuery.textScalerOf(context).scale(1) >=
         ComposerMeasures.largeTextScale;
     final muted = ComposerMeasures.text.style(palette.mutedForeground);
+    // The least target, on Android wider than the send looks. What it
+    // reaches past the send is taken from the room around it, so that the
+    // composer stands as drawn.
+    final target = Theme.of(context).platform == TargetPlatform.android
+        ? kMinInteractiveDimension
+        : ComposerMeasures.send;
+    final past = (target - ComposerMeasures.send) / 2;
     return Container(
       margin: const EdgeInsets.fromLTRB(
         ComposerMeasures.side,
@@ -76,11 +83,11 @@ class ComposerState extends State<Composer> {
         ComposerMeasures.side,
         ComposerMeasures.bottom,
       ),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         ComposerMeasures.start,
         ComposerMeasures.top,
-        ComposerMeasures.end,
-        ComposerMeasures.inner,
+        ComposerMeasures.end - past,
+        ComposerMeasures.inner - past,
       ),
       decoration: BoxDecoration(
         border: Border.all(color: palette.input),
@@ -89,8 +96,8 @@ class ComposerState extends State<Composer> {
       child: Column(
         children: [
           Container(
-            constraints: const BoxConstraints(
-              minHeight: ComposerMeasures.lineMin,
+            constraints: BoxConstraints(
+              minHeight: ComposerMeasures.lineMin - past,
             ),
             padding: const EdgeInsets.fromLTRB(
               ComposerMeasures.lineStart,
@@ -124,6 +131,7 @@ class ComposerState extends State<Composer> {
                 final ready = draft.text.trim().isNotEmpty;
                 return _button(
                   context,
+                  target: target,
                   label: words.sendMessage,
                   onTap: ready ? _send : null,
                   fill: ready ? palette.primary : palette.muted,
@@ -143,18 +151,16 @@ class ComposerState extends State<Composer> {
     );
   }
 
-  /// The send shows that it is pressed, and takes a finger over the
-  /// platform's least target, which on Android is wider than it looks.
+  /// The send shows that it is pressed, and takes a finger over
+  /// [target].
   Widget _button(
     BuildContext context, {
+    required double target,
     required String label,
     required VoidCallback? onTap,
     required Color fill,
     required Widget mark,
   }) {
-    final target = Theme.of(context).platform == TargetPlatform.android
-        ? kMinInteractiveDimension
-        : ComposerMeasures.send;
     final round = BorderRadius.circular(ComposerMeasures.sendRadius);
     return Semantics(
       container: true,

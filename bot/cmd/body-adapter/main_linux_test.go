@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/conversationfolder"
 )
 
 const (
@@ -100,7 +102,9 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 	dir, err := os.MkdirTemp("", "ba-")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	root, body, work, door := filepath.Join(dir, "r"), filepath.Join(dir, "b"), filepath.Join(dir, "w"), filepath.Join(dir, "g")
+	// The body's is at its place in the Pod, as it is there for a socket's path to be short enough.
+	root, body, work, door := filepath.Join(dir, "r"), "/tmp/"+rand.Text()[:4], filepath.Join(dir, "w"), filepath.Join(dir, "g")
+	t.Cleanup(func() { _ = os.RemoveAll(body) })
 	for _, d := range []string{root, body, work, door} {
 		require.NoError(t, os.Mkdir(d, 0o700))
 	}
@@ -109,7 +113,7 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 	require.NoError(t, syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""))
 	require.NoError(t, syscall.Mount("tmpfs", root, "tmpfs", 0, "mode=0755"))
 	t.Cleanup(func() { assert.NoError(t, syscall.Unmount(root, syscall.MNT_DETACH)) })
-	for _, d := range []string{"var/lib/adam", "run/garam-bot", "run/sandbox/gateway", ".garam-bot/bin"} {
+	for _, d := range []string{"body", "run/garam-bot", "run/sandbox/gateway", ".garam-bot/bin"} {
 		require.NoError(t, os.MkdirAll(filepath.Join(root, d), 0o755))
 	}
 	for from, to := range map[string]string{"body-adapter": "body-adapter", "workspacefile": ".garam-bot/bin/workspacefile"} {
@@ -117,7 +121,7 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(root, to), program, 0o755))
 	}
-	require.NoError(t, syscall.Mount(body, filepath.Join(root, "var/lib/adam"), "", syscall.MS_BIND, ""))
+	require.NoError(t, syscall.Mount(body, filepath.Join(root, "body"), "", syscall.MS_BIND, ""))
 	require.NoError(t, syscall.Mount("tmpfs", filepath.Join(root, "run/garam-bot"), "tmpfs", 0, "size=4m,mode=0700"))
 	require.NoError(t, syscall.Mount(door, filepath.Join(root, "run/sandbox/gateway"), "", syscall.MS_BIND, ""))
 	require.NoError(t, syscall.Mount("", root, "", syscall.MS_REMOUNT|syscall.MS_BIND|syscall.MS_RDONLY, ""))
@@ -137,22 +141,39 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 	gateway.Start()
 	t.Cleanup(gateway.Close)
 
-	core := exec.Command(adam["ADAM_CONFORMANCE"], "body", "--core", adam["ADAM_CORE"], "--dir", body)
+	// The body starts on the folder that the adapter opens.
 	var coreSaid bytes.Buffer
-	core.Stderr = &coreSaid
-	core.WaitDelay = time.Second
-	require.NoError(t, core.Start())
-	t.Cleanup(func() {
-		_ = core.Process.Kill()
-		_ = core.Wait()
-	})
-	require.Eventually(t, func() bool {
-		conn, err := net.Dial("unix", filepath.Join(body, "body.sock"))
-		if err == nil {
-			_ = conn.Close()
+	started := make(chan *exec.Cmd, 1)
+	following, unfollow := context.WithCancel(context.Background())
+	go func() {
+		defer close(started)
+		for ; following.Err() == nil; time.Sleep(10 * time.Millisecond) {
+			open, err := conversationfolder.Current(body)
+			if err != nil || open == "" {
+				continue
+			}
+			core := exec.Command(adam["ADAM_CONFORMANCE"], "body", "--core", adam["ADAM_CORE"], "--dir", filepath.Join(body, open))
+			core.Stderr = &coreSaid
+			core.WaitDelay = time.Second
+			if err := core.Start(); err != nil {
+				t.Errorf("start the body: %v", err)
+				return
+			}
+			started <- core
+
+			return
 		}
-		return err == nil
-	}, 10*time.Second, 10*time.Millisecond, "the body does not listen: %s", &coreSaid)
+	}()
+	t.Cleanup(func() {
+		unfollow()
+		if core := <-started; core != nil {
+			_ = core.Process.Kill()
+			_ = core.Wait()
+		}
+		if t.Failed() {
+			t.Logf("the body said: %s", &coreSaid)
+		}
+	})
 
 	// The token of interface 2, written as the provider writes it.
 	write := inRoot(root, "/.garam-bot/bin/workspacefile", "write", v1alpha1.TokenPath)
@@ -160,7 +181,7 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 	out, err := write.CombinedOutput()
 	require.NoError(t, err, string(out))
 
-	adapter := inRoot(root, "/body-adapter", "--body=/var/lib/adam", "--gateway=/run/sandbox/gateway/gateway.sock")
+	adapter := inRoot(root, "/body-adapter", "--body=/body", "--gateway=/run/sandbox/gateway/gateway.sock")
 	adapter.Env = []string{specVariable + "=" + placedSpec(t, adam, work), v1alpha1.SocketVariable + "=/run/garam-bot/agent.sock"}
 	var said bytes.Buffer
 	adapter.Stdout, adapter.Stderr = &said, &said
@@ -214,7 +235,7 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 		Home:  &v1alpha1.Home{Soul: "You are a careful bot."},
 	}, nil))
 	require.Equal(t, http.StatusAccepted, call(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{
-		ID: "one", Conversation: "conversation-chat-1", Input: []v1alpha1.Input{{Text: "say hello", From: "a person"}},
+		ID: "one", Conversation: "conversation-chat-1", Input: []v1alpha1.Input{{Text: "say hello", From: "a person", Origin: v1alpha1.OriginPerson}},
 	}, nil))
 
 	require.Eventually(t, func() bool {
@@ -235,7 +256,7 @@ func runTask(t *testing.T, adam map[string]string, built string) {
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, []string{"http://node.example:443/v1/namespaces/computers/sandboxes/bot-1/exec Bearer {sandbox-route:node-api}"}, execs)
-	assert.FileExists(t, filepath.Join(body, "adapter.json"))
+	assert.FileExists(t, filepath.Join(body, conversationfolder.Of("conversation-chat-1"), "adapter.json"))
 }
 
 // placedSpec is a spec in the form pkg/bodyworkspace writes, with the programs of a body with no box and

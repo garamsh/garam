@@ -70,7 +70,7 @@ kubectl -n garam-system create configmap node-roots --from-file=ca.crt="$pki/ca.
   --set "images.runtime=$RUNTIME" --set "images.workspaceHelper=$WORKSPACEFILE" \
   --set "images.agents.claude-code=$CLAUDE_CODE" \
   --set "images.agents.adam=$CLAUDE_CODE" \
-  --set "images.adam=$ADAM" --set "images.bodyAdapter=$BODY_ADAPTER" \
+  --set "images.bodyAdapter=$BODY_ADAPTER" \
   --set "workspaces.agentSandbox.nodeAPI.cidr=$address/32" \
   --set-json "connector.tokenBroker.senders=[{\"namespace\":\"mica-gateway\",\"serviceAccount\":\"sluice\",\"cidr\":\"$address/32\"}]" \
   --set "connector.tokenBroker.caNamespaces={mica-gateway}" \

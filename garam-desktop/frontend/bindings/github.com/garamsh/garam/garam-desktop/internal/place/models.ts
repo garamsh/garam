@@ -112,6 +112,14 @@ export interface Bot {
 export type BotChange = v1alpha1$0.BotChange;
 
 /**
+ * ChatBot is a side Bot that holds a further chat of the owner's Bot Of.
+ */
+export interface ChatBot {
+    "of": string;
+    "state": Bot;
+}
+
+/**
  * DaemonStatus is what the PC's daemon says of itself: its own release,
  * the kind of place it keeps and how its workspace providers stand.
  */

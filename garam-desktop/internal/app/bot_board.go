@@ -303,6 +303,17 @@ func connectionsOf(platform registeredbot.Platform, acting account.Acting) botto
 	return nil
 }
 
+// emailOf answers the email of the registered bots, nil on a PC with no
+// account, whose bots have none.
+func emailOf(platform registeredbot.Platform, acting account.Acting) bottool.OrganizationEmail {
+	if p, ok := platform.(interface {
+		Email(account.Acting) bottool.OrganizationEmail
+	}); ok {
+		return p.Email(acting)
+	}
+	return nil
+}
+
 // contactsOf answers whom the registered bots can write to in their
 // organization, else a refusal that asks to sign in.
 func contactsOf(platform registeredbot.Platform, acting account.Acting) bottool.Contacts {

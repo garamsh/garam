@@ -9,7 +9,7 @@ import { type ChatBot, Kind, type Participant, type Sent } from "../core/hub";
 import { botChats, ORG_REFRESH_MS } from "../core/orgChats";
 import { useOrgPresence } from "../orgs/orgPresence";
 import { ListingState } from "../core/place";
-import { atWork, stateOf } from "../bots/state";
+import { atWorkInChats, stateOf } from "../bots/state";
 import { usePolled } from "../lib/usePolled";
 import { type ChatCore } from "./Chat";
 
@@ -122,10 +122,6 @@ export function useChatRows({
       every.filter((one) => states.get(one.id)?.archived).map(asShown),
     ];
   }, [recent, bots, open, states, deleted, asShown, t]);
-  const working = useMemo(
-    () => new Set(listing.data?.bots?.filter(atWork).map((bot) => bot.name)),
-    [listing.data],
-  );
   // Whether the last read of the place says which bots work.
   const placeRead =
     !listing.failure && listing.data?.state === ListingState.ListingRead;
@@ -138,6 +134,7 @@ export function useChatRows({
       (listing.data?.bots ?? []).map((one) => [one.name, one] as const),
     );
     const every = bots ?? [];
+    const inChats = atWorkInChats(listing.data?.chatBots ?? {});
     // The open chat has its row while its bot's organization is silent.
     const shownToo =
       open && !every.some((one) => one.id === open.id) ? [open] : [];
@@ -183,7 +180,9 @@ export function useChatRows({
             ];
           }
           const bot = here.get(one.id);
-          const kind = bot && placeRead ? stateOf(bot, t, String).kind : "";
+          let kind = bot && placeRead ? stateOf(bot, t, String).kind : "";
+          // It is at work where a further chat of its is.
+          if (kind === "ready" && inChats.has(one.id)) kind = "working";
           return [
             one.id,
             {
@@ -225,7 +224,6 @@ export function useChatRows({
     asShown,
     chats,
     archived,
-    working,
     placeRead,
     rows,
     recent,

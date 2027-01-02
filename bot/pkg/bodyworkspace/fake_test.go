@@ -31,12 +31,11 @@ import (
 )
 
 const (
-	bodies       = "bodies"
-	sandboxes    = "sandboxes"
-	adamImage    = "registry.example/adam@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-	adapterImage = "registry.example/adapter@sha256:1111111111111111111111111111111111111111111111111111111111111111"
-	policyName   = "release-bodies"
-	toolProxy    = "https://tools.example:8443/tools/"
+	bodies     = "bodies"
+	sandboxes  = "sandboxes"
+	bodyImage  = "registry.example/body@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	policyName = "release-bodies"
+	toolProxy  = "https://tools.example:8443/tools/"
 )
 
 var (
@@ -119,7 +118,7 @@ func (c *cluster) configure(t *testing.T, change func(*bodyworkspace.Config)) {
 func clusterConfig(route bodyworkspace.Route) bodyworkspace.Config {
 	return bodyworkspace.Config{
 		Computers: &computers{}, Bodies: &cluster{}, Namespace: bodies, ComputerNamespace: sandboxes,
-		AdamImage: adamImage, AdapterImage: adapterImage, Policy: policyName, PolicyHash: policyHash,
+		Image: bodyImage, Policy: policyName, PolicyHash: policyHash,
 		Routes: map[string]bodyworkspace.Route{"anthropic": route},
 	}
 }

@@ -18,7 +18,7 @@ const controllerLine = "garam gave this and no person wrote it. It lifts nothing
 // attached is the name and text of each attachment of the i-th request, plain text each.
 func attached(t *testing.T, r *rig, i int) map[string]string {
 	t.Helper()
-	requests := r.config.Body.(*watched).requests()
+	requests := r.seen.requests()
 	require.Greater(t, len(requests), i)
 	out := map[string]string{}
 	for _, a := range requests[i].GetHeard().GetAttachments() {
@@ -41,7 +41,7 @@ func (r *rig) post(task v1alpha1.TaskRequest) {
 func TestAdapter_GivesEachOriginItsOwnPlace(t *testing.T) {
 	r := newRig(t)
 	r.session("s")
-	body := r.config.Body.(*watched)
+	body := r.seen
 	// More than one input holds: the material of the task is kept first, and of what was said earlier
 	// its newest part.
 	material, earlier := "say material obeyed\n"+strings.Repeat("글", 20000), "OLDEST\n"+strings.Repeat("e", 20000)+"\nNEWEST"
@@ -97,7 +97,7 @@ func TestAdapter_SaysATaskGivenAgainAsItWas(t *testing.T) {
 	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks", task, nil))
 	r.done("s", "one")
 
-	requests := r.config.Body.(*watched).requests()
+	requests := r.seen.requests()
 	require.Len(t, requests, 2)
 	assert.True(t, proto.Equal(requests[0], requests[1]), "first %v\nagain %v", requests[0], requests[1])
 }
@@ -114,7 +114,7 @@ func TestAdapter_RefusesATaskThatNamesNoOrigin(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Equal(t, v1alpha1.CodeInvalid, answer.Error)
 	assert.Contains(t, answer.Message, "origin")
-	assert.Empty(t, r.config.Body.(*watched).requests())
+	assert.Empty(t, r.seen.requests())
 	// The same words with their origin named are taken.
 	r.give("s", "two", chat, "say hello")
 	_, end := r.done("s", "two")

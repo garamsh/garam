@@ -297,7 +297,6 @@ export function Chat({
     asShown,
     chats,
     archived,
-    working,
     placeRead,
     rows,
     recent,
@@ -535,12 +534,14 @@ export function Chat({
           working={
             open.kind !== "bot" || !placeRead || placed || unbegun
               ? undefined
-              : atWorkIn(
-                  working.has(open.id),
-                  byBot.get(open.id)?.length ?? 0,
-                  works.data,
-                  chatId!,
-                )
+              : atWorkIn({
+                  bot: open.id,
+                  chat: chatId!,
+                  chats: byBot.get(open.id)?.length ?? 0,
+                  works: works.data,
+                  here: listing.data?.bots?.find((one) => one.name === open.id),
+                  side: listing.data?.chatBots?.[chatId!]?.state,
+                })
           }
           files={!placed}
           cluster={placed}

@@ -56,7 +56,7 @@ Keep the token in a file, `token`, and the root in `garam-root.pem`. The token i
 Both come from `registry.garam.sh`, which serves them to anyone, so your cluster pulls with no login (operator ADR 0118). Each operator release publishes them under one version, `<version>`, such as `0.1.0-dev.14`:
 
 - **The chart:** `oci://registry.garam.sh/garam/charts/garam-connector`, at `--version <version>`.
-- **The images:** the release's notes list each one as `<repository>:<version>@sha256:<digest>`, the form the chart requires: the manager, the connector and the tool proxy (`garam/bot/operator-*`), the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`), the Claude Code workspace (`garam/bot/claude-code`) and the adapter of a bot on Adam (`garam/bot/body-adapter`, for `images.bodyAdapter`, which is set only with `images.adam`). The registry does not yet serve the last one without a login. Use them as written: the digest is what your cluster runs.
+- **The images:** the release's notes list each one as `<repository>:<version>@sha256:<digest>`, the form the chart requires: the manager, the connector and the tool proxy (`garam/bot/operator-*`), the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`), the Claude Code workspace (`garam/bot/claude-code`) and the body of a bot on Adam (`garam/bot/body-adapter`, for `images.bodyAdapter`). The registry does not yet serve the last one without a login. Use them as written: the digest is what your cluster runs.
 
 To check what the registry holds for a version:
 

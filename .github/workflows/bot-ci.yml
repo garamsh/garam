@@ -114,7 +114,7 @@ jobs:
             case $f in
             .github/workflows/bot-ci.yml | bot/go.mod | bot/go.sum | bot/api/agent/* | \
               bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/* | \
-              bot/cmd/workspacefile/* | bot/internal/runleft/* | bot/pkg/guestfile/* | \
+              bot/internal/conversationfolder/* | bot/build/body-adapter.Dockerfile | bot/cmd/workspacefile/* | bot/internal/runleft/* | bot/pkg/guestfile/* | \
               bot/pkg/bodyworkspace/* | bot/operator/test/k3s/versions.env) adapter=true ;;
             esac
           done <<EOF

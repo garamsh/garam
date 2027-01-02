@@ -58,7 +58,12 @@
      where the branch is in the repository itself.
    - No title or body is given of an issue moved from another
      repository.
-   - The state of a check and the names of jobs are always given.
+   - The state of a check or a job is always given, and a run is told by
+     its workflow's file, never by the name the workflow words for it.
+     A run's branch and its jobs' names are given where decision 3 holds
+     for the run, the owner's allowance aside; another check's name
+     where the commit is the repository's own. Else a name is given only
+     where a check of the default branch's own has it.
 3. **A CI log or a file a run left is given only where all of these are
    read and hold,** and else the state and job names alone:
    - the run's head is in the repository itself;
@@ -66,9 +71,16 @@
      `workflow_dispatch`;
    - who began it and who ran it last may both write. GitHub's merge
      queue counts on the default branch and a protected one;
+   - for a pull request, everyone who wrote or renamed its title and
+     body may write;
    - for a merge group, the pull request's branch is in the repository
-     too;
-   - the owner allowed the workflow.
+     too, its title and body are so written, and what it was queued on
+     is already in the branch it lands on;
+   - the owner allowed the workflow. Until the owner chooses, those are
+     allowed that only these events begin, a scheduled one left out.
+
+   A trusted app's notes on a check are given only for the head of a
+   branch of the repository.
 4. **What was read so bears a narrow mark, "the writers of this
    repository".** It stays narrow through a wait, the start of a worker
    and the wake they bring. Words of another repository or any other

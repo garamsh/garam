@@ -159,21 +159,41 @@ func (j *judge) every(ctx context.Context, actors ...*actor) Reason {
 	return ""
 }
 
+// writers answers everyone who wrote t, and false where GitHub does not
+// tell them all.
+func (t text) writers() ([]*actor, bool) {
+	actors := []*actor{t.Author}
+	if t.LastEditedAt == nil && t.Editor == nil && (t.Edits == nil || len(t.Edits.Nodes) == 0) {
+		return actors, true
+	}
+	if t.Edits == nil || t.Edits.PageInfo.HasNextPage || len(t.Edits.Nodes) == 0 {
+		return nil, false
+	}
+	actors = append(actors, t.Editor)
+	for _, e := range t.Edits.Nodes {
+		actors = append(actors, e.Editor)
+	}
+	return actors, true
+}
+
+// renamers answers everyone who renamed a title, and false where GitHub
+// does not tell them all.
+func (r renames) renamers() ([]*actor, bool) {
+	var actors []*actor
+	for _, e := range r.Nodes {
+		actors = append(actors, e.Actor)
+	}
+	return actors, !r.PageInfo.HasNextPage
+}
+
 // body answers t's words where its author and every editor may write,
 // and with them the author's name. Where they may not it counts t as
 // hidden and answers neither.
 func (j *judge) body(ctx context.Context, t text) (words, author string, ok bool) {
-	actors := []*actor{t.Author}
-	edited := t.LastEditedAt != nil || t.Editor != nil || t.Edits != nil && len(t.Edits.Nodes) > 0
-	if edited {
-		if t.Edits == nil || t.Edits.PageInfo.HasNextPage || len(t.Edits.Nodes) == 0 {
-			j.hide(Untold)
-			return "", "", false
-		}
-		actors = append(actors, t.Editor)
-		for _, e := range t.Edits.Nodes {
-			actors = append(actors, e.Editor)
-		}
+	actors, told := t.writers()
+	if !told {
+		j.hide(Untold)
+		return "", "", false
 	}
 	if why := j.every(ctx, actors...); why != "" {
 		j.hide(why)
@@ -185,15 +205,12 @@ func (j *judge) body(ctx context.Context, t text) (words, author string, ok bool
 // title answers words where author and everyone who renamed it may
 // write, and else nothing, counted as hidden.
 func (j *judge) title(ctx context.Context, words string, author *actor, renamed renames) string {
-	if renamed.PageInfo.HasNextPage {
+	actors, told := renamed.renamers()
+	if !told {
 		j.hide(Untold)
 		return ""
 	}
-	actors := []*actor{author}
-	for _, e := range renamed.Nodes {
-		actors = append(actors, e.Actor)
-	}
-	if why := j.every(ctx, actors...); why != "" {
+	if why := j.every(ctx, append(actors, author)...); why != "" {
 		j.hide(why)
 		return ""
 	}

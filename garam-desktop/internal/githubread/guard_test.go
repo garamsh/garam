@@ -145,12 +145,12 @@ func TestPick_TakesAnAppsNumbersFromGitHub(t *testing.T) {
 		"/users/nobody[bot]": status(http.StatusNotFound),
 	}
 
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted("linter")}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted("linter")}))
 	picks, err := s.Picks(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []githubread.App{{Slug: "linter", Bot: 6, ID: 55}}, picks[0].Apps)
 	for _, slug := range []string{"person", "nobody", "a/b", ""} {
-		assert.Error(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(slug)}), slug)
+		assert.Error(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(slug)}), slug)
 	}
 }
 
@@ -352,7 +352,22 @@ func TestPullRequest_RefusesARepositoryNameOfAnotherShape(t *testing.T) {
 	for _, name := range []string{"o/..", "o/.", "o/r/pulls", "o", "o r/x", "../r"} {
 		_, err := s.PullRequest(t.Context(), "mira", githubread.Query{Repository: name, Number: 7})
 		assert.ErrorContains(t, err, "owner/name", name)
-		assert.Error(t, s.Pick(t.Context(), githubread.Pick{Repository: name}), name)
+		assert.Error(t, pick(s, t.Context(), githubread.Pick{Repository: name}), name)
 	}
 	assert.Empty(t, g.asked)
+}
+
+func TestPullRequest_ReadsOnThroughADiffThatIsNoText(t *testing.T) {
+	g, s := open(t)
+	g.pull, g.diff = pull("alice", "a title", home), "a"+strings.Repeat("\x80", 130_000)
+
+	q := query(githubread.Diff)
+	for pieces := 1; ; pieces++ {
+		require.LessOrEqual(t, pieces, 3)
+		a, err := s.PullRequest(t.Context(), "mira", q)
+		require.NoError(t, err)
+		if q.After = a.Next; q.After == "" {
+			break
+		}
+	}
 }

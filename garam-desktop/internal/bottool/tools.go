@@ -251,7 +251,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	var value any
 	switch c.Name {
-	case ReadPullRequest, ReadIssue:
+	case ReadPullRequest, ReadIssue, ReadChecks, ReadCIRun:
 		return s.readGitHub(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)

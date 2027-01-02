@@ -39,6 +39,9 @@ type github struct {
 	limited bool
 	diff    string
 	asked   []string
+	// rest is what a path answers, and raw what a file of it holds.
+	rest map[string]any
+	raw  map[string]string
 	// answers stands in for what a path, as "/graphql", is answered.
 	answers map[string]http.HandlerFunc
 }
@@ -52,7 +55,22 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, r)
 		return
 	}
+	if answer, ok := g.rest[path]; ok {
+		_ = json.NewEncoder(w).Encode(answer)
+		return
+	}
+	if file, ok := g.raw[path]; ok {
+		if path == "/blob" && r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, file)
+		return
+	}
 	switch {
+	case strings.HasSuffix(path, "/logs"):
+		w.Header().Set("Location", "/blob")
+		w.WriteHeader(http.StatusFound)
 	case path == "/graphql":
 		pull := object{}
 		for k, v := range g.pull {
@@ -80,7 +98,7 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slug := strings.TrimSuffix(strings.TrimPrefix(path, "/users/"), "[bot]")
 		_ = json.NewEncoder(w).Encode(object{"id": len(slug), "type": "Bot"})
 	case strings.HasPrefix(path, "/apps/"):
-		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(object{"id": 1000 + len(strings.TrimPrefix(path, "/apps/"))})
 	case path == "/repos/o/r":
 		_ = json.NewEncoder(w).Encode(object{"id": g.id, "full_name": "O/R"})
 	case path == "/repos/O/R/pulls/7":
@@ -124,7 +142,7 @@ func openAt(t *testing.T, now func() time.Time, apps ...string) (*github, github
 	t.Cleanup(server.Close)
 	s := githubread.NewService(sqlite.New(db), signedIn{},
 		func(_ context.Context, bot, _ string) (bool, error) { return bot == "mira", nil }, server.URL, now)
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...)}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...)}))
 	g.asked = nil
 	return g, s, server.URL
 }
@@ -381,12 +399,14 @@ func TestPick_KeepsTheNameAndNumberGitHubAnswers(t *testing.T) {
 
 	picks, err := s.Picks(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Apps: []githubread.App{{Slug: "dependabot", Bot: 10}}}}, picks)
+	assert.Equal(t, []githubread.Pick{{
+		Repository: "O/R", ID: home, Apps: []githubread.App{{Slug: "dependabot", Bot: 10, ID: 1010}}, Workflows: []string{},
+	}}, picks)
 
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r"}))
 	picks, err = s.Picks(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home}}, picks)
+	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Workflows: []string{}}}, picks)
 
 	require.NoError(t, s.Drop(t.Context(), "o/r"))
 	picks, err = s.Picks(t.Context())
@@ -452,4 +472,9 @@ func TestPullRequest_WhatGitHubCutShortIsNotTakenAsWhole(t *testing.T) {
 
 	assert.Empty(t, renamed.Item.Title)
 	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.Cut}}, cut.Hidden)
+}
+
+func pick(s githubread.Service, ctx context.Context, p githubread.Pick) error {
+	_, err := s.Pick(ctx, p)
+	return err
 }

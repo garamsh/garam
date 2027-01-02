@@ -453,6 +453,17 @@ func (j *judge) withheld(ctx context.Context, n node) Reason {
 	return j.one(ctx, n.Author)
 }
 
+// runeStart answers the start of the rune at, looked for step by step,
+// and at itself where the bytes there are no text.
+func runeStart(b []byte, at, step int) int {
+	for i := at; i >= 0 && i < len(b) && i > at-utf8.UTFMax && i < at+utf8.UTFMax; i += step {
+		if utf8.RuneStart(b[i]) {
+			return i
+		}
+	}
+	return at
+}
+
 // countedOnly is all that is given of the changes of a pull request
 // whose branch is withheld.
 func countedOnly(n node, why Reason) Answer {
@@ -496,8 +507,8 @@ func (j *judge) diff(ctx context.Context, q Query) (Answer, error) {
 	}
 	from = min(from, len(whole))
 	to := min(from+diffPage, len(whole))
-	for to < len(whole) && to > from && !utf8.RuneStart(whole[to]) {
-		to--
+	if to < len(whole) {
+		to = runeStart(whole, to, -1)
 	}
 	a := Answer{Diff: strings.ToValidUTF8(string(whole[from:to]), "�")}
 	if to < len(whole) {

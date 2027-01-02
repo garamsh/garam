@@ -38,7 +38,8 @@ func (r *Repository) Picks(ctx context.Context) ([]githubread.Pick, error) {
 	return picks, nil
 }
 
-// fill reads what the owner chose within a pick.
+// fill reads what the owner chose within a pick. No workflow allowed is an
+// empty list: a nil one is a choice not made.
 func (r *Repository) fill(ctx context.Context, p *githubread.Pick) error {
 	err := r.each(ctx, "SELECT slug, bot_id, app_id FROM github_repository_apps WHERE repository = ? ORDER BY slug",
 		[]any{p.Repository}, func(row *sql.Rows) error {
@@ -52,6 +53,7 @@ func (r *Repository) fill(ctx context.Context, p *githubread.Pick) error {
 	if err != nil {
 		return errorx.Wrap(err, "read the trusted apps")
 	}
+	p.Workflows = []string{}
 	err = r.each(ctx, "SELECT path FROM github_repository_workflows WHERE repository = ? ORDER BY path",
 		[]any{p.Repository}, func(row *sql.Rows) error {
 			var path string

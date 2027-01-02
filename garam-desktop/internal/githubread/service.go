@@ -15,15 +15,16 @@ import (
 // Service is what the owner's picks and a bot's reads are served by.
 type Service interface {
 	Picks(ctx context.Context) ([]Pick, error)
-	// Pick picks a repository or changes the apps trusted in it, and
-	// keeps the name and number GitHub answers for it.
-	Pick(ctx context.Context, p Pick) error
+	// Pick picks a repository or changes what is chosen within it, keeps
+	// the name and number GitHub answers for it, and says what it left.
+	Pick(ctx context.Context, p Pick) (Picked, error)
 	// Drop takes a repository out of the picks.
 	Drop(ctx context.Context, repository string) error
 	// PullRequest and Issue answer q for bot, which is given the GitHub
 	// connector and asks of a picked repository.
 	PullRequest(ctx context.Context, bot string, q Query) (Answer, error)
 	Issue(ctx context.Context, bot string, q Query) (Answer, error)
+	CI
 }
 
 var (
@@ -61,31 +62,39 @@ func NewService(
 
 func (s *service) Picks(ctx context.Context) ([]Pick, error) { return s.repository.Picks(ctx) }
 
-func (s *service) Pick(ctx context.Context, p Pick) error {
+func (s *service) Pick(ctx context.Context, p Pick) (Picked, error) {
+	var picked Picked
 	if err := checkRepository(p.Repository); err != nil {
-		return err
+		return picked, err
 	}
 	for _, app := range p.Apps {
 		if !appSlug.MatchString(app.Slug) {
-			return errorx.New(errorx.KindInvalidArgument, "an app is named by its slug")
+			return picked, errorx.New(errorx.KindInvalidArgument, "an app is named by its slug")
 		}
 	}
 	connector, err := s.connector(ctx, func(string) (bool, error) { return true, nil })
 	if err != nil {
-		return err
+		return picked, err
 	}
 	asking := session{s, connector}
-	if p.Repository, p.ID, err = asking.find(ctx, p.Repository); err != nil {
-		return err
+	found, err := asking.find(ctx, p.Repository)
+	if err != nil {
+		return picked, err
+	}
+	p.Repository, p.ID = found.Name, found.ID
+	if p.Workflows == nil {
+		if p.Workflows, picked.WorkflowsUnread, err = asking.quiet(ctx, p.Repository); err != nil {
+			return picked, err
+		}
 	}
 	apps := slices.Clone(p.Apps)
 	for i, app := range apps {
 		if apps[i], err = asking.app(ctx, app.Slug); err != nil {
-			return err
+			return picked, err
 		}
 	}
 	p.Apps = apps
-	return s.repository.Put(ctx, p)
+	return picked, s.repository.Put(ctx, p)
 }
 
 func (s *service) Drop(ctx context.Context, repository string) error {

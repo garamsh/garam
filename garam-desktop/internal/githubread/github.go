@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -26,6 +25,7 @@ const (
 
 	jsonAnswer = "application/vnd.github+json"
 	diffAnswer = "application/vnd.github.diff"
+	rawAnswer  = "application/vnd.github.raw+json"
 )
 
 var (
@@ -48,14 +48,17 @@ type session struct {
 // ask makes one request and answers its body, cut where it is longer
 // than answerLimit and said so, and the headers of an answer that gave
 // one.
-func (s session) ask(ctx context.Context, method string, path []string, accept string, body []byte) (
-	got []byte, header http.Header, cut bool, err error,
-) {
+func (s session) ask(
+	ctx context.Context, method string, path []string, accept string, body []byte, params ...url.Values,
+) (got []byte, header http.Header, cut bool, err error) {
 	at, err := url.Parse(s.api)
 	if err != nil {
 		return nil, nil, false, errorx.Wrap(err, "read GitHub's address")
 	}
 	at = at.JoinPath(path...)
+	for _, p := range params {
+		at.RawQuery = p.Encode()
+	}
 	err = s.connectors.WithToken(ctx, s.connector, func(token connectors.Token) error {
 		request, err := http.NewRequestWithContext(ctx, method, at.String(), bytes.NewReader(body))
 		if err != nil {
@@ -68,33 +71,39 @@ func (s session) ask(ctx context.Context, method string, path []string, accept s
 			return errLater
 		}
 		defer func() { _ = answer.Body.Close() }()
-		switch {
-		case answer.StatusCode == http.StatusOK:
-			if got, err = io.ReadAll(io.LimitReader(answer.Body, answerLimit+1)); err != nil {
-				return errLater
-			}
-			if cut = len(got) > answerLimit; cut {
-				got = got[:answerLimit]
-			}
-			header = answer.Header
-			return nil
-		case answer.StatusCode == http.StatusUnauthorized:
-			return connectors.ErrSignInAgain
-		case limited(answer):
-			return s.rateLimited(answer.Header)
-		case answer.StatusCode == http.StatusForbidden:
-			return errForbidden
-		case answer.StatusCode == http.StatusNotFound:
-			return errUnshown
-		case answer.StatusCode == http.StatusNotAcceptable:
-			return errTooBig
-		case answer.StatusCode >= http.StatusMultipleChoices && answer.StatusCode < http.StatusBadRequest:
-			// GitHub redirects the old name of a repository.
-			return errMoved
+		if answer.StatusCode != http.StatusOK {
+			return s.refusal(answer)
 		}
-		return errLater
+		if got, err = io.ReadAll(io.LimitReader(answer.Body, answerLimit+1)); err != nil {
+			return errLater
+		}
+		if cut = len(got) > answerLimit; cut {
+			got = got[:answerLimit]
+		}
+		header = answer.Header
+		return nil
 	})
 	return got, header, cut, err
+}
+
+// refusal is why answer is not one to read.
+func (s session) refusal(answer *http.Response) error {
+	switch {
+	case answer.StatusCode == http.StatusUnauthorized:
+		return connectors.ErrSignInAgain
+	case limited(answer):
+		return s.rateLimited(answer.Header)
+	case answer.StatusCode == http.StatusForbidden:
+		return errForbidden
+	case answer.StatusCode == http.StatusNotFound || answer.StatusCode == http.StatusGone:
+		return errUnshown
+	case answer.StatusCode == http.StatusNotAcceptable:
+		return errTooBig
+	case answer.StatusCode >= http.StatusMultipleChoices && answer.StatusCode < http.StatusBadRequest:
+		// GitHub redirects the old name of a repository.
+		return errMoved
+	}
+	return errLater
 }
 
 // errForbidden is a refusal of this sign-in, which a question of who
@@ -118,24 +127,27 @@ func (s session) rateLimited(answer http.Header) error {
 		errorx.New(errorx.KindUnavailable, fmt.Sprintf(": try again%s", until)))
 }
 
-// find answers the name and number GitHub has for repository now.
-func (s session) find(ctx context.Context, repository string) (string, int64, error) {
-	owner, name, _ := strings.Cut(repository, "/")
-	got, _, _, err := s.ask(ctx, http.MethodGet, []string{"repos", owner, name}, jsonAnswer, nil)
+// repository is what GitHub has of a repository now.
+type repository struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"full_name"`
+	Default string `json:"default_branch"`
+}
+
+// find answers what GitHub has for name now.
+func (s session) find(ctx context.Context, name string) (repository, error) {
+	var found repository
+	err := s.read(ctx, &found, of(name), nil)
 	if errors.Is(err, errForbidden) {
 		err = errUnshown
 	}
 	if err != nil {
-		return "", 0, err
+		return repository{}, err
 	}
-	var answer struct {
-		ID   int64  `json:"id"`
-		Name string `json:"full_name"`
+	if found.ID == 0 || checkRepository(found.Name) != nil {
+		return repository{}, errLater
 	}
-	if err := json.Unmarshal(got, &answer); err != nil || answer.ID == 0 || checkRepository(answer.Name) != nil {
-		return "", 0, errLater
-	}
-	return answer.Name, answer.ID, nil
+	return found, nil
 }
 
 // app answers the numbers GitHub has for the app of slug.
@@ -144,7 +156,7 @@ func (s session) app(ctx context.Context, slug string) (App, error) {
 		ID   int64  `json:"id"`
 		Type string `json:"type"`
 	}
-	err := s.read(ctx, []string{"users", slug + "[bot]"}, &account)
+	err := s.read(ctx, &account, []string{"users", slug + "[bot]"}, nil)
 	if errors.Is(err, errUnshown) || err == nil && (account.Type != "Bot" || account.ID == 0) {
 		return App{}, errNoApp
 	}
@@ -155,23 +167,11 @@ func (s session) app(ctx context.Context, slug string) (App, error) {
 	var app struct {
 		ID int64 `json:"id"`
 	}
-	if err := s.read(ctx, []string{"apps", slug}, &app); err != nil &&
+	if err := s.read(ctx, &app, []string{"apps", slug}, nil); err != nil &&
 		!errors.Is(err, errUnshown) && !errors.Is(err, errForbidden) {
 		return App{}, err
 	}
 	return App{Slug: slug, Bot: account.ID, ID: app.ID}, nil
-}
-
-// read gets path of the REST API into into.
-func (s session) read(ctx context.Context, path []string, into any) error {
-	got, _, _, err := s.ask(ctx, http.MethodGet, path, jsonAnswer, nil)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(got, into); err != nil {
-		return errLater
-	}
-	return nil
 }
 
 // query asks one of the fixed queries and reads its data into into. An

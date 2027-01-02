@@ -12,12 +12,15 @@ import (
 const (
 	ReadPullRequest = "read_pull_request"
 	ReadIssue       = "read_issue"
+	ReadChecks      = "read_checks"
+	ReadCIRun       = "read_ci_run"
 )
 
 // GitHubReads reads the picked repositories for a bot.
 type GitHubReads interface {
 	PullRequest(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 	Issue(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
+	githubread.CI
 }
 
 // readGitHub answers a read of a picked repository. What it gives was
@@ -32,6 +35,11 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 		Part       githubread.Part  `json:"part"`
 		State      githubread.State `json:"state"`
 		After      string           `json:"after"`
+		SHA        string           `json:"sha"`
+		Branch     string           `json:"branch"`
+		Check      int64            `json:"check"`
+		Run        int64            `json:"run"`
+		Job        int64            `json:"job"`
 	}
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
@@ -39,21 +47,33 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	if err := s.took(ctx, c, true); err != nil {
 		return failed(err.Error())
 	}
-	read := s.reads.PullRequest
-	if c.Name == ReadIssue {
-		read = s.reads.Issue
+	var (
+		answer any
+		err    error
+	)
+	q := githubread.Query{Repository: a.Repository, Number: a.Number, Part: a.Part, State: a.State, After: a.After}
+	switch c.Name {
+	case ReadPullRequest:
+		answer, err = s.reads.PullRequest(ctx, c.Bot, q)
+	case ReadIssue:
+		answer, err = s.reads.Issue(ctx, c.Bot, q)
+	case ReadChecks:
+		answer, err = s.reads.Checks(ctx, c.Bot, githubread.CheckQuery{
+			Repository: a.Repository, Number: a.Number, SHA: a.SHA, Check: a.Check, After: a.After,
+		})
+	case ReadCIRun:
+		answer, err = s.reads.Runs(ctx, c.Bot, githubread.RunQuery{
+			Repository: a.Repository, Run: a.Run, Job: a.Job, Branch: a.Branch, SHA: a.SHA, After: a.After,
+		})
 	}
-	answer, err := read(ctx, c.Bot, githubread.Query{
-		Repository: a.Repository, Number: a.Number, Part: a.Part, State: a.State, After: a.After,
-	})
 	if err != nil {
 		return failed(err.Error())
 	}
-	// Carried once: a diff is long.
+	// Carried once: a diff or a log is long.
 	return Answer{Text: answered(answer).Text}
 }
 
-// WithGitHubReads serves read_pull_request and read_issue, and lists
+// WithGitHubReads serves the tools that read GitHub, and lists
 // them to the bots given the GitHub connector.
 func WithGitHubReads(r GitHubReads) Option {
 	return func(s *service) { s.reads = r }
@@ -87,6 +107,36 @@ var githubTools = []Tool{
 			`"number":{"type":"integer","minimum":1,"description":"The issue; leave out to list"},` +
 			`"part":{"type":"string","enum":["overview","comments"]},` +
 			`"state":{"type":"string","enum":["open","closed"],"description":"Of a list; open if left out"},` +
+			`"after":{"type":"string","description":"next of the answer before"}},` +
+			`"required":["repository"],"additionalProperties":false}`),
+	},
+	{
+		Name: ReadChecks,
+		Description: "Read the checks of a pull request's head or of a commit of a repository your owner picked. " +
+			"With check, a check's id, read its annotations, which are given only as its run's log is. " +
+			"Where a fork or someone who may not write had a part in what a check ran from, it is named only " +
+			"where the default branch has a check of that name.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
+			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
+			`"sha":{"type":"string","description":"The commit, in place of number"},` +
+			`"check":{"type":"integer","minimum":1,"description":"A check whose annotations to read"},` +
+			`"after":{"type":"string","description":"next of the answer before"}},` +
+			`"required":["repository"],"additionalProperties":false}`),
+	},
+	{
+		Name: ReadCIRun,
+		Description: "Read GitHub Actions runs of a repository your owner picked. With no run list them, " +
+			"with run its jobs, and with job too the end of that job's log; next reads further back. " +
+			"A run is told by its workflow's file. A log and step names are given only for a run of the repository's own branch, begun by push, " +
+			"pull_request, merge_group, schedule or workflow_dispatch, started and re-run by people who may write, " +
+			"of a workflow your owner allowed.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
+			`"run":{"type":"integer","minimum":1},` +
+			`"job":{"type":"integer","minimum":1,"description":"With run: the job whose log to read"},` +
+			`"branch":{"type":"string","description":"Of a list of runs"},` +
+			`"sha":{"type":"string","description":"Of a list of runs: the head commit"},` +
 			`"after":{"type":"string","description":"next of the answer before"}},` +
 			`"required":["repository"],"additionalProperties":false}`),
 	},

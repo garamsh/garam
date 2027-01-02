@@ -42,6 +42,9 @@ export function taskPort(
   ownPeople: () => Promise<Person[]>,
   // What the person's own tasks are called where they are not read.
   ownName: string,
+  // The organization's pages, for a screen that says where each task
+  // came from.
+  pages?: () => Promise<readonly { id: string; name: string }[]>,
 ): TaskPort &
   PageTaskPort & {
     // A task as it was last read, for what this app alone draws of it.
@@ -87,6 +90,17 @@ export function taskPort(
   };
   // Whether the person is the one named, on whichever side.
   const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
+  // The titles of the organization's pages, as last listed.
+  let titles = new Map<string, string>();
+  // The page a task was made in, or from, else the chat it was given in.
+  // A page the person is not listed has no name to say.
+  const sourceOf = (task: worktask.Task): TaskSummary["source"] => {
+    const page =
+      task.madeIn || /^(?:page|comment)\/([^/]+)/.exec(task.origin ?? "")?.[1];
+    const title = page && titles.get(page);
+    if (title) return { kind: "page", title };
+    return task.origin?.startsWith("chat/") ? { kind: "chat" } : undefined;
+  };
   const holder = (one: worktask.Person) => ({
     ...sender(one),
     you: isMe(one.id),
@@ -101,6 +115,7 @@ export function taskPort(
       stage: task.stage as TaskSummary["stage"],
       assignee: holder(task.assignee),
       helpers: task.helpers?.map(holder),
+      source: sourceOf(task),
       requestedBy: sender(task.requestedBy),
       due: task.due || undefined,
       changed: task.last.at,
@@ -209,6 +224,11 @@ export function taskPort(
       // Read first, so the person is named as one on both sides.
       everyone().catch(() => []),
       mine().catch(() => []),
+      pages?.().then(
+        (all) =>
+          (titles = new Map(all.map((one) => [one.id, one.name] as const))),
+        () => {},
+      ),
     ]);
     const both = [open, done];
     const unread: TaskRead["unread"][number][] = [];

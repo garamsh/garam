@@ -59,8 +59,9 @@ export function TasksPage({
         () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
+        board && org ? () => cowork.tree() : undefined,
       ),
-    [org, name, calls, cowork, own, ownName],
+    [org, name, calls, cowork, own, ownName, board],
   );
   const [open, choose] = useHeld({ org, screen: "tasks" }, "");
   useEffect(() => {

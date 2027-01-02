@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The version the app says, x.y.z.
+        description: The version the app says, x.y.z, x.y.z-dev.N or x.y.z-rc.N.
         type: string
         default: 0.0.1
       keep_locked:
@@ -87,12 +87,9 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          # grep reads line by line, so a line break is refused first.
-          case $VERSION in
-          *[!0-9.]*) echo 'the version is not x.y.z' >&2; exit 1 ;;
-          esac
-          echo "$VERSION" | grep -q -x '[0-9]\{1,5\}\.[0-9]\{1,5\}\.[0-9]\{1,5\}' ||
-            { echo 'the version is not x.y.z' >&2; exit 1; }
+          # A release's forms (ADR-0443); empty is refused here too.
+          tooling/release-version.sh "v$VERSION" >/dev/null 2>&1 ||
+            { echo 'the version is not x.y.z, x.y.z-dev.N or x.y.z-rc.N' >&2; exit 1; }
           tooling/ci/desktop-os.sh
           # A tar keeps what is executable; an artifact does not.
           tar -C garam-desktop/packaging/out -cf app.tar garam.app
@@ -173,7 +170,9 @@ jobs:
       # starts. It is last, is given no secret, and starts the stapled
       # image where there is one.
       - name: start the signed app
-        run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg" "$VERSION"
 
   # The one job that may delete, and it does nothing else.
   clean:

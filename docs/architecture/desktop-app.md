@@ -1767,7 +1767,11 @@ developer-mode on|off` under a polkit action of its own, which asks
 - The package's updates come from the repositories of ADR-0376.
   AppImage, Flatpak and Snap are not built.
 - **The Mac disk image is signed by hand.**
-  `.github/workflows/desktop-signing.yml` runs on `dev` alone. The job
+  `.github/workflows/desktop-signing.yml` runs on `dev` alone. It takes
+  the version in a release's form (ADR-0443): the app and the program
+  that holds garam's Linux say it whole, by which each takes the programs
+  image of that release, and the manifests macOS and Windows read take
+  its numbers alone. The job
   that builds the app is given no secret; the job that holds the
   Developer ID certificate, from the environment `desktop-signing`,
   builds nothing, takes only the app whose SHA-256 the build job named,
@@ -1778,7 +1782,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   it: the keychain group that both read the key of, and for that program
   alone `com.apple.security.virtualization`. The job's last step starts
   what was signed, with no secret and only once the signing's keychain
-  and files are gone: the app is to stay up when started and when
+  and files are gone: the app is to say the version it was given, to stay
+  up when started and when
   started again, and the program that holds garam's Linux is to get past
   its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is

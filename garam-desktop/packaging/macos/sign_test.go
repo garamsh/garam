@@ -313,14 +313,86 @@ func TestStaple_Refuses(t *testing.T) {
 	}
 }
 
-func TestBuild_RefusesAVersionThatCarriesMoreThanNumbers(t *testing.T) {
-	for _, version := range []string{"1.0.0\n-X main.x=y", "1.0.0 -s", "v1.0.0"} {
-		command := exec.Command("sh", "../../../tooling/ci/desktop-os.sh")
-		command.Env = append(os.Environ(), "VERSION="+version)
+// desktopOS runs tooling/ci/desktop-os.sh of the tree at root with
+// VERSION.
+func desktopOS(root, version string, env ...string) (string, error) {
+	command := exec.Command("sh", "tooling/ci/desktop-os.sh")
+	command.Dir = root
+	command.Env = append(append(os.Environ(), "VERSION="+version), env...)
+	out, err := command.CombinedOutput()
+	return string(out), err
+}
 
-		out, err := command.CombinedOutput()
+const notAVersion = "VERSION is not x.y.z, x.y.z-dev.N or x.y.z-rc.N"
+
+func TestBuild_RefusesAVersionThatIsNoRelease(t *testing.T) {
+	for _, version := range []string{
+		"1.0.0\n-X main.x=y", "1.0.0-dev.1\n-X main.x=y", "1.0.0 -s", "1.0.0-dev.1 -s", " ",
+		"v1.0.0", "1.0", "01.0.0", "1.0.0-dev.0", "1.0.0-beta.1", "1.0.0+x", "1.0.0-rc",
+	} {
+		out, err := desktopOS("../../..", version)
 
 		require.Error(t, err, version)
-		assert.Contains(t, string(out), "VERSION holds more than digits and dots", version)
+		assert.Contains(t, out, notAVersion, "%q", version)
+	}
+}
+
+// The programs say a release's version whole, and what macOS and Windows
+// read of a bundle or a package is its numbers. The script runs here in a
+// copy of what it reads, with fakes for what only those systems have.
+func TestBuild_GivesTheProgramsTheVersionAndTheManifestsItsNumbers(t *testing.T) {
+	for _, version := range []string{"1.2.3", "1.2.3-dev.16", "1.2.3-rc.2"} {
+		for _, system := range []string{"darwin", "windows"} {
+			t.Run(system+" "+version, func(t *testing.T) {
+				r := &run{t: t, root: t.TempDir()}
+				for _, name := range []string{
+					"tooling/ci/desktop-os.sh", "tooling/release-version.sh",
+					"garam-desktop/packaging/macos/Info.plist", "garam-desktop/packaging/macos/linux-holder/Info.plist",
+					"garam-desktop/packaging/windows/AppxManifest.xml", "garam-desktop/packaging/windows/identity.env",
+				} {
+					content, err := os.ReadFile(filepath.Join("../../..", name)) //nolint:gosec // the repository's own
+					require.NoError(t, err)
+					r.write(filepath.Join(r.root, name), string(content), 0o644)
+				}
+				for _, name := range []string{"frontend/dist/index.html", "packaging/licenses/a.txt", "packaging/out/icons/a.png", "packaging/out/icons/garam.icns"} {
+					r.write(filepath.Join(r.root, "garam-desktop", name), "x", 0o644)
+				}
+				// Every name the script would end or start a real program by.
+				for _, name := range []string{"codesign", "open", "sleep", "pgrep", "pkill", "screencapture", "hdiutil", "powershell", "cygpath"} {
+					r.write(filepath.Join(r.root, "bin", name), "#!/bin/sh\n", 0o755)
+				}
+				// A build writes a program that does nothing, and says its flags.
+				r.write(filepath.Join(r.root, "bin", "go"), `#!/bin/sh
+if test "$1" = env; then echo "$SYSTEM"; exit; fi
+echo "go $*" >>"$CALLS"
+while test $# -gt 0; do
+	if test "$1" = -o; then mkdir -p "$(dirname "$2")"; printf '#!/bin/sh\n' >"$2"; chmod +x "$2"; fi
+	shift
+done
+`, 0o755)
+				calls := filepath.Join(r.root, "calls")
+
+				out, err := desktopOS(r.root, version, "PATH="+filepath.Join(r.root, "bin")+":"+os.Getenv("PATH"), "CALLS="+calls, "SYSTEM="+system)
+
+				called, readErr := os.ReadFile(calls) //nolint:gosec // the test's own
+				require.NoError(t, readErr, out)
+				assert.Contains(t, string(called), "garam-desktop/internal/app.Version="+version+" ")
+				read := func(name string) string {
+					content, err := os.ReadFile(filepath.Join(r.root, "garam-desktop/packaging/out", name)) //nolint:gosec // the test's own
+					require.NoError(t, err, out)
+					return string(content)
+				}
+				if system == "windows" {
+					// There is no makeappx here, which the script runs last.
+					assert.Contains(t, read("msix/AppxManifest.xml"), ` Version="1.2.3.0"`)
+					return
+				}
+				require.NoError(t, err, out)
+				assert.Contains(t, string(called), "-X main.version="+version+" ")
+				for _, plist := range []string{"garam.app/Contents/Info.plist", "garam.app/" + holder + "/Contents/Info.plist"} {
+					assert.Equal(t, 2, strings.Count(read(plist), "<string>1.2.3</string>"), plist)
+				}
+			})
+		}
 	}
 }

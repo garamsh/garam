@@ -1,7 +1,8 @@
 #!/bin/sh
 # Prints the image version of a release tag, and refuses any tag that
-# is not a release (ADR-0443). Its one caller is
-# .github/workflows/release.yml, which runs it before anything is built.
+# is not a release (ADR-0443). .github/workflows/release.yml runs it
+# before anything is built; .github/workflows/desktop-signing.yml and
+# tooling/ci/desktop-os.sh hold a version to the same forms with it.
 #
 # A release is `vH.M.L`, a development build of it `vH.M.L-dev.N` and a
 # rehearsal candidate `vH.M.L-rc.N`. H, M and L are zero or a positive

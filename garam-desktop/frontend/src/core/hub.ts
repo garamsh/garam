@@ -507,6 +507,9 @@ export const hubCore = {
   // Removes the files kept of a worker.
   // What a dismissed worker's folder holds that is nowhere else.
   workerLeft: async (id: string) => await WorkerService.WorkerLeft(id),
+  openWorkerFolder: async (id: string) => {
+    await WorkerService.OpenWorkerFolder(id);
+  },
   // checked is that of what the person saw; anything changed since is
   // not deleted.
   deleteWorkerFiles: async (id: string, checked: string) => {

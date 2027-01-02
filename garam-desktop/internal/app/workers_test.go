@@ -73,3 +73,22 @@ func TestWorkerService(t *testing.T) {
 	assert.Contains(t, string(said), "DEPLOY_KEY")
 	assert.NotContains(t, string(said), "secret-1")
 }
+
+func TestWorkerService_SaysWhenLooseFilesAreRemoved(t *testing.T) {
+	seen := time.Date(2027, 1, 2, 3, 0, 0, 0, time.UTC)
+	for _, test := range []struct {
+		seen time.Time
+		want string
+	}{{seen: seen, want: "2027-01-09T03:00:00Z"}, {}} {
+		held := heldWorkers{worker.Detail{Worker: worker.Worker{ID: "w-1", FilesSeen: test.seen}}}
+		views, err := app.NewWorkerService(held, nil, true).KeptWorkers(t.Context(), "lead")
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		if test.want == "" {
+			assert.Nil(t, views[0].Removes)
+			continue
+		}
+		require.NotNil(t, views[0].Removes)
+		assert.Equal(t, test.want, views[0].Removes.Format(time.RFC3339))
+	}
+}

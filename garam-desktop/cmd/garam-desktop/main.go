@@ -424,7 +424,7 @@ func main() {
 					if wails != nil {
 						wails.Event.Emit(app.WorkersChanged)
 					}
-				}), false)),
+				}, places.OpenBotFolders), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(hub.WorkerApps),

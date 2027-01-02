@@ -37,6 +37,13 @@ export function KeptWorkers(bot: string): $CancellablePromise<$models.WorkerView
 }
 
 /**
+ * OpenWorkerFolder opens the folder kept of the dismissed worker.
+ */
+export function OpenWorkerFolder(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1094460149, id);
+}
+
+/**
  * SendAboutWorker sends the owner's words about the worker to its
  * lead's chat, answering the message as MessageService.SendMessage
  * does.

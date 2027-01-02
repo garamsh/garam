@@ -52,7 +52,7 @@ func TestWorkerActs_LeftSaysWhatCouldNotBeLookedAt(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			acts := NewWorkerActs(&leftRuns{unsaved: test.unsaved, read: test.read}, nil, nil, func() {})
+			acts := NewWorkerActs(&leftRuns{unsaved: test.unsaved, read: test.read}, nil, nil, func() {}, nil)
 			left, err := acts.Left(t.Context(), "w1")
 			require.NoError(t, err)
 			assert.Equal(t, test.unknown, left.Unknown)
@@ -62,14 +62,14 @@ func TestWorkerActs_LeftSaysWhatCouldNotBeLookedAt(t *testing.T) {
 }
 
 func TestWorkerActs_LeftOfAWorkerWithNoFilesIsRefused(t *testing.T) {
-	acts := NewWorkerActs(&leftRuns{read: worker.ErrState}, nil, nil, func() {})
+	acts := NewWorkerActs(&leftRuns{read: worker.ErrState}, nil, nil, func() {}, nil)
 	_, err := acts.Left(t.Context(), "w1")
 	assert.ErrorIs(t, err, worker.ErrState)
 }
 
 func TestWorkerActs_DeleteFilesGoesByWhatWasSeen(t *testing.T) {
 	runs := &leftRuns{}
-	acts := NewWorkerActs(runs, nil, nil, func() {})
+	acts := NewWorkerActs(runs, nil, nil, func() {}, nil)
 	require.NoError(t, acts.DeleteFiles(t.Context(), "w1", "seen"))
 	require.NoError(t, acts.DeleteFiles(t.Context(), "w1", ""))
 	assert.Equal(t, []string{"checked seen", "unread"}, runs.did)
@@ -106,7 +106,7 @@ func TestWorkerActs_StepsAreThoseOfTheTurnsThatRan(t *testing.T) {
 	steps := stepsOf{
 		"t1": {{ID: "a"}}, "t2": {{ID: "a"}, {ID: "b", Parent: "a"}}, "t3": {{ID: "never"}},
 	}
-	acts := NewWorkerActs(runs, &MessageService{}, steps, func() {})
+	acts := NewWorkerActs(runs, &MessageService{}, steps, func() {}, nil)
 
 	got, err := acts.Steps(t.Context(), "w1")
 	require.NoError(t, err)
@@ -121,7 +121,7 @@ func TestWorkerActs_StepsAreThoseOfTheTurnsThatRan(t *testing.T) {
 func TestWorkerActs_StepsOfAChatThatWasNotOpenedAreRefused(t *testing.T) {
 	runs := readRuns{detail: worker.Detail{Worker: worker.Worker{Bot: "scout"}}}
 	watched := &MessageService{opens: Opens{Access: struct{ botaccess.Service }{}}}
-	acts := NewWorkerActs(runs, watched, stepsOf{}, func() {})
+	acts := NewWorkerActs(runs, watched, stepsOf{}, func() {}, nil)
 
 	_, err := acts.Steps(t.Context(), "w1")
 	assert.ErrorIs(t, err, ErrChatNotOpened)
@@ -129,4 +129,20 @@ func TestWorkerActs_StepsOfAChatThatWasNotOpenedAreRefused(t *testing.T) {
 	watched.chatsOpened.Store("scout", true)
 	_, err = acts.Steps(t.Context(), "w1")
 	assert.NoError(t, err)
+}
+
+func TestWorkerActs_OpenFolderOpensOnlyAKeptOne(t *testing.T) {
+	var opened []string
+	open := func(_ context.Context, bot string) error {
+		opened = append(opened, bot)
+		return nil
+	}
+	gone := readRuns{detail: worker.Detail{Worker: worker.Worker{SideBot: "w-1"}}}
+	err := NewWorkerActs(gone, nil, nil, func() {}, open).OpenFolder(t.Context(), "w1")
+	assert.ErrorIs(t, err, worker.ErrState)
+	assert.Empty(t, opened)
+
+	kept := readRuns{detail: worker.Detail{Worker: worker.Worker{SideBot: "w-1", Kept: new(int64)}}}
+	require.NoError(t, NewWorkerActs(kept, nil, nil, func() {}, open).OpenFolder(t.Context(), "w1"))
+	assert.Equal(t, []string{"w-1"}, opened)
 }

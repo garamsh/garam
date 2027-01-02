@@ -464,8 +464,8 @@ void main() {
       tester,
     ) async {
       const address = 'https://example.com/a?b=1';
-      final opened = await _page(tester, _Port(body: '[보기]($address)'));
-      await tester.tapOnText(find.textRange.ofSubstring('보기'));
+      final opened = await _page(tester, _Port(body: '[여기]($address)'));
+      await tester.tapOnText(find.textRange.ofSubstring('여기'));
       await _pump(tester);
       expect(find.text(address), findsOneWidget);
       expect(opened, isEmpty);

@@ -17,6 +17,7 @@ make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin
 make reproducible   # a second build, compared with the first
 make programs       # the image of garam's programs of this commit, which the boot tests run
 make test           # boots the x86-64 system on KVM
+make test-engines   # holds the system to what the fetched engines need; needs Go, and fetches every engine
 make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 

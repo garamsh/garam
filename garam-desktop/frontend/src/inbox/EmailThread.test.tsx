@@ -508,7 +508,10 @@ describe("what may be done to a thread", () => {
   it("deletes one whose emails are not all spam", async () => {
     draw({ emails: [came({ spam: true }), came({ id: "b" })] });
     expect(await screen.findByRole("button", { name: "Delete" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Not spam" })).toBeNull();
+    const [first, second] = screen.getAllByRole("article");
+    const no = { name: "Not spam" };
+    expect(within(first!).getByRole("button", no)).toBeTruthy();
+    expect(within(second!).queryByRole("button", no)).toBeNull();
   });
 
   it("says why it stays in the spam folder", async () => {

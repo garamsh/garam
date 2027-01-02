@@ -60,6 +60,17 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요.",
   "botConnectors.signInAgain": "다시 로그인해야 씁니다",
   "botConnectors.takeBack": "회수",
+  "leftWork.title": "지운 채팅에 남은 작업",
+  "leftWork.means":
+    "작업자가 저장하지 않은 작업이 남아 있습니다. 지우면 되돌릴 수 없습니다.",
+  "leftWork.worker": "작업자",
+  "leftWork.size": "크기",
+  "leftWork.remove": "지우기",
+  "leftWork.removeNamed": "{name}에 남은 작업 지우기",
+  "leftWork.ask": "{name}에 남은 작업을 지울까요?",
+  "leftWork.warn":
+    "저장하지 않은 작업 {size}가 지워집니다. 되돌릴 수 없습니다.",
+  "leftWork.failed": "지우지 못했습니다: {reason}",
   "botSecrets.title": "비밀 값",
   "botSecrets.means":
     "켜도 작업자는 {bot}{ga} 그 일에 고른 것만 받습니다. 끄면 {bot}만 씁니다.",

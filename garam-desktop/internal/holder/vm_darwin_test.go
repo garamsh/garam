@@ -29,7 +29,7 @@ func specOf(t *testing.T) Spec {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = console.Close() })
 	return Spec{
-		Kernel: file("vmlinuz"), Initrd: file("initrd.img"), System: file("system.img"), Work: file("work.img"), Logins: file("logins.img"),
+		Kernel: file("vmlinuz"), Initrd: file("initrd.img"), System: file("system.img"), Programs: file("programs.img"), Work: file("work.img"), Logins: file("logins.img"),
 		Memory: MemoryOf(4 << 30), CPUs: 2, Console: console,
 	}
 }
@@ -68,7 +68,7 @@ func TestConfigure_IsNoMoreThanTheLinuxNeeds(t *testing.T) {
 		return ids
 	}
 	for kind, want := range map[string]int{
-		"storageDevices": 3, "networkDevices": 1, "socketDevices": 1, "entropyDevices": 1, "memoryBalloonDevices": 1, "serialPorts": 1,
+		"storageDevices": 4, "networkDevices": 1, "socketDevices": 1, "entropyDevices": 1, "memoryBalloonDevices": 1, "serialPorts": 1,
 		"directorySharingDevices": 0, "graphicsDevices": 0, "keyboards": 0, "pointingDevices": 0, "audioDevices": 0, "consoleDevices": 0,
 	} {
 		assert.Len(t, all(kind), want, kind)
@@ -77,17 +77,18 @@ func TestConfigure_IsNoMoreThanTheLinuxNeeds(t *testing.T) {
 		image := disk.Send(objc.RegisterName("attachment"))
 		assert.Equal(t, int(vz.DiskImageCachingModeCached), objc.Send[int](image, objc.RegisterName("cachingMode")), "uncached reads can give the Linux wrong bytes")
 		assert.Equal(t, int(vz.DiskImageSynchronizationModeFull), objc.Send[int](image, objc.RegisterName("synchronizationMode")))
-		assert.Equal(t, i == 0, objc.Send[bool](image, objc.RegisterName("isReadOnly")), "the system alone is not written")
+		assert.Equal(t, i < 2, objc.Send[bool](image, objc.RegisterName("isReadOnly")), "the system and the programs are not written")
 	}
 	runtime.KeepAlive(c)
 }
 
 func TestNewVM_NamesWhatIsNotThere(t *testing.T) {
 	for name, without := range map[string]func(*Spec, string){
-		"the kernel": func(s *Spec, no string) { s.Kernel = no },
-		"the system": func(s *Spec, no string) { s.System = no },
-		"the work":   func(s *Spec, no string) { s.Work = no },
-		"the logins": func(s *Spec, no string) { s.Logins = no },
+		"the kernel":   func(s *Spec, no string) { s.Kernel = no },
+		"the system":   func(s *Spec, no string) { s.System = no },
+		"the programs": func(s *Spec, no string) { s.Programs = no },
+		"the work":     func(s *Spec, no string) { s.Work = no },
+		"the logins":   func(s *Spec, no string) { s.Logins = no },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := specOf(t)

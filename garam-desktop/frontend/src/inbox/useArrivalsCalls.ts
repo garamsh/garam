@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 
+import { DirectMessageService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
 import type { Core } from "../core/place";
+import { registeredBotCore } from "../core/registeredBots";
 import { workTaskCalls } from "../core/workTasks";
 import { readApplications } from "./applications";
 import { type ArrivalsCalls, myInboxCalls } from "./arrivalsPort";
@@ -32,6 +34,14 @@ export function useArrivalsCalls({
       sendMail: core.sendMail,
       participants: core.participants,
       exchanged: core.exchanged,
+      direct: {
+        recipients: (query) => DirectMessageService.Recipients(query),
+        conversation: (org, withAddress, older) =>
+          DirectMessageService.Conversation(org, withAddress, older),
+        send: (draft) => DirectMessageService.Send(draft),
+      },
+      registrations: registeredBotCore.registrations,
+      ownName: () => workTaskCalls.ownName(),
       applications:
         keeper &&
         (() =>

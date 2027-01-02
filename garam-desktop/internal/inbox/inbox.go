@@ -89,6 +89,8 @@ type Sender struct {
 	// Address is the From address of an email's sender, whole. One from
 	// outside has no ID, and Name is their own claim.
 	Address string `json:"address,omitempty"`
+	// Deleted says a person who deleted their account, who has no name.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // What of this PC's waits for the owner, as Subject.Source names it.

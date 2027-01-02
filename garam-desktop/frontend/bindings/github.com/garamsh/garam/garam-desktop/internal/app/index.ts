@@ -20,6 +20,7 @@ import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
 import * as CoworkUnsentService from "./coworkunsentservice.js";
 import * as DaemonService from "./daemonservice.js";
+import * as DirectMessageService from "./directmessageservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
@@ -60,6 +61,7 @@ import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
 import * as WorkTaskService from "./worktaskservice.js";
+import * as WorkerService from "./workerservice.js";
 export {
     AccountService,
     AdministrationService,
@@ -80,6 +82,7 @@ export {
     CoworkShareService,
     CoworkUnsentService,
     DaemonService,
+    DirectMessageService,
     DocumentAskService,
     DocumentService,
     EngineAccountService,
@@ -119,7 +122,8 @@ export {
     TeamService,
     UpdateService,
     WakingService,
-    WorkTaskService
+    WorkTaskService,
+    WorkerService
 };
 
 export {
@@ -206,5 +210,9 @@ export type {
     StartAnswer,
     StopAnswer,
     StopSwitchState,
-    Update
+    Update,
+    WorkerDetail,
+    WorkerGiven,
+    WorkerQuestion,
+    WorkerView
 } from "./models.js";

@@ -34,6 +34,8 @@ export function InboxPane({
   const { t, when, open, headActions, answer, body } = useEnv();
   // Counts what was sent here, for the exchange to be read again.
   const [sent, setSent] = useState(0);
+  // What the reader has written in the exchange, as last read.
+  const [written, setWritten] = useState<{ id: string; text: string }[]>();
   const head = headOf(group);
   const own = body?.(head, answered);
   const exchange = head.kind === "mail" && port.thread;
@@ -79,12 +81,20 @@ export function InboxPane({
               <Thread
                 row={head}
                 load={exchange}
+                earlier={port.earlier}
                 subscribe={port.subscribe}
                 read={sent}
+                shows={(messages) =>
+                  setWritten(messages.filter((one) => one.mine))
+                }
               />
-              <div className="sticky bottom-0 bg-background pb-2 empty:hidden">
+              {/* It covers the padding under it too, where a long
+                  exchange would show through. */}
+              <div className="sticky bottom-0 bg-background pb-2 empty:hidden after:absolute after:inset-x-0 after:top-full after:h-9 after:bg-background">
                 <AnswerArea
-                  key={head.id}
+                  key={group.key}
+                  about={group.key}
+                  written={written}
                   row={head}
                   port={answering}
                   answered={() => {

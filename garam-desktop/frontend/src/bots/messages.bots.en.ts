@@ -61,6 +61,17 @@ export const botsEn = {
     "This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask.",
   "botConnectors.signInAgain": "Sign in again to use it.",
   "botConnectors.takeBack": "Take back",
+  "leftWork.title": "Work left from deleted chats",
+  "leftWork.means":
+    "Work that workers had not saved is still here. Deleting it cannot be undone.",
+  "leftWork.worker": "Worker",
+  "leftWork.size": "Size",
+  "leftWork.remove": "Delete",
+  "leftWork.removeNamed": "Delete what {name} left",
+  "leftWork.ask": "Delete the work {name} left?",
+  "leftWork.warn":
+    "{size} of unsaved work will be deleted. This cannot be undone.",
+  "leftWork.failed": "Not deleted: {reason}",
   "botSecrets.title": "Secrets",
   "botSecrets.means":
     "Even when on, a worker gets only what {bot} picks for its job. When off, only {bot} uses it.",

@@ -106,10 +106,10 @@ it("says that it reads until it has read", async () => {
         end = done;
       }),
   });
-  expect(screen.getByLabelText("Loading…")).toBeTruthy();
+  expect(screen.getByText("Reading the Inbox")).toBeTruthy();
   end([roa]);
   await screen.findByRole("listitem");
-  expect(screen.queryByLabelText("Loading…")).toBeNull();
+  expect(screen.queryByText("Reading the Inbox")).toBeNull();
 });
 
 it("says why nobody could be named", async () => {

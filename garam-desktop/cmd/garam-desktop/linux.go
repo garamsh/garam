@@ -53,12 +53,14 @@ func olderMac(version string) bool {
 
 // mac is what a Mac gives the app of garam's Linux.
 type mac struct {
-	at   folders.Linux
-	item linuxsetup.Item
-	open func(context.Context) error
-	is   func(pid int) bool
-	key  interface{ Remove() error }
-	old  func() bool
+	at folders.Linux
+	// releases is the address of the release storage.
+	releases string
+	item     linuxsetup.Item
+	open     func(context.Context) error
+	is       func(pid int) bool
+	key      interface{ Remove() error }
+	old      func() bool
 	// settings opens the system's settings at the login items.
 	settings func() error
 	// free is the free space where the disks lie.
@@ -82,9 +84,12 @@ type macLinux struct {
 func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 	folder := bridge.Folder(m.at.Bridge)
 	program := &linuxsetup.Program{Folder: folder, Said: m.at.Why(), Open: m.open, Is: m.is}
-	files := linuxsetup.Files{Folder: folder, Disks: m.at.Disks, Systems: m.at.Systems, Key: m.key}
+	files := linuxsetup.Files{Folder: folder, Disks: m.at.Disks, Systems: m.at.Systems, Programs: m.at.Programs, Key: m.key}
 	l := &macLinux{folder: folder, program: program, log: log, settings: m.settings, setup: &linuxsetup.Setup{
-		Systems: update.NewLinuxSystems("", update.PackagesKey(), m.at.Systems, app.Version),
+		Systems: update.Linux{
+			Systems:  update.NewLinuxSystems(m.releases+"/linux-system", update.PackagesKey(), m.at.Systems, app.Version),
+			Programs: update.NewLinuxPrograms(m.releases, update.PackagesKey(), m.at.Programs, app.Version),
+		},
 		Holding: program,
 		Login:   &linuxsetup.Login{Item: m.item, Off: m.at.LoginOff()},
 		Files:   files,
@@ -128,6 +133,13 @@ func joinLinux(ctx context.Context, hubPath string) (*macLinux, app.NoBots, stri
 		}
 		return nil, why, version
 	}
+	sources, err := app.UpdateSourcesFromEnvironment(os.Getenv)
+	if err != nil {
+		// The app says what is wrong with the address where it checks for
+		// updates.
+		sources.Releases = app.DefaultReleasesURL
+	}
+	m.releases = sources.Releases
 	l, err := newMacLinux(m, linuxGatewayDir(hubPath), slog.Default().With("component", "garam-linux"))
 	if err != nil {
 		slog.Error("garam's Linux is not joined", "error", err)

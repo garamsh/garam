@@ -177,6 +177,13 @@ type Message struct {
 	// into the chat of the turn it was sent in or of the message it
 	// answers, and else into the first chat of the other side.
 	Chat string `json:"chat,omitempty"`
+	// Beginner is who began what a wake is for, or the turn that asked for
+	// the calls it goes on with. It is empty on every other message, which
+	// says it itself (TurnStands).
+	Beginner Beginner `json:"-"`
+	// AboutWorker is the worker of the bot that the owner's chat is about,
+	// empty for none (ADR-0505 decision 9).
+	AboutWorker string `json:"aboutWorker,omitempty"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
@@ -276,6 +283,9 @@ type Draft struct {
 	// NewChat has the message begin another chat of the recipient bot
 	// instead. It is refused with ErrNoNewChats unless the hub makes chats.
 	NewChat bool
+	// AboutWorker is Message.AboutWorker. Only the owner's own chat has
+	// one, and a worker of another bot is refused.
+	AboutWorker string
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload
@@ -311,6 +321,8 @@ type Draft struct {
 	// Wake is that of the message sent again: what was asked in a woken
 	// turn is run again as one.
 	Wake bool `json:"-"`
+	// Beginner is Message.Beginner, of the message sent again.
+	Beginner Beginner `json:"-"`
 	// Woke is what a wake that no event made, a meeting's start, was for.
 	Woke *Woke `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the

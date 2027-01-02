@@ -10,7 +10,8 @@ export {
     Standing,
     State,
     TaskState,
-    WorkState
+    WorkState,
+    WorkerEnd
 } from "./models.js";
 
 export type {
@@ -36,5 +37,7 @@ export type {
     Upload,
     Wait,
     Woke,
+    WokeWorker,
+    WokeWorkers,
     Work
 } from "./models.js";

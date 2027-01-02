@@ -25,6 +25,7 @@ type Participants interface {
 
 // Service is what the hub does with messages.
 type Service interface {
+	WorkerTurns
 	// Deciding runs f holding the lock every decision is made under, so f
 	// sends, approves and grants nothing through this Service.
 	Deciding(f func() error) error
@@ -347,6 +348,8 @@ type service struct {
 	runs Runs
 	// told is WithTold's, nil for nothing.
 	told func(bot, turn string) string
+	// workers is WithWorkers'; nil has none wake a bot.
+	workers Workers
 	// givenWaiting is WithGivenWaiting's, nil for none.
 	givenWaiting func(bot string) (waits bool, lateSince time.Time)
 	// givenStill is WithGivenStill's, nil for none.
@@ -446,6 +449,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if d.NewChat && !s.newChats {
 		return Message{}, ErrNoNewChats
 	}
+	if err := s.mayBeAbout(ctx, d); err != nil {
+		return Message{}, err
+	}
 	uploads, err := checkFiles(d)
 	if err != nil {
 		return Message{}, err
@@ -496,7 +502,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if told.Note != "" {
 		m.CardNote, m.Marks = told.Note, m.Marks|told.Marks
 	}
-	m.Wake, m.Woke = d.Wake, d.Woke
+	m.Wake, m.Woke, m.Beginner, m.AboutWorker = d.Wake, d.Woke, d.Beginner, d.AboutWorker
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -589,12 +595,12 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
-		Marks: first.Marks, Wake: first.Wake, Chat: first.Chat,
+		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker, Chat: first.Chat,
 	}
 	if first.given() != nil {
 		// The run of given work has ended. The owner begins this one by a
 		// press, which lifts no mark.
-		next.Own, next.Pressed, next.Wake = true, true, false
+		next.Own, next.Pressed, next.Wake, next.Beginner = true, true, false, Beginner{}
 	}
 	return next, nil
 }

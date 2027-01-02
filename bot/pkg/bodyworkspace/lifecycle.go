@@ -102,6 +102,7 @@ func (p *Provider) Stop(ctx context.Context, name v1alpha1.Name, grace time.Dura
 	if _, err := p.cfg.Computers.Get(ctx, name); err != nil {
 		return v1alpha1.Workspace{}, err
 	}
+	p.setRemaking(name, false)
 	if err := ignoreNotFound(p.kube.CoreV1().Pods(p.cfg.Namespace).Delete(ctx, string(name), metav1.DeleteOptions{})); err != nil {
 		return v1alpha1.Workspace{}, fmt.Errorf("end the body of %s: %w", name, err)
 	}
@@ -152,8 +153,9 @@ func (p *Provider) DeleteBody(ctx context.Context, name v1alpha1.Name) error {
 }
 
 // Renew makes a body that runs anew where the form it is wanted in has changed, as after a change of its route. It
-// starts no body that does not run, and leaves one of which no other form can be told, since acquiring the workspace
-// says why. The caller has no run go on meanwhile.
+// starts no body that does not run, except one it ended and could not make again in the same call. Where no other form
+// can be told, it leaves the body and keeps why, as acquiring the workspace does. The caller has no run go on
+// meanwhile.
 func (p *Provider) Renew(ctx context.Context, name v1alpha1.Name) error {
 	done, err := p.take(ctx, name)
 	if err != nil {
@@ -165,19 +167,53 @@ func (p *Provider) Renew(ctx context.Context, name v1alpha1.Name) error {
 		return ignoreWorkspaceGone(err)
 	}
 	if ws.Status.Phase != v1alpha1.PhaseRunning {
+		p.setRemaking(name, false)
 		return nil
 	}
 	held, err := p.bodyPod(ctx, name)
-	if err != nil || held == nil || held.DeletionTimestamp != nil || ended(held) {
+	if err != nil {
 		return err
 	}
-	err = p.putBody(ctx, name)
-	var unmet *UnmetError
-	if errors.As(err, &unmet) {
+	runs := held != nil && held.DeletionTimestamp == nil && !ended(held)
+	// One that is still ending is waited for in a later call.
+	if !runs && (held != nil || !p.isRemaking(name)) {
 		return nil
 	}
+	p.setRemaking(name, true)
+	err = p.putBody(ctx, name)
+	var unmet *UnmetError
+	switch {
+	case errors.As(err, &unmet):
+		p.setRemaking(name, false)
+		if p.hold(name, unmet.Error()) {
+			p.cfg.Log.Error("a body is not made anew", "workspace", name, "error", err)
+		}
+		return nil
+	case err != nil:
+		return fmt.Errorf("make the body of %s anew: %w", name, err)
+	}
+	p.setRemaking(name, false)
+	p.hold(name, "")
 
-	return err
+	return nil
+}
+
+func (p *Provider) isRemaking(name v1alpha1.Name) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.remaking[name]
+}
+
+// setRemaking keeps whether Renew is in the middle of making the body of name anew.
+func (p *Provider) setRemaking(name v1alpha1.Name, remaking bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !remaking {
+		delete(p.remaking, name)
+		return
+	}
+	p.remaking[name] = true
 }
 
 // ignoreWorkspaceGone is err, and nil where it says that there is no such workspace.
@@ -217,6 +253,7 @@ func (p *Provider) take(ctx context.Context, name v1alpha1.Name) (done func(), e
 }
 
 func (p *Provider) deleteBody(ctx context.Context, name v1alpha1.Name) error {
+	p.setRemaking(name, false)
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
@@ -270,15 +307,19 @@ func (p *Provider) withBody(ctx context.Context, ws v1alpha1.Workspace) (v1alpha
 	return p.Get(ctx, ws.Name)
 }
 
-// hold keeps why the body of name is not made, and nothing where reason is empty.
-func (p *Provider) hold(name v1alpha1.Name, reason string) {
+// hold keeps why the body of name is not made, and nothing where reason is empty, and answers whether that
+// changed what was kept.
+func (p *Provider) hold(name v1alpha1.Name, reason string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	changed := p.held[name] != reason
 	if reason == "" {
 		delete(p.held, name)
-		return
+		return changed
 	}
 	p.held[name] = reason
+
+	return changed
 }
 
 // leftBehind is what a status says besides why no body is made, where the Bot is leaving its body.

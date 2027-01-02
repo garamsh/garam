@@ -7235,9 +7235,9 @@ type BotSoul struct {
 	Soul string `json:"soul"`
 }
 
-// BotStart How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one.
+// BotStart How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one. Whoever reads the thing is told `state`, `since` and `until`, and nothing of what the bot says or does in the run.
 type BotStart struct {
-	// Reason Of `waiting`, the first thing that holds it, answered to who asked alone: `turn` for work before it; `away` for a place that is not there; `org_stopped` and `bot_off` for the two switches; `confirm` for one a party is to confirm (`confirmTask`), which every party is told; `not_allowed` for somebody who asked and may not start the bot; `depth` and `limit` for the limits; `confirm_outside` for a task with outside words that a run with its own tools wrote, which a party who may chat with the bot starts by `confirmTask`; and `outside` for any other thing with outside words, one that a restricted run wrote or changed among them, which the bot reads in a chat alone. It is no closed list: a screen that does not know a value says that it waits.
+	// Reason Of `waiting`, the first thing that holds it. `turn` for work before it, `starting` for one handed to a place that has not begun it yet, as while its workspace is made ready, `away` for a place that is not there and `limit` for the limits on starts are told to whoever reads the thing. Every other is answered to who asked alone: `org_stopped` and `bot_off` for the two switches; `confirm` for one a party is to confirm (`confirmTask`), which every party is told; `not_allowed` for somebody who asked and may not start the bot; `depth` for the limit on a chain of bots; `confirm_outside` for a task with outside words that a run with its own tools wrote, which a party who may chat with the bot starts by `confirmTask`; and `outside` for any other thing with outside words, one that a restricted run wrote or changed among them, which the bot reads in a chat alone. It is no closed list: a screen that does not know a value says that it waits.
 	Reason *string `json:"reason,omitempty"`
 
 	// Run The run, of any state but `waiting`, where the caller may read it.
@@ -8553,7 +8553,7 @@ type CoworkComment struct {
 	// Resolved On the first comment of a conversation, who resolved it; absent while it is open.
 	Resolved *CoworkResolution `json:"resolved,omitempty"`
 
-	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one.
+	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one. Whoever reads the thing is told `state`, `since` and `until`, and nothing of what the bot says or does in the run.
 	Start *BotStart `json:"start,omitempty"`
 
 	// Thread The conversation it is in, by its first comment's ID, which is this one's own where it began one (ADR-0379).
@@ -15425,7 +15425,7 @@ type Task struct {
 	// Stage Where a task stands for whoever reads it, worked out and stored nowhere: `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`. A live errand has its say (ADR-0398).
 	Stage TaskStage `json:"stage"`
 
-	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one.
+	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one. Whoever reads the thing is told `state`, `since` and `until`, and nothing of what the bot says or does in the run.
 	Start *BotStart `json:"start,omitempty"`
 
 	// Status Where the work stands. `review` waits on a person and `waiting` on something outside.
@@ -15520,7 +15520,7 @@ type TaskComment struct {
 	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
 	Outside *OutsideWords `json:"outside,omitempty"`
 
-	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one.
+	// Start How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one. Whoever reads the thing is told `state`, `since` and `until`, and nothing of what the bot says or does in the run.
 	Start *BotStart `json:"start,omitempty"`
 
 	// Unreadable True where the comment does not open: `body` is then empty, which says nothing of what was written. Absent on any other.

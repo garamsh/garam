@@ -151,14 +151,18 @@ func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
 	p.failFirst(1)
 	runUntilCleanup(t, driver)
 
-	require.Eventually(t, func() bool {
-		r, err := records.Get("001-nope")
-		return err == nil && r.Outcome != ""
-	}, 5*time.Second, time.Millisecond)
+	awaitFinished(t, driver)
 	record, err := records.Get("001-nope")
 	require.NoError(t, err)
 	assert.Equal(t, agent.OutcomeFailed, record.Outcome)
 	assert.Equal(t, []string{"started", "failed", "settled"}, starts.seen(), "the failure is reported once")
+}
+
+// awaitFinished waits until driver has finished a task. Its record holds the outcome before the Tasks are
+// told the last of it, so a test that reads what they were told waits for this and not for the record.
+func awaitFinished(t *testing.T, driver *bot.Driver) {
+	t.Helper()
+	require.Eventually(t, func() bool { return driver.Status().LastTask != nil }, 5*time.Second, time.Millisecond)
 }
 
 // taskLog is a TaskReporter that notes what it was told.
@@ -244,17 +248,9 @@ func runFailingOn(t *testing.T, records *bot.MessageRecords, text string, n int3
 	require.NoError(t, err)
 	p.failFirst(n)
 	runUntilCleanup(t, driver)
-	require.Eventually(t, func() bool {
-		r, err := records.Get("001-m")
-		return err == nil && r.Outcome != ""
-	}, 5*time.Second, time.Millisecond)
+	awaitFinished(t, driver)
 	record, err := records.Get("001-m")
 	require.NoError(t, err)
-	// The record is written before the driver tells the Tasks the end.
-	require.Eventually(t, func() bool {
-		told := starts.seen()
-		return len(told) > 0 && told[len(told)-1] != "started"
-	}, 5*time.Second, time.Millisecond)
 	return starts.seen(), record
 }
 

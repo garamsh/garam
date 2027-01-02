@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
+
+	"github.com/garamsh/adam/contract/kinds"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -71,6 +74,15 @@ type Tool struct {
 	Name, URL string
 }
 
+// The kinds of the devices of a body's parts: the text of the host, the commands and files of the computer,
+// and the tools of a tool server. Adam's core knows none, so the spec brings them.
+var bodyKinds = []string{"text.v1beta2", "command.v1beta2", "files.v1beta2"}
+
+const toolKind = "tools.v1alpha2"
+
+// toolRetryMostMillis is the longest a tool server's part waits between two tries to reach its server.
+const toolRetryMostMillis = 2000
+
 // maxTools is how many tool servers a body has at most: the policy's two digits, within Adam's limit of 64
 // plugins.
 const maxTools = 60
@@ -126,21 +138,33 @@ func hostOf(raw string) (string, error) {
 }
 
 // The parts of Adam's adam.body.v1beta1.Spec that a body sets, in its JSON form (garamsh/adam at
-// 8dfde242eef863de3fb7e4ad0be010f40b368a50).
+// 577d455ef817ee2b64227b5dda99d539b6e38f94). The settings are what each program reads, by the names it
+// takes: a brain refuses one it does not know, and reads its numbers as numbers.
 type (
 	adamSpec struct {
 		Name    string       `json:"name"`
+		Host    adamHost     `json:"host"`
 		Plugins []adamPlugin `json:"plugins"`
-		Routes  []adamRoute  `json:"routes"`
+		Kinds   []adamKind   `json:"kinds"`
+	}
+	adamKind struct {
+		Package []byte `json:"package"`
+	}
+	adamHost struct {
+		To             string   `json:"to"`
+		TrustedSources []string `json:"trustedSources"`
+		// From is the part by which the brain says its answers.
+		From string `json:"from"`
 	}
 	adamPlugin struct {
-		Name       string          `json:"name"`
-		Program    adamProgram     `json:"program"`
-		Image      string          `json:"image"`
-		Box        adamBox         `json:"box"`
-		Settings   map[string]any  `json:"settings,omitempty"`
-		Brain      *adamBrain      `json:"brain,omitempty"`
-		Connection *adamConnection `json:"connection,omitempty"`
+		Name     string         `json:"name"`
+		Program  adamProgram    `json:"program"`
+		Image    string         `json:"image"`
+		Box      adamBox        `json:"box"`
+		Key      string         `json:"key,omitempty"`
+		Settings map[string]any `json:"settings,omitempty"`
+		// Remembers is a brain's: the core keeps its state and what it has to take in.
+		Remembers bool `json:"remembers,omitempty"`
 	}
 	adamProgram struct {
 		Path string `json:"path"`
@@ -155,35 +179,21 @@ type (
 		Hosts       []string `json:"hosts"`
 		Placeholder string   `json:"placeholder"`
 	}
-	adamBrain struct {
-		Key      string            `json:"key"`
-		Settings adamBrainSettings `json:"settings"`
-	}
-	adamBrainSettings struct {
-		Models []adamModel `json:"models"`
-		Limits *adamLimits `json:"limits,omitempty"`
-	}
 	adamModel struct {
 		Provider        string     `json:"provider"`
 		Name            string     `json:"name"`
-		WindowTokens    uint32     `json:"windowTokens"`
-		MaxAnswerTokens uint32     `json:"maxAnswerTokens"`
+		WindowTokens    uint32     `json:"window_tokens"`
+		MaxAnswerTokens uint32     `json:"max_answer_tokens"`
 		Price           *adamPrice `json:"price,omitempty"`
 	}
 	adamPrice struct {
-		Input      uint64 `json:"input,string"`
-		CacheWrite uint64 `json:"cacheWrite,string"`
-		CacheRead  uint64 `json:"cacheRead,string"`
-		Output     uint64 `json:"output,string"`
+		Input      uint64 `json:"input"`
+		CacheWrite uint64 `json:"cache_write"`
+		CacheRead  uint64 `json:"cache_read"`
+		Output     uint64 `json:"output"`
 	}
 	adamLimits struct {
-		MaxCostMicroUSD uint64 `json:"maxCostMicrousd,string"`
-	}
-	adamConnection struct{}
-	adamRoute      struct {
-		Connection     string   `json:"connection"`
-		Brain          string   `json:"brain"`
-		TrustedSources []string `json:"trustedSources,omitempty"`
+		MaxCostMicroUSD uint64 `json:"max_cost_microusd"`
 	}
 )
 
@@ -198,17 +208,20 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the model route %q: %w", body.Route, err)
 	}
-	brain := &adamBrain{Key: keyName}
+	models := make([]adamModel, 0, len(body.Models))
 	for _, m := range body.Models {
 		model := adamModel{Provider: m.Provider, Name: m.Name, WindowTokens: m.WindowTokens, MaxAnswerTokens: m.MaxAnswerTokens}
 		if m.Price != nil {
 			price := adamPrice(*m.Price)
 			model.Price = &price
 		}
-		brain.Settings.Models = append(brain.Settings.Models, model)
+		models = append(models, model)
 	}
+	// The address is written for the provider's own host too, so that the brain calls no other than the
+	// route's.
+	brain := map[string]any{"base_url": baseURL, "models": models}
 	if body.MaxTaskMicroUSD > 0 {
-		brain.Settings.Limits = &adamLimits{MaxCostMicroUSD: body.MaxTaskMicroUSD}
+		brain["limits"] = adamLimits{MaxCostMicroUSD: body.MaxTaskMicroUSD}
 	}
 	node, err := p.adamBoxOf(body.Computer.URL, containerComputer)
 	if err != nil {
@@ -216,28 +229,26 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 	}
 	spec := adamSpec{
 		Name: string(name),
+		// What the host says is a turn, which garam marks where it is not a person's own words (ADR 0148).
+		Host: adamHost{To: containerBrain, TrustedSources: []string{"person"}, From: containerAnswers},
 		Plugins: []adamPlugin{
 			{
-				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.AdamImage,
-				Box: adamBox{Hosts: []string{route.Host}}, Brain: brain,
-				// Written for the provider's own host too, so that the brain calls no other than the route's.
-				Settings: map[string]any{"base_url": baseURL},
+				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.Image,
+				Box: adamBox{Hosts: []string{route.Host}}, Key: keyName, Settings: brain, Remembers: true,
 			},
 			{
-				Name: containerComputer, Program: adamProgram{Path: programs + "adam-mica"}, Image: p.cfg.AdamImage,
-				Box: node, Connection: &adamConnection{},
+				Name: containerComputer, Program: adamProgram{Path: programs + "adam-mica"}, Image: p.cfg.Image,
+				Box: node,
 				Settings: map[string]any{
 					"url": body.Computer.URL, "namespace": body.Computer.Namespace, "sandbox": string(name),
 					"secret": nodeConnection, "folder": v1alpha1.DataPath,
 				},
 			},
 		},
-		Routes: []adamRoute{
-			// What the host says is a turn, which garam marks where it is not a person's own words (ADR 0148).
-			{Connection: "host", Brain: containerBrain, TrustedSources: []string{"person"}},
-			{Connection: containerComputer, Brain: containerBrain},
-		},
 	}
+	spec.Plugins = append(spec.Plugins, adamPlugin{
+		Name: containerAnswers, Program: adamProgram{Path: programs + "adam-host"}, Image: p.cfg.Image,
+	})
 	for i, tool := range body.Tools {
 		container := toolsContainer(i)
 		box, err := p.adamBoxOf(tool.URL, container)
@@ -245,11 +256,22 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 			return nil, fmt.Errorf("the address of the tool server %q: %w", tool.Name, err)
 		}
 		spec.Plugins = append(spec.Plugins, adamPlugin{
-			Name: container, Program: adamProgram{Path: programs + "adam-tools"}, Image: p.cfg.AdamImage,
-			Box: box, Connection: &adamConnection{},
-			Settings: map[string]any{"url": tool.URL, "key": map[string]any{"secret": toolConnection}},
+			Name: container, Program: adamProgram{Path: programs + "adam-tools"}, Image: p.cfg.Image,
+			Box: box,
+			Settings: map[string]any{"url": tool.URL, "key": map[string]any{"secret": toolConnection},
+				"retry_most_ms": toolRetryMostMillis},
 		})
-		spec.Routes = append(spec.Routes, adamRoute{Connection: container, Brain: containerBrain})
+	}
+	names := bodyKinds
+	if len(body.Tools) > 0 {
+		names = append(slices.Clone(names), toolKind)
+	}
+	for _, kind := range names {
+		data, ok := kinds.Package(kind)
+		if !ok {
+			return nil, fmt.Errorf("adam has no package of the kind %s", kind)
+		}
+		spec.Kinds = append(spec.Kinds, adamKind{Package: data})
 	}
 	raw, err := json.Marshal(spec)
 	if err != nil {

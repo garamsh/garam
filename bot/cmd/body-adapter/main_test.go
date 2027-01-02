@@ -8,7 +8,7 @@ import (
 )
 
 func TestRun_DoesNotStartWithoutASpecThatSaysWhereTheComputerIs(t *testing.T) {
-	brain := `{"name":"brain","brain":{"settings":{}}}`
+	brain := `{"name":"brain","remembers":true}`
 	for name, tt := range map[string]struct{ spec, says string }{
 		"not set":            {"", "ADAM_SPEC is not set"},
 		"unreadable":         {"{", "ADAM_SPEC: the body's spec"},
@@ -17,7 +17,7 @@ func TestRun_DoesNotStartWithoutASpecThatSaysWhereTheComputerIs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(specVariable, tt.spec)
 
-			err := run(t.Context(), []string{"--body=/var/lib/adam", "--gateway=/gateway.sock"}, slog.New(slog.DiscardHandler))
+			err := run(t.Context(), []string{"--body=/body", "--gateway=/gateway.sock"}, slog.New(slog.DiscardHandler))
 
 			assert.ErrorContains(t, err, tt.says)
 		})

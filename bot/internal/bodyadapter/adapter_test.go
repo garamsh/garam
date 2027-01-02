@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,7 +24,7 @@ func TestAdapter_PassesTheConformanceSuite(t *testing.T) {
 	// The suite's tasks name no conversation, which is a session without a home.
 	spec.Home = nil
 
-	conformance.Run(t, conformance.Subject{BaseURL: r.url, Token: token, Session: spec, Timeout: time.Minute})
+	conformance.Run(t, conformance.Subject{BaseURL: r.url, Token: token, Session: spec, Origin: v1alpha1.OriginPerson, Timeout: time.Minute})
 }
 
 func TestAdapter_EndsATaskWithTheAnswerToItsInput(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAdapter_GivesATaskGivenAgainTheSameInput(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, r.call(http.MethodDelete, "sessions/s", nil, nil))
 	r.session("again")
 	task := v1alpha1.TaskRequest{ID: "one", Conversation: chat, Earlier: "We talked before.",
-		Input: []v1alpha1.Input{{Text: line, From: "a person"}}}
+		Input: []v1alpha1.Input{{Text: line, From: "a person", Origin: v1alpha1.OriginPerson}}}
 	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/again/tasks", task, nil))
 	events, second := r.done("again", "one")
 
@@ -89,8 +89,8 @@ func TestAdapter_GoesOnWithATaskWhereTheCoreEndsInTheMiddle(t *testing.T) {
 	r.give("s", "one", chat, "run touch "+started+"; sleep 1\nrun echo after")
 	require.Eventually(t, func() bool { _, err := os.Stat(started); return err == nil }, 10*time.Second, 10*time.Millisecond)
 
-	r.stop()
-	r.startBody()
+	r.hold.stop()
+	r.hold.start()
 	events, end := r.done("s", "one")
 
 	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
@@ -104,7 +104,7 @@ func TestAdapter_FailsTheTaskOfACoreThatDoesNotAnswer(t *testing.T) {
 	r.give("s", "one", chat, "run touch "+started+"; sleep 10")
 	require.Eventually(t, func() bool { _, err := os.Stat(started); return err == nil }, 10*time.Second, 10*time.Millisecond)
 
-	r.stop()
+	r.hold.stop()
 	_, end := r.done("s", "one")
 
 	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
@@ -145,8 +145,8 @@ func TestAdapter_LetsABodyGoOnThatWentBetweenItsHaltAndItsResume(t *testing.T) {
 	// What an adapter leaves that ends after halting the body and before resuming it, with the body.
 	_, err := r.body.Halt(t.Context(), &bodyv1.HaltRequest{Reason: "The task has ended."})
 	require.NoError(t, err)
-	r.stop()
-	r.startBody()
+	r.hold.stop()
+	r.hold.start()
 
 	r.give("s", "two", chat, "say still here")
 	_, end := r.done("s", "two")
@@ -167,7 +167,7 @@ func TestAdapter_LiftsNoHaltOfAnotherReason(t *testing.T) {
 	require.NoError(t, err)
 
 	r.give("s", "two", chat, "say still here")
-	require.Eventually(t, func() bool { return len(r.watched().told()) == 2 }, 10*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool { return len(r.seen.told()) == 2 }, 10*time.Second, 20*time.Millisecond)
 
 	answer, err := r.body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
 	require.NoError(t, err)
@@ -205,97 +205,6 @@ func TestAdapter_StartsNoStepOfAStoppedTask(t *testing.T) {
 	assert.Equal(t, 1, cancels)
 }
 
-func TestAdapter_TalksInOneConversationAndTakesNoOtherWork(t *testing.T) {
-	r := newRig(t)
-	r.session("s")
-	r.give("s", "one", chat, "say hello")
-	_, end := r.done("s", "one")
-	require.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
-	r.idle("s")
-
-	r.give("s", "two", "another-conversation-1", "say what was said")
-	_, other := r.done("s", "two")
-	r.give("s", "three", "", "say work")
-	_, work := r.done("s", "three")
-
-	assert.Equal(t, v1alpha1.OutcomeFailed, other.Outcome)
-	assert.Equal(t, "a bot on this engine talks in one conversation, and this is another one", other.Reason)
-	assert.Equal(t, v1alpha1.OutcomeFailed, work.Outcome)
-	assert.Equal(t, "a bot on this engine talks in one conversation, and takes no work that a task, a bot or a time started", work.Reason)
-	assert.Len(t, r.heard(), 1)
-	// The control: the conversation the body talks in goes on.
-	r.give("s", "four", chat, "say again")
-	_, again := r.done("s", "four")
-	assert.Equal(t, v1alpha1.OutcomeCompleted, again.Outcome, again.Reason)
-}
-
-func TestAdapter_TakesNoTurnWhereTheConversationsNameIsLost(t *testing.T) {
-	r := newRig(t)
-	r.session("s")
-	r.give("s", "one", chat, "say hello")
-	_, end := r.done("s", "one")
-	require.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
-	r.idle("s")
-
-	require.NoError(t, os.Remove(r.config.StateFile))
-	r.give("s", "two", chat, "say hello again")
-	_, lost := r.done("s", "two")
-
-	assert.Equal(t, v1alpha1.OutcomeFailed, lost.Outcome)
-	assert.Equal(t, "the body no longer knows which conversation it talks in, so it takes no turn", lost.Reason)
-	assert.Len(t, r.heard(), 1)
-}
-
-func TestAdapter_ForgetsItsConversationAndThenTakesAnother(t *testing.T) {
-	r := newRig(t)
-	r.session("s")
-	r.give("s", "one", chat, "say hello")
-	r.done("s", "one")
-	r.idle("s")
-	forget := func(conversation string) int {
-		return r.call(http.MethodPost, "sessions/s/conversations/"+conversation+"/forget", nil, nil)
-	}
-
-	require.Equal(t, http.StatusNoContent, forget("never-held-conversation"))
-	require.Len(t, r.heard(), 1)
-	require.Equal(t, http.StatusNoContent, forget(chat))
-	assert.Empty(t, r.heard())
-	assert.Equal(t, http.StatusNoContent, forget(chat))
-	// The turn of another conversation reaches the body. Adam's fake brain takes no input after a forget,
-	// whose numbers go on, so the turn is stopped here.
-	r.give("s", "two", "conversation-chat-2", "say again")
-
-	require.Eventually(t, func() bool { return len(r.heard()) == 1 }, 20*time.Second, 50*time.Millisecond)
-	assert.Contains(t, r.heard()[0], "say again")
-	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks/two/stop", nil, nil))
-}
-
-func TestAdapter_FailsAForgetWhileAUnitKeepsSomethingAndAsksAgainUnderTheSameKey(t *testing.T) {
-	r := newRig(t)
-	r.session("s")
-	r.give("s", "one", chat, "say hello")
-	r.done("s", "one")
-	r.idle("s")
-	body, ok := r.config.Body.(*watched)
-	require.True(t, ok)
-	forget := func() int {
-		return r.call(http.MethodPost, "sessions/s/conversations/"+chat+"/forget", nil, nil)
-	}
-
-	body.keep("computer")
-	assert.Equal(t, http.StatusInternalServerError, forget())
-	r.give("s", "two", "conversation-chat-2", "say again")
-	_, end := r.done("s", "two")
-	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome, "another conversation before the first is gone")
-	r.idle("s")
-	body.keep()
-	assert.Equal(t, http.StatusNoContent, forget())
-
-	keys := body.forgotten()
-	require.Len(t, keys, 2)
-	assert.Equal(t, keys[0], keys[1])
-}
-
 func TestAdapter_TakesNoModelAndNoVariablesForOneTask(t *testing.T) {
 	r := newRig(t)
 	r.session("s")
@@ -304,12 +213,12 @@ func TestAdapter_TakesNoModelAndNoVariablesForOneTask(t *testing.T) {
 		"model":     {Model: "another-model"},
 		"variables": {Environment: map[string]string{"GRANTED": "value"}},
 	} {
-		task.ID, task.Conversation, task.Input = id, chat, []v1alpha1.Input{{Text: "say hello"}}
+		task.ID, task.Conversation, task.Input = id, chat, []v1alpha1.Input{{Text: "say hello", Origin: v1alpha1.OriginPerson}}
 		require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks", task, nil))
 		_, end := r.done("s", id)
 		assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome, id)
 		assert.NotContains(t, end.Reason, "value", id)
 		r.idle("s")
 	}
-	assert.Empty(t, r.heard())
+	assert.Empty(t, r.seen.told())
 }

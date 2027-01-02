@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 
 	corev1 "k8s.io/api/core/v1"
@@ -17,6 +18,7 @@ import (
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/conversationfolder"
 )
 
 // The containers of a body. Each tool server has one more, toolsPrefix and its number.
@@ -26,7 +28,9 @@ const (
 	containerAdapter  = "adapter"
 	containerBrain    = "brain"
 	containerComputer = "computer"
-	toolsPrefix       = "tools-"
+	// containerAnswers has Adam's part for the host, by which the brain says its answer.
+	containerAnswers = "answers"
+	toolsPrefix      = "tools-"
 )
 
 func toolsContainer(i int) string { return toolsPrefix + strconv.Itoa(i) }
@@ -38,6 +42,7 @@ const (
 	userOurs     int64 = 65532
 	userBrain    int64 = 60001
 	userComputer int64 = 60002
+	userAnswers  int64 = 60003
 	userTools    int64 = 60010
 )
 
@@ -48,8 +53,9 @@ const (
 	annotationForm = "bot.garam.sh/body-form"
 
 	programs = "/usr/libexec/adam/"
-	// bodyDir is the body's folder: the spec, the conversation and the journal.
-	bodyDir = "/var/lib/adam"
+	// bodyDir is the body's folder, which holds the conversations'. It is short, since Adam's launcher takes a
+	// socket's path of 103 bytes at most, and one in a conversation's folder has 98.
+	bodyDir = "/body"
 	// gatewayDir is where a container has its door to the node's gateway (mica ADR 0261).
 	gatewayDir    = "/run/sandbox/gateway"
 	gatewaySocket = gatewayDir + "/gateway.sock"
@@ -117,31 +123,37 @@ func (p *Provider) podOf(name v1alpha1.Name, body Body) (*corev1.Pod, error) {
 			},
 		},
 	}
-	folder := corev1.VolumeMount{Name: volumeBody, MountPath: bodyDir}
-	core := container(containerCore, p.cfg.AdamImage, userOurs, "200m", "64Mi", "512Mi")
-	core.Command = []string{programs + "adam-core", "--dir", bodyDir}
-	core.VolumeMounts = []corev1.VolumeMount{folder}
+	// The adapter alone can write which conversation is open. The core and the launcher share its user, so the
+	// mounts hold this.
+	folders := []corev1.VolumeMount{
+		{Name: volumeBody, MountPath: bodyDir + "/" + conversationfolder.Parent, SubPath: conversationfolder.Parent},
+		{Name: volumeBody, MountPath: bodyDir + "/" + conversationfolder.Hold, SubPath: conversationfolder.Hold, ReadOnly: true},
+	}
+	core := container(containerCore, p.cfg.Image, userOurs, "200m", "64Mi", "512Mi")
+	core.Command = []string{"/body-hold", "--part=core", "--body=" + bodyDir}
+	core.VolumeMounts = folders
 
 	const wrappers = "/run/adam/wrappers"
-	launcher := container(containerLauncher, p.cfg.AdamImage, userOurs, "50m", "32Mi", "256Mi")
-	launcher.Command = []string{programs + "adam-launcher", "--dir", bodyDir, "--wrappers", wrappers}
-	launcher.VolumeMounts = []corev1.VolumeMount{folder}
+	launcher := container(containerLauncher, p.cfg.Image, userOurs, "50m", "32Mi", "256Mi")
+	launcher.Command = []string{"/body-hold", "--part=launcher", "--body=" + bodyDir, "--wrappers=" + wrappers}
+	launcher.VolumeMounts = slices.Clone(folders)
 
-	adapter := container(containerAdapter, p.cfg.AdapterImage, userOurs, "50m", "64Mi", "256Mi")
+	adapter := container(containerAdapter, p.cfg.Image, userOurs, "50m", "64Mi", "256Mi")
 	adapter.Command = []string{"/body-adapter", "--body=" + bodyDir, "--gateway=" + gatewaySocket}
 	adapter.Env = []corev1.EnvVar{{Name: specVariable, Value: escapeVariables(string(spec))}}
 	adapter.VolumeMounts = []corev1.VolumeMount{
-		folder, {Name: volumeFiles, MountPath: access.TokenDir[:len(access.TokenDir)-1]}, doorMount(containerAdapter),
+		{Name: volumeBody, MountPath: bodyDir}, {Name: volumeFiles, MountPath: access.TokenDir[:len(access.TokenDir)-1]}, doorMount(containerAdapter),
 	}
 
 	plugins := []corev1.Container{
-		pluginContainer(containerBrain, p.cfg.AdamImage, userBrain, "512Mi"),
-		pluginContainer(containerComputer, p.cfg.AdamImage, userComputer, "256Mi"),
+		pluginContainer(containerBrain, p.cfg.Image, userBrain, "512Mi"),
+		pluginContainer(containerComputer, p.cfg.Image, userComputer, "256Mi"),
+		answersContainer(p.cfg.Image),
 	}
 	plugins[0].VolumeMounts = append(plugins[0].VolumeMounts,
 		corev1.VolumeMount{Name: volumeKey, MountPath: "/run/adam/keys", ReadOnly: true})
 	for i := range body.Tools {
-		plugins = append(plugins, pluginContainer(toolsContainer(i), p.cfg.AdamImage, userTools+int64(i), "256Mi"))
+		plugins = append(plugins, pluginContainer(toolsContainer(i), p.cfg.Image, userTools+int64(i), "256Mi"))
 	}
 	for _, plugin := range plugins {
 		launcher.VolumeMounts = append(launcher.VolumeMounts,
@@ -153,8 +165,10 @@ func (p *Provider) podOf(name v1alpha1.Name, body Body) (*corev1.Pod, error) {
 		pod.Spec.Volumes = append(pod.Spec.Volumes,
 			corev1.Volume{Name: plugin.Name + "-wrapper", VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: ptr.To(resource.MustParse("1Mi"))}}},
-			memoryVolume(plugin.Name+"-tmp", "128Mi"),
-			doorVolume(plugin.Name, policy))
+			memoryVolume(plugin.Name+"-tmp", "128Mi"))
+		if plugin.Name != containerAnswers {
+			pod.Spec.Volumes = append(pod.Spec.Volumes, doorVolume(plugin.Name, policy))
+		}
 	}
 	pod.Spec.Containers = append([]corev1.Container{core, launcher, adapter}, plugins...)
 	form, err := json.Marshal(pod)
@@ -212,6 +226,19 @@ func pluginContainer(name, image string, user int64, limit string) corev1.Contai
 		{Name: name + "-tmp", MountPath: "/tmp"},
 		doorMount(name),
 	}
+
+	return c
+}
+
+// answersContainer is the container of the part for the host. It reaches no address, so it has no door,
+// which Adam's wrapper refuses where the box of a part names no host.
+func answersContainer(image string) corev1.Container {
+	c := pluginContainer(containerAnswers, image, userAnswers, "64Mi")
+	c.Resources.Requests = corev1.ResourceList{
+		corev1.ResourceCPU: resource.MustParse("10m"), corev1.ResourceMemory: resource.MustParse("16Mi"),
+	}
+	c.Command = c.Command[:3]
+	c.VolumeMounts = c.VolumeMounts[:2]
 
 	return c
 }

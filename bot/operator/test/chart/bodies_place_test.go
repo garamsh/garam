@@ -135,7 +135,7 @@ func TestChart_TheConnectorMakesNoBodyWithoutThePolicyItRenders(t *testing.T) {
 			Computer: bodyworkspace.Computer{URL: "https://node.example:9443", Namespace: sandboxNamespace},
 		}},
 		Namespace: args["--bodies-namespace"], ComputerNamespace: sandboxNamespace,
-		AdamImage: args["--bodies-adam-image"], AdapterImage: args["--bodies-adapter-image"],
+		Image:  args["--bodies-image"],
 		Routes: routes.Places(), Policy: policy.GetName(), PolicyHash: hash,
 	})
 	require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestChart_TheConnectorMakesNoBodyWithoutThePolicyItRenders(t *testing.T) {
 	}
 	gone := func() { answers(func(err error) bool { return err == nil }) }
 
-	spec := v1alpha1.Spec{Image: adamImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20,
+	spec := v1alpha1.Spec{Image: bodyAdapterImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20,
 		DiskBytes: 1 << 30}}
 	pods := connector.CoreV1().Pods(bodiesNamespace)
 	refused := func(workspace v1alpha1.Name) {

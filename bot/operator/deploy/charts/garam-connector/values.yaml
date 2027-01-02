@@ -27,11 +27,10 @@ images:
   # harness with none is answered unsupported (ADR 0099 decision 8). For example
   # {claude-code: <repository>:<tag>@sha256:<digest>}.
   agents: {}
-  # adam holds Adam's programs (garamsh/adam), and bodyAdapter is garam/bot/body-adapter: the images of the
-  # body that a bot whose harness is adam runs on. Both set, bots on Adam are on, and
-  # workspaces.agentSandbox.bodies says where; neither set, the chart renders nothing for them. With them,
+  # bodyAdapter is garam/bot/body-adapter: the image of the body that a bot whose harness is adam runs on,
+  # which holds Adam's programs of one release (garamsh/adam) and ours. Set, bots on Adam are on, and
+  # workspaces.agentSandbox.bodies says where; not set, the chart renders nothing for them. With it,
   # agents.adam is the workspace image of the engine bots move from.
-  adam: ""
   bodyAdapter: ""
 
 # apiServer is the address range and port the programs reach the Kubernetes API at, for their
@@ -289,7 +288,7 @@ workspaces:
     # DNS name.
     egressProxyURL: ""
     # bodies are where bots whose harness is adam run (bot ADR 0153): a Pod beside the bot's Sandbox, with
-    # the model's key in it. Set only with images.adam and images.bodyAdapter, which turn it on. It needs
+    # the model's key in it. Set only with images.bodyAdapter, which turns it on. It needs
     # the right to make a cluster-wide ValidatingAdmissionPolicy, garam, toolProxy,
     # this place with its nodeAPI, connector.tokenBroker.senders, and an egress gateway that gives each
     # container a socket of its own. The README says how to turn it on and change a key. This is still being

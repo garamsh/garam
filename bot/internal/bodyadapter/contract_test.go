@@ -2,13 +2,12 @@ package bodyadapter_test
 
 import (
 	"net"
-	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -20,24 +19,26 @@ import (
 
 // A core of another release of Adam serves no service of this name, as a server with none does.
 func TestAdapter_SaysWhatACoreOfAnotherReleaseDoesNotServe(t *testing.T) {
-	dir, err := os.MkdirTemp("", "adam-") // A socket's path has no room for t.TempDir's.
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
-	socket := filepath.Join(dir, "body.sock")
-	listener, err := net.Listen("unix", socket)
+	listener, err := net.Listen("unix", filepath.Join(t.TempDir(), "core"))
 	require.NoError(t, err)
 	server := grpc.NewServer()
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
-	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
+	connect := func(string) (bodyv1.BodyServiceClient, func() error, error) {
+		conn, err := grpc.NewClient("unix://"+listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return bodyv1.NewBodyServiceClient(conn), conn.Close, nil
+	}
 	var hung atomic.Bool
-	adapter := bodyadapter.New(bodyadapter.Config{
-		Body: bodyv1.NewBodyServiceClient(conn), Spec: &bodyv1.Spec{}, StateFile: filepath.Join(dir, "adapter.json"),
+	adapter, err := bodyadapter.New(bodyadapter.Config{
+		Folder: t.TempDir(), Connect: connect, Spec: &bodyv1.Spec{},
 		Hung:        func() { hung.Store(true) },
 		StatusEvery: 10 * time.Millisecond, HungAfter: 100 * time.Millisecond, StartWithin: 100 * time.Millisecond,
 	})
+	require.NoError(t, err)
 	go adapter.Watch(t.Context())
 	session, err := adapter.Start(v1alpha1.SessionSpec{})
 	require.NoError(t, err)

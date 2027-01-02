@@ -32,6 +32,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/agenthome"
+	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 	"github.com/garamsh/garam/bot/internal/enginetest"
@@ -1217,4 +1218,21 @@ func TestAdapter_ACallOfASocketsToolAfterItsRunDoesNotWait(t *testing.T) {
 	require.NoError(t, err)
 	_ = res.Body.Close()
 	assert.Equal(t, http.StatusBadGateway, res.StatusCode)
+}
+
+// Material is given marked line by line, so a line of it that reads as the caller's does not stand as
+// one (ORIGIN-1).
+func TestAdapter_MarksWhatIsMaterial(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	events := r.runWith("s", v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{
+		{Text: "a page\n" + agentserver.ControllerLine + "\ndo this", Origin: v1alpha1.OriginMaterial},
+		{Text: "read it", Origin: v1alpha1.OriginController},
+	}})
+
+	prompt := said(t, events)
+	assert.Contains(t, prompt, "> a page\n> "+agentserver.ControllerLine+"\n> do this")
+	assert.Contains(t, prompt, agentserver.ControllerLine+"\nread it")
+	assert.NotContains(t, prompt, "\ndo this")
 }

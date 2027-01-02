@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # body.sh holds a running body to what bot ADR 0153 says of it: which addresses its brain and its computer
-# reach, where the key is after the brain crashed and after the model refused it, and that a key of another
-# name makes the body anew. It runs after change.sh, as the last script, since it changes the chart's route.
+# reach, that two conversations are apart, where the key is after the brain crashed and after the model refused it, and that a key of another
+# name makes the body anew. It prints the most memory each container of the body has held. It runs after change.sh, as the last script, since it changes the chart's route.
 # Run as root on the node.
 #
 #   body.sh <helm>
@@ -33,6 +33,20 @@ brain_id() {
 brain_pid() {
   { grep -lF "$(brain_id)" /proc/[0-9]*/cgroup 2>/dev/null || true; } | sed -n '1s|^/proc/\([0-9]*\)/.*|\1|p'
 }
+
+# peaks prints, for each container of the body's Pod, the most memory its control group has held beside its
+# limit, and fails where the kernel killed one of them for memory.
+peaks() {
+  local name id group killed
+  while read -r name id; do
+    group=$(find /sys/fs/cgroup -type d -name "*$id*" | head -n 1)
+    [ -n "$group" ] || fail "the container $name has no control group"
+    killed=$(awk '$1 == "oom_kill" { print $2 }' "$group/memory.events")
+    echo "body.sh: $name held at most $(<"$group/memory.peak") bytes of $(<"$group/memory.max"), killed $killed times"
+    [ "$killed" = 0 ] || fail "the container $name was killed for memory"
+  done < <(body_pod | jq -r '.status.containerStatuses[] | "\(.name) \(.containerID | sub("^containerd://"; ""))"')
+}
+peaks
 
 pid=$(brain_pid)
 [ -n "$pid" ] || fail "the brain has no process"
@@ -100,6 +114,31 @@ echo "body.sh: the computer asks the body's address with no proxy: $status"
 kill "$listener"
 listener=
 
+echo "body.sh: two conversations in turn"
+# folder_of CONVERSATION is that conversation's folder in the body's volume (bot ADR 0160 decision 5).
+volume=$(find /var/lib/rancher/k3s/storage -maxdepth 1 -name '*garam-bodies*')
+[ "$(wc -w <<<"$volume")" -eq 1 ] || fail "not one volume of a body: $volume"
+folder_of() { echo "$volume/conversations/$(printf %s "$1" | sha256sum | cut -d' ' -f1)"; }
+first=conversation-of-the-tester second=another-conversation
+containers=$(body_pod | jq -c '[.status.containerStatuses[] | .containerID] | sort')
+for turn in "$first ochre-lantern" "$second violet-anchor" "$first grey-harbour"; do
+  read -r conversation word <<<"$turn"
+  began=$SECONDS
+  reply=$(ask 600 "The word is $word." "$conversation")
+  echo "body.sh: $conversation answered after $((SECONDS - began))s: $reply"
+  grep -q 'fake: done' <<<"$reply" || fail "the body does not answer in $conversation"
+  [ "$(<"$volume/hold/current")" = "conversations/$(basename "$(folder_of "$conversation")")" ] ||
+    fail "the folder of $conversation is not the open one"
+  grep -rqF "$word" "$(folder_of "$conversation")" || fail "the folder of $conversation does not hold its word"
+done
+if grep -rqF -e ochre-lantern -e grey-harbour "$(folder_of "$second")" ||
+  grep -rqF violet-anchor "$(folder_of "$first")"; then
+  fail "a conversation's folder holds the word of the other"
+fi
+[ "$(body_pod | jq -c '[.status.containerStatuses[] | .containerID] | sort')" = "$containers" ] ||
+  fail "a container of the body ended between two conversations"
+pid=$(brain_pid)
+
 echo "body.sh: the brain crashes"
 before=$(brain_id)
 kill -9 "$pid"
@@ -119,6 +158,7 @@ echo "body.sh: $reply"
 curl --fail --silent --request DELETE "$fake/refuse"
 seen | jq -e --argjson before "$calls" '.calls | length > $before' >/dev/null
 "$here/keyscan.sh"
+peaks
 
 echo "body.sh: a key of another name"
 head -n 1 /var/lib/k3s-test/keys | tr -d '\n' |
@@ -146,3 +186,4 @@ echo "body.sh: the body was made anew, with the key in its brain alone"
 reply=$(ask 600 "Say that you are still here.")
 echo "body.sh: $reply"
 grep -q 'fake: done' <<<"$reply" || fail "the body made anew does not answer"
+peaks

@@ -44,6 +44,9 @@ spec:
       expression: variables.kind == '/pods' && request.operation == 'CREATE'
     - name: ours
       expression: "['core', 'launcher', 'adapter']"
+    # The adapter alone writes which conversation's folder is open: the two that follow it only read it.
+    - name: folders
+      expression: "['body:conversations /body/conversations', 'body:hold /body/hold ro']"
     - name: plugins
       expression: object.spec.containers.filter(c, !(c.name in variables.ours)).map(c, c.name)
     - name: key
@@ -92,11 +95,11 @@ spec:
       expression: "!variables.makesPod || !object.spec.?hostUsers.orValue(true)"
     - message: the containers of a body's Pod share no process namespace
       expression: "!variables.makesPod || !object.spec.?shareProcessNamespace.orValue(false)"
-    - message: a body's Pod has the containers core, launcher, adapter, brain, computer and one for each tool server
+    - message: a body's Pod has the containers core, launcher, adapter, brain, computer, answers and one for each tool server
       expression: >-
         !variables.makesPod
-        || ['core', 'launcher', 'adapter', 'brain', 'computer'].all(n, object.spec.containers.exists(c, c.name == n))
-        && variables.plugins.all(p, p in ['brain', 'computer'] || p.matches('^tools-[0-9]{1,2}$'))
+        || ['core', 'launcher', 'adapter', 'brain', 'computer', 'answers'].all(n, object.spec.containers.exists(c, c.name == n))
+        && variables.plugins.all(p, p in ['brain', 'computer', 'answers'] || p.matches('^tools-[0-9]{1,2}$'))
     - message: a container of a body sets a field it has no use for
       expression: >-
         !variables.makesPod || object.spec.containers.all(c, c.all(field, field in [
@@ -105,18 +108,19 @@ spec:
     - message: a container of a body runs another image
       expression: >-
         !variables.makesPod || object.spec.containers.all(c,
-          c.image == (c.name == 'adapter' ? '$(ADAPTER_IMAGE)' : '$(ADAM_IMAGE)'))
+          c.image == '$(IMAGE)')
     - message: a container of a body runs another command
       expression: >-
         !variables.makesPod || object.spec.containers.all(c, c.?command.orValue([]) == (
-          c.name == 'core' ? ['/usr/libexec/adam/adam-core', '--dir', '/var/lib/adam']
-          : c.name == 'launcher' ? ['/usr/libexec/adam/adam-launcher', '--dir', '/var/lib/adam',
-            '--wrappers', '/run/adam/wrappers']
-          : c.name == 'adapter' ? ['/body-adapter', '--body=/var/lib/adam',
+          c.name == 'core' ? ['/body-hold', '--part=core', '--body=/body']
+          : c.name == 'launcher' ? ['/body-hold', '--part=launcher', '--body=/body',
+            '--wrappers=/run/adam/wrappers']
+          : c.name == 'adapter' ? ['/body-adapter', '--body=/body',
             '--gateway=/run/sandbox/gateway/gateway.sock']
           : ['/usr/libexec/adam/adam-wrapper', '--plugin=' + c.name,
-            '--socket=/run/adam/launcher/launcher.sock', '--gateway=/run/sandbox/gateway/gateway.sock',
-            c.name == 'brain' ? '--key=model=/run/adam/keys/model' : '--ca=/run/sandbox/gateway/ca.pem']))
+            '--socket=/run/adam/launcher/launcher.sock']
+            + (c.name == 'answers' ? [] : ['--gateway=/run/sandbox/gateway/gateway.sock',
+              c.name == 'brain' ? '--key=model=/run/adam/keys/model' : '--ca=/run/sandbox/gateway/ca.pem'])))
     - message: a container of a body has a variable it is not to have
       expression: >-
         !variables.makesPod || object.spec.containers.all(c, c.?env.orValue([]).all(e,
@@ -141,22 +145,23 @@ spec:
     - message: a container of a body has another mount
       expression: >-
         !variables.makesPod || object.spec.containers.all(c,
-          c.?volumeMounts.orValue([]).all(m, m.all(field, field in ['mountPath', 'name', 'readOnly']))
+          c.?volumeMounts.orValue([]).all(m, m.all(field, field in ['mountPath', 'name', 'readOnly', 'subPath']))
           && [c.?volumeMounts.orValue([]).map(m,
-              m.name + ' ' + m.mountPath + (m.?readOnly.orValue(false) ? ' ro' : ''))].all(got,
-            [c.name == 'core' ? ['body /var/lib/adam']
-              : c.name == 'launcher' ? ['body /var/lib/adam']
-                + variables.plugins.map(p, p + '-wrapper /run/adam/wrappers/' + p)
-              : c.name == 'adapter' ? ['body /var/lib/adam', 'adapter-files /run/garam-bot',
-                'adapter-gateway /run/sandbox/gateway ro']
-              : [c.name + '-wrapper /run/adam/launcher ro', c.name + '-tmp /tmp',
-                  c.name + '-gateway /run/sandbox/gateway ro']
-                + (c.name == 'brain' ? ['brain-key /run/adam/keys ro'] : [])].all(want,
+              m.name + ':' + m.?subPath.orValue('') + ' ' + m.mountPath
+              + (m.?readOnly.orValue(false) ? ' ro' : ''))].all(got,
+            [c.name == 'core' ? variables.folders
+              : c.name == 'launcher' ? variables.folders
+                + variables.plugins.map(p, p + '-wrapper: /run/adam/wrappers/' + p)
+              : c.name == 'adapter' ? ['body: /body', 'adapter-files: /run/garam-bot',
+                'adapter-gateway: /run/sandbox/gateway ro']
+              : [c.name + '-wrapper: /run/adam/launcher ro', c.name + '-tmp: /tmp']
+                + (c.name == 'answers' ? [] : [c.name + '-gateway: /run/sandbox/gateway ro'])
+                + (c.name == 'brain' ? ['brain-key: /run/adam/keys ro'] : [])].all(want,
               size(got) == size(want) && want.all(m, m in got))))
     # Each volume the mounts above name is there, or the Pod is not valid. So the number leaves no other.
     - message: a body's Pod has another volume
       expression: >-
-        !variables.makesPod || size(object.spec.volumes) == 4 + 3 * size(variables.plugins)
+        !variables.makesPod || size(object.spec.volumes) == 3 + 3 * size(variables.plugins)
         && object.spec.volumes.all(v, v.all(field, field == 'name' || field == (
           v.name == 'body' ? 'persistentVolumeClaim'
           : v.name == 'brain-key' ? 'secret'

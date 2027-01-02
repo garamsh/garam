@@ -280,3 +280,29 @@ func TestTaskCheck_BoundsWhatWasSaidEarlier_CONV4(t *testing.T) {
 		t.Error("it is taken with no conversation")
 	}
 }
+
+func TestTaskRequestCheck_ORIGIN1(t *testing.T) {
+	check := func(origins ...v1alpha1.Origin) error {
+		task := v1alpha1.TaskRequest{ID: "one"}
+		for _, origin := range origins {
+			task.Input = append(task.Input, v1alpha1.Input{Text: "hello", Origin: origin})
+		}
+
+		return task.Check()
+	}
+	person, controller, material := v1alpha1.OriginPerson, v1alpha1.OriginController, v1alpha1.OriginMaterial
+
+	for _, taken := range [][]v1alpha1.Origin{{""}, {"", ""}, {person}, {controller}, {material, person, material}} {
+		assert.NoError(t, check(taken...), "%q", taken)
+	}
+	for _, refused := range [][]v1alpha1.Origin{{person, ""}, {"", material}, {"owner"}, {material}, {person, controller}, {person, person}} {
+		assert.Error(t, check(refused...), "%q", refused)
+	}
+}
+
+func TestTaskSame_IgnoresTheOrigin_ORIGIN1(t *testing.T) {
+	task := v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: "hello", Origin: v1alpha1.OriginPerson}}}
+	other := v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: "hello"}}}
+
+	assert.True(t, task.Same(other))
+}

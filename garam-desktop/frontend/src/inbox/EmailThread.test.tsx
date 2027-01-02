@@ -616,6 +616,28 @@ describe("what may be done to a thread", () => {
     ).toBeNull();
   });
 
+  it("says that bots write again only once they may", async () => {
+    let end = () => {};
+    const { user } = draw(
+      { sends: [back] },
+      {
+        organizationRole: async () => "admin",
+        writeToReturned: () =>
+          new Promise<void>((done) => {
+            end = done;
+          }),
+      },
+    );
+    const button = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Write to this address again",
+    });
+    await user.click(button);
+    expect(button.disabled).toBe(true);
+    expect(screen.queryByRole("status")).toBeNull();
+    end();
+    expect(await screen.findByRole("status")).toBeTruthy();
+  });
+
   it.each([
     ["a member", async () => "member"],
     [

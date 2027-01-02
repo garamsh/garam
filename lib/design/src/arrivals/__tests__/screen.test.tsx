@@ -122,6 +122,58 @@ describe("InboxScreen", () => {
     expect(screen.queryByText("arrivals.empty")).toBeNull();
   });
 
+  it("lists the spam of the organization that is chosen", async () => {
+    const space = (id: string) => ({ id, name: id });
+    show([], {
+      read: async () =>
+        read({
+          orgs: [
+            { ...space("seum"), yours: 0 },
+            { ...space("hanbit"), yours: 0 },
+          ],
+        }),
+      spam: async () => [
+        row({ id: "a", link: "a", title: "Of seum", space: space("seum") }),
+        row({ id: "b", link: "b", title: "Of hanbit", space: space("hanbit") }),
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/arrivals.showSpam 2/));
+    await user.click(await line(/^(. ?)?hanbit$/));
+    expect(await line(/Of hanbit/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Of seum/ })).toBeNull();
+  });
+
+  it("reads spam again once a line was answered", async () => {
+    const spam = vi.fn(async () => [
+      row({ id: "s", link: "s", title: "You won", what: "email" }),
+    ]);
+    const body = (_: InboxRow, answered: () => void) => (
+      <button onClick={answered}>not spam</button>
+    );
+    show([], { spam }, {}, { body });
+    const user = userEvent.setup();
+    await user.click(await line(/arrivals.showSpam 1/));
+    await user.click(await line(/You won/));
+    expect(spam).toHaveBeenCalledTimes(1);
+    await user.click(pane().getByRole("button", { name: "not spam" }));
+    expect(spam).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that nothing came beside more to be read, and not beside spam", async () => {
+    const more = { read: async () => read({ more: "after" }) };
+    let came = (_: InboxRow[]) => {};
+    const spam = () =>
+      new Promise<InboxRow[]>((done) => {
+        came = done;
+      });
+    show([], { ...more, spam });
+    expect(await screen.findByText("arrivals.empty")).toBeTruthy();
+    came([row({ id: "s", link: "s", title: "You won" })]);
+    await line(/arrivals.showSpam 1/);
+    expect(screen.queryByText("arrivals.empty")).toBeNull();
+  });
+
   it("is as it was where the spam folder is not read", async () => {
     const spam = vi.fn(async () => {
       throw new Error("no connection");
